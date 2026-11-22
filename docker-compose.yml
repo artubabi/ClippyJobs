@@ -1,0 +1,25 @@
+services:
+  api:
+    build:
+      context: ./ClippyJobsApi
+      dockerfile: Dockerfile
+    image: clippyjobs-api
+    container_name: clippyjobs-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+    ports:
+      - "5000:8080"
+    restart: unless-stopped
+
+  app:
+    build:
+      context: ./ClippyJobsApp
+      dockerfile: Dockerfile
+    image: clippyjobs-app
+    container_name: clippyjobs-app
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+    restart: unless-stopped
