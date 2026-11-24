@@ -1,19 +1,19 @@
-# ADR-003: Komunikacja API ↔ agent i uprawnienia narzędzi
+# ADR-003: API ↔ Agent Communication and Tool Permissions
 
-**Status:** Zaakceptowana
+**Status:** Accepted
 
-## Kontekst
-Agent musi czytać dane ogłoszenia i CV oraz zapisywać oceny, ale nie może mieć dostępu do bazy ani możliwości podejmowania decyzji rekrutacyjnych. Przebieg agenta trwa od kilkudziesięciu sekund do kilku minut.
+## Context
+The agent needs to read posting data and CVs and to record assessments, but it must not access the database or make recruitment decisions. An agent run takes from tens of seconds to several minutes.
 
-## Decyzja
-- API tworzy `ScreeningRun` i zleca go asynchronicznie (`POST /runs`, uwierzytelnienie wspólnym kluczem serwisowym w sieci wewnętrznej). UI odpytuje status przebiegu.
-- Narzędzia agenta wywołują wąskie endpointy `/api/agent/runs/{runId}/...` chronione policy `Agent`. Token roli `Agent` agent pobiera z IdP (`client_credentials`).
-- Zestaw narzędzi: `get_job_requirements`, `list_candidates`, `get_candidate_cv` (odczyt), `submit_assessment`, `propose_shortlist` (propozycje). Wbudowane narzędzia SDK są wyłączone.
-- API sprawdza przy każdym wywołaniu, że przebieg jest aktywny, a zasób należy do przebiegu.
-- Zakończenie przebiegu raportuje kod serwisu (`/completion`), a nie model.
+## Decision
+- The recruiter commissions a run for a posting and a chosen number of CVs. The API creates a `ScreeningRun` with the selected applications and sends it asynchronously to the agent (`POST /runs`, authenticated with a shared service key on the internal network). The UI polls the run status.
+- Agent tools call narrow `/api/agent/runs/{runId}/...` endpoints protected by the `Agent` policy. The agent obtains its `Agent` role token from the IdP (`client_credentials`).
+- Tool set: `get_job_requirements`, `list_candidates`, `get_candidate_cv` (read) and `submit_assessment`, `propose_shortlist` (propose). Built-in SDK tools are disabled.
+- On every call the API checks that the run is active and that the resource belongs to the run.
+- Run completion is reported by the service code (`/completion`), not by the model.
 
-## Konsekwencje
-- (+) Agent nie ma dostępu do bazy, a wszystkie reguły i walidacje są egzekwowane w jednym miejscu (API/Core).
-- (+) Zasada najmniejszych uprawnień jest weryfikowalna: lista narzędzi i policy to konfiguracja testowana automatycznie.
-- (−) Więcej ruchu HTTP i dodatkowe endpointy do utrzymania.
-- (−) Asynchroniczność wymaga obsługi timeoutów i stanów pośrednich (Scheduling).
+## Consequences
+- (+) The agent has no database access, and all rules and validation are enforced in one place (API/Core).
+- (+) Least privilege is verifiable: the tool list and the policies are configuration covered by automated tests.
+- (−) More HTTP traffic and additional endpoints to maintain.
+- (−) Asynchronous processing requires handling timeouts and intermediate states (Scheduling).

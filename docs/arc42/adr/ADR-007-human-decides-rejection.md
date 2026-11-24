@@ -1,16 +1,17 @@
-# ADR-007: Decyzja o odrzuceniu zawsze należy do rekrutera
+# ADR-007: Rejection Is Always the Recruiter's Decision
 
-**Status:** Zaakceptowana
+**Status:** Accepted
 
-## Kontekst
-Odrzucenie kandydata to akcja wysokiego ryzyka z konsekwencjami prawnymi i etycznymi. Agent może się mylić lub zostać zmanipulowany.
+## Context
+Rejecting a candidate is a high-risk action with legal and ethical consequences. The agent can be wrong or manipulated.
 
-## Decyzja
-- Agent tylko rekomenduje (`Shortlist`/`Hold`/`NotRecommended`) i proponuje shortlistę.
-- `Application.Reject(actor, reason)` w Domain wymaga aktora `Recruiter` i niepustego uzasadnienia.
-- Endpoint odrzucenia jest dostępny tylko dla policy `Recruiter`, a agent nie ma narzędzia zmieniającego lejek.
-- Każda decyzja jest zapisywana w `AuditLogEntry`.
+## Decision
+- The agent only recommends (`Shortlist`/`Hold`/`NotRecommended`) and proposes a shortlist.
+- `Application.Reject(actor, reason)` in Domain requires a `Recruiter` actor and a non-empty reason.
+- The rejection endpoint is available only to the `Recruiter` policy, and the agent has no tool that changes the pipeline.
+- Screening runs are commissioned only by the recruiter.
+- Every decision is recorded in `AuditLogEntry`.
 
-## Konsekwencje
-- (+) Gwarancja na trzech poziomach: narzędzia, autoryzacja, domena.
-- (−) Więcej pracy ręcznej rekrutera. To świadomy kompromis na rzecz kontroli.
+## Consequences
+- (+) The guarantee holds at three levels: tools, authorisation and domain.
+- (−) More manual work for the recruiter. This is a deliberate trade-off in favour of control.

@@ -11,7 +11,7 @@
 - Feature branches use the `feature/<name>` prefix. PRs currently target the `test` branch.
 
 ## Architecture documentation
-- Architecture is documented in `docs/arc42/` (arc42, Polish, Mermaid diagrams); key decisions in `docs/arc42/adr/`.
+- Architecture is documented in `docs/arc42/` (arc42, English, Mermaid diagrams); key decisions in `docs/arc42/adr/`.
 - Implementation analysis and tasks live in `docs/analysis/`.
 - After completing a task, update the arc42 docs if the change affects architecture (building blocks, runtime flows, deployment, cross-cutting concepts); add a new ADR for any new key decision.
 

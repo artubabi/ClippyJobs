@@ -1,15 +1,15 @@
-# ADR-002: Agent jako osobny serwis Python na Claude Agent SDK
+# ADR-002: Agent as a Separate Python Service on the Claude Agent SDK
 
-**Status:** Zaakceptowana
+**Status:** Accepted
 
-## Kontekst
-Wymaganie projektu: agent zbudowany na Agent SDK z własnymi narzędziami, a nie pojedyncze wywołanie modelu. Claude Agent SDK jest dostępny dla Pythona i TypeScriptu, ale nie dla .NET. Rozważane opcje to serwis TypeScript, serwis Python, własna pętla w .NET (Anthropic C# SDK) oraz Microsoft Agent Framework.
+## Context
+The agent must be built on an agent SDK with custom tools, not as a single model call. The Claude Agent SDK is available for Python and TypeScript, not for .NET. The options considered were a TypeScript service, a Python service, a custom loop in .NET (Anthropic C# SDK) and Microsoft Agent Framework.
 
-## Decyzja
-Agent jest osobnym serwisem `clippyjobs-agent` w Pythonie, korzystającym z `claude-agent-sdk`. Narzędzia ClippyJobs są zdefiniowane jako in-process MCP server (`create_sdk_mcp_server`), a pętlą agenta, limitami (`max_turns`, `max_budget_usd`) i listą dozwolonych narzędzi zarządza SDK. Serwis udostępnia mały interfejs HTTP do zlecania przebiegów.
+## Decision
+The agent is a separate service, `clippyjobs-agent`, written in Python on `claude-agent-sdk` and using the Claude Sonnet model. ClippyJobs tools are defined as an in-process MCP server (`create_sdk_mcp_server`). The SDK manages the agent loop, the limits (`max_turns`, `max_budget_usd`) and the list of allowed tools. The service exposes a small HTTP interface for starting runs.
 
-## Konsekwencje
-- (+) Gotowa, sprawdzona pętla agenta, obsługa narzędzi, limity kosztów i kroków.
-- (+) Izolacja: klucz API modelu i ruch do Internetu tylko w jednym kontenerze.
-- (−) Trzeci stos technologiczny (Python) obok .NET i Angulara: osobny lint, typecheck i testy w CI.
-- (−) Komunikacja sieciowa między API a agentem wymaga uwierzytelnienia w obu kierunkach (patrz ADR-003).
+## Consequences
+- (+) A proven agent loop with tool handling and cost and step limits out of the box.
+- (+) Isolation: the model API key and outbound Internet traffic exist in a single container.
+- (−) A third technology stack (Python) next to .NET and Angular, with its own lint, type checking and tests in CI.
+- (−) Network communication between the API and the agent requires authentication in both directions (see ADR-003).

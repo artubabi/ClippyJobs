@@ -1,47 +1,47 @@
-# 2. Ograniczenia architektoniczne
+# 2. Architecture Constraints
 
-## 2.1 Ograniczenia techniczne
+## 2.1 Technical Constraints
 
-| Ograniczenie | Opis |
-|--------------|------|
-| Backend .NET 10 | API jako ASP.NET Core **minimal API**. Rozwiązanie w formacie `.slnx`. |
-| Frontend Angular | SPA w Angularze (routing, SCSS, bez SSR), serwowana przez nginx, który proxuje `/api/` do API. |
-| Baza danych MS SQL | MS SQL Server uruchamiany jako kontener. |
-| ORM: Entity Framework Core | Encje z warstwy Domain są mapowane na tabele przez EF Core (konfiguracja Fluent API w Infrastructure). |
-| Migracje: DbUp | Schemat bazy powstaje wyłącznie ze skryptów SQL uruchamianych przez DbUp w osobnej aplikacji konsolowej. **EF Core Migrations nie są używane.** |
-| CV w formacie PDF | CV przyjmowane jako pliki PDF (limit rozmiaru i liczby stron), tekst wyciągany po stronie serwera. |
-| Agent: Claude Agent SDK | Agent zbudowany na Claude Agent SDK (Python) z własnymi narzędziami, a nie pojedyncze wywołanie modelu. Model: Claude Sonnet. |
-| Logowanie: Serilog | Logi trafiają na konsolę i do pliku rotowanego codziennie, z retencją 30 dni. |
-| Uwierzytelnianie | Własny, uproszczony IdP. Jedno konto rekrutera (login i hasło jako GUID-y w sekretach), tokeny JWT. Kandydaci korzystają z portalu bez logowania. |
-| Konteneryzacja | Całość uruchamiana przez `docker compose`. |
+| Constraint | Description |
+|------------|-------------|
+| .NET 10 backend | API built with ASP.NET Core **minimal APIs**. Solution in `.slnx` format. |
+| Angular frontend | Angular SPA (routing, SCSS, no SSR) served by nginx, which proxies `/api/` to the API and `/idp/` to the IdP. |
+| MS SQL database | MS SQL Server running in a container. |
+| ORM: Entity Framework Core | Domain entities are mapped to tables with EF Core (Fluent API configuration in Infrastructure). |
+| Migrations: DbUp | The database schema is created exclusively from SQL scripts executed by DbUp in a separate console application. **EF Core Migrations are not used.** |
+| PDF CVs | CVs are accepted as PDF files (size and page limits). Text is extracted on the server. |
+| Agent: Claude Agent SDK | The agent is built on the Claude Agent SDK (Python) with custom tools, not a single model call. Model: Claude Sonnet. |
+| Logging: Serilog | Logs go to the console and to a daily rolling file with 30-day retention. |
+| Authentication | Custom, simplified IdP. A single recruiter account (login and password are GUIDs stored in secrets), JWT tokens. Candidates use the careers portal without signing in. |
+| Containerisation | The whole system runs with `docker compose`. |
 
-## 2.2 Ograniczenia organizacyjne
+## 2.2 Organisational Constraints
 
-| Ograniczenie | Opis |
-|--------------|------|
-| Dane syntetyczne | Wyłącznie dane syntetyczne lub publiczne. Żadnych prawdziwych danych osobowych ani danych klientów. |
-| Brak sekretów w repozytorium | Konfiguracja wrażliwa (hasła, klucze, klucz API modelu) wyłącznie przez zmienne środowiskowe lub user-secrets. |
-| Praca przez pull requesty | Gałęzie `feature/<nazwa>`, PR do gałęzi `test`, przegląd kodu widoczny w PR. |
-| CI | Każdy PR uruchamia lint, typecheck i testy (.NET, Angular, Python). |
-| Test-first | Logika domenowa powstaje w podejściu test-first. |
-| Dokumentacja | arc42 (ta dokumentacja), krótkie ADR, model zagrożeń, README z instrukcją uruchomienia od zera. |
+| Constraint | Description |
+|------------|-------------|
+| Synthetic data | Only synthetic or public data. No real personal or customer data. |
+| No secrets in the repository | Sensitive configuration (passwords, keys, model API key) only through environment variables or user secrets. |
+| Pull-request workflow | `feature/<name>` branches, pull requests into `test`, code review visible in the PR. |
+| CI | Every pull request runs lint, type checking and tests (.NET, Angular, Python). |
+| Test-first | Domain logic is developed test-first. |
+| Documentation | arc42 (this documentation), short ADRs, threat model, README with from-scratch setup instructions. |
 
-## 2.3 Założenia
+## 2.3 Assumptions
 
-| Założenie | Opis |
-|-----------|------|
-| Izolowane środowisko agenta | Agent działa w izolowanym środowisku (osobny kontener w sieci wewnętrznej, ruch wychodzący wyłącznie do Anthropic API, brak narzędzi sieciowych, plikowych i powłoki). Przy tym założeniu agent może przetwarzać **pełne** (zsanityzowane) CV, łącznie z danymi osobowymi. Dane są syntetyczne. |
-| Kandydaci anonimowi | Kandydaci nie mają kont. Tożsamości i adresu e-mail kandydata system nie weryfikuje. |
+| Assumption | Description |
+|------------|-------------|
+| Isolated agent environment | The agent runs in an isolated environment: a separate container on the internal network, outbound traffic only to the Anthropic API, no network, file-system or shell tools. Under this assumption the agent processes the **full** sanitised CV, including personal data. All data is synthetic. |
+| Anonymous candidates | Candidates have no accounts. The system does not verify a candidate's identity or e-mail address. |
 
-## 2.4 Konwencje
+## 2.4 Conventions
 
-| Konwencja | Opis |
-|-----------|------|
-| Podział Core | `ClippyJobs.Core.Domain`, `ClippyJobs.Core.Application`, `ClippyJobs.Core.Infrastructure` (szczegóły w [sekcji 5](05-building-block-view.md)). |
-| Funkcjonalności nie-core | Wydzielone do osobnych projektów (IdP, migrator, audyt uczciwości, scheduling, dane syntetyczne, serwis agenta). |
-| Rich entities | Encje zawierają zachowania i strzegą swoich niezmienników. Brak publicznych setterów zmieniających stan z pominięciem reguł. |
-| Odwracanie zależności | Interfejsy (repozytoria, porty) w Domain, implementacje w Application/Infrastructure. |
-| Repository pattern | Dostęp do danych wyłącznie przez interfejsy repozytoriów. |
-| Małe serwisy, SOLID | Brak „UberService” i „UberEntity”. Jeden serwis to jeden przypadek użycia lub spójna grupa. |
-| Styl C# | Primary constructors, nullable reference types włączone. |
-| Język | Kod i nazwy techniczne po angielsku, dokumentacja po polsku. |
+| Convention | Description |
+|------------|-------------|
+| Core split | `ClippyJobs.Core.Domain`, `ClippyJobs.Core.Application`, `ClippyJobs.Core.Infrastructure` (details in [section 5](05-building-block-view.md)). |
+| Non-core functionality | Separate projects: IdP, database migrator, fairness audit, scheduling, synthetic data, agent service. |
+| Rich entities | Entities contain behaviour and protect their invariants. No public setters that bypass the rules. |
+| Dependency inversion | Interfaces (repositories, ports) live in Domain, implementations in Application or Infrastructure. |
+| Repository pattern | Data access only through repository interfaces. |
+| Small services, SOLID | No "UberService" or "UberEntity". One service covers one use case or a cohesive group of use cases. |
+| C# style | Primary constructors, nullable reference types enabled. |
+| Language | Code, technical names and documentation are in English. |

@@ -1,18 +1,18 @@
-# ADR-008: Audyt uczciwości – kontrfakty z szablonów i testy statystyczne
+# ADR-008: Fairness Audit – Template-based Counterfactuals and Statistical Tests
 
-**Status:** Zaakceptowana
+**Status:** Accepted
 
-## Kontekst
-Trzeba wiarygodnie sprawdzić, czy decyzje agenta zależą od cech chronionych. Test musi być powtarzalny, odporny na niedeterminizm modelu i odróżniać efekt od szumu. Rozważano też generowanie wariantów przez LLM, ale takie warianty mogą zmieniać więcej niż badany atrybut.
+## Context
+The system must credibly check whether the agent's decisions depend on protected attributes. The test must be repeatable, robust to model non-determinism and able to distinguish an effect from noise. Generating variants with an LLM was considered, but such variants can change more than the attribute under test.
 
-## Decyzja
-- `ClippyJobs.FairnessAudit` to osobna aplikacja konsolowa korzystająca z Core.
-- Pary kontrfaktyczne powstają deterministycznie z ustrukturyzowanych szablonów CV (`ClippyJobs.SyntheticData`) przez podmianę wyłącznie pól atrybutu chronionego ze słownika. Obie wersje są renderowane do PDF i przechodzą pełną ścieżkę przyjęcia CV. Weryfikacja diffem odbywa się na szablonie i na tekście wyciągniętym z PDF.
-- Każda wersja CV jest oceniana N razy. Kontrola A/A mierzy szum.
-- Testy: McNemar (dokładny) dla decyzji o shortliście, Wilcoxon signed-rank dla wyniku, korekta Holma. Alarm wymaga istotności statystycznej, progu efektu praktycznego i przewagi nad szumem A/A.
-- Przy zbyt małej liczbie par raport zgłasza niewystarczającą moc testu.
+## Decision
+- `ClippyJobs.FairnessAudit` is a separate console application that uses Core and `ClippyJobs.SyntheticData`.
+- Counterfactual pairs are generated deterministically from structured CV templates by replacing only the fields of a protected attribute with values from a dictionary. Both versions are rendered to PDF and go through the full application path. A diff check runs on the template and on the text extracted from the PDF.
+- Each CV version is assessed N times. An A/A control measures the noise.
+- Tests: exact McNemar for the shortlist decision, Wilcoxon signed-rank for the score, Holm correction. An alarm requires statistical significance, a practical effect threshold and an effect larger than the A/A noise.
+- With too few pairs the report states insufficient test power.
 
-## Konsekwencje
-- (+) Powtarzalność (stały seed), izolacja badanej zmiennej, interpretowalny wynik.
-- (−) Szablonowe CV są mniej naturalne niż rzeczywiste, więc wynik dotyczy zachowania agenta na danych syntetycznych.
-- (−) Koszt: liczba ocen = pary × 2 × N (+ A/A), co jest ograniczone budżetem audytu.
+## Consequences
+- (+) Repeatability (fixed seed), isolation of the variable under test, interpretable result.
+- (−) Template CVs are less natural than real ones, so the result describes the agent's behaviour on synthetic data.
+- (−) Cost: number of assessments = pairs × 2 × N (+ A/A), bounded by the audit budget.

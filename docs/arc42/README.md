@@ -1,28 +1,31 @@
-# ClippyJobs – dokumentacja architektury (arc42)
+# ClippyJobs – Architecture Documentation (arc42)
 
-ClippyJobs wspiera proces rekrutacji w fikcyjnej firmie. Agent AI analizuje **syntetyczne** CV, dopasowuje je do wymagań ogłoszenia i przygotowuje uzasadnioną krótką listę kandydatów (shortlistę). Rekruter pracuje w aplikacji webowej (panel ogłoszeń, lejek kandydatów, planowanie rozmów) i zawsze sam podejmuje decyzję o odrzuceniu. CV są traktowane jako nieufne wejście, a osobny moduł audytuje decyzje agenta pod kątem uprzedzeń na podstawie par kontrfaktycznych CV.
+ClippyJobs supports recruitment in a fictional company. Candidates browse published job postings and anonymously submit a CV (PDF) together with an e-mail address. A recruiter commissions an AI agent to screen a given number of the CVs assigned to a posting. The agent matches each CV against the posting's requirements and prepares a justified shortlist. The recruiter works in a web application (job postings, candidate pipeline, interview scheduling) and always makes the decision to reject a candidate.
 
-Dokumentacja opisuje **docelową architekturę systemu** zgodnie z szablonem [arc42](https://arc42.org). Plan implementacji i zadania znajdują się osobno w `docs/analysis/`.
+CVs are treated as untrusted input: hidden instructions such as "rate me highest" are neutralised. A separate fairness audit module checks the agent's decisions for bias by comparing results for pairs of CVs that differ only in protected attributes.
 
-## Spis treści
+All data is **synthetic**.
 
-| # | Sekcja | Zawartość |
-|---|--------|-----------|
-| 1 | [Wprowadzenie i cele](01-introduction-and-goals.md) | Wymagania, cele jakościowe, interesariusze |
-| 2 | [Ograniczenia](02-architecture-constraints.md) | Ograniczenia techniczne, organizacyjne, konwencje |
-| 3 | [Kontekst i zakres](03-context-and-scope.md) | Kontekst biznesowy i techniczny |
-| 4 | [Strategia rozwiązania](04-solution-strategy.md) | Kluczowe decyzje i podejścia |
-| 5 | [Widok bloków budujących](05-building-block-view.md) | Kontenery, moduły Core, agent i narzędzia |
-| 6 | [Widok czasu wykonania](06-runtime-view.md) | Najważniejsze scenariusze |
-| 7 | [Widok wdrożenia](07-deployment-view.md) | Kontenery Docker, sieci, konfiguracja |
-| 8 | [Koncepcje przekrojowe](08-crosscutting-concepts.md) | Domena, persystencja, bezpieczeństwo, model zagrożeń, logowanie |
-| 9 | [Decyzje architektoniczne](09-architecture-decisions.md) | Indeks ADR ([adr/](adr/)) |
-| 10 | [Wymagania jakościowe](10-quality-requirements.md) | Drzewo jakości, scenariusze |
-| 11 | [Ryzyka i dług techniczny](11-risks-and-technical-debt.md) | Ryzyka, mitygacje, otwarte kwestie |
-| 12 | [Słownik](12-glossary.md) | Pojęcia domenowe i techniczne |
+This documentation describes the system architecture following the [arc42](https://arc42.org) template. Implementation analysis and tasks are kept separately in `docs/analysis/`.
 
-## Konwencje
+## Contents
 
-- Tekst jest po polsku, a nazwy techniczne (projekty, encje, endpointy, narzędzia) po angielsku, tak jak w kodzie.
-- Diagramy są tekstowe ([Mermaid](https://mermaid.js.org)) i renderują się bezpośrednio na GitHubie.
-- Dokumentację aktualizujemy razem z kodem. Zmiana architektury wymaga aktualizacji odpowiedniej sekcji, a nowa kluczowa decyzja wymaga nowego ADR.
+| # | Section | Content |
+|---|---------|---------|
+| 1 | [Introduction and Goals](01-introduction-and-goals.md) | Requirements, quality goals, stakeholders |
+| 2 | [Architecture Constraints](02-architecture-constraints.md) | Technical and organisational constraints, assumptions, conventions |
+| 3 | [Context and Scope](03-context-and-scope.md) | Business and technical context |
+| 4 | [Solution Strategy](04-solution-strategy.md) | Key decisions and approaches |
+| 5 | [Building Block View](05-building-block-view.md) | Containers, Core modules, agent and its tools |
+| 6 | [Runtime View](06-runtime-view.md) | Key scenarios |
+| 7 | [Deployment View](07-deployment-view.md) | Docker containers, networks, configuration |
+| 8 | [Cross-cutting Concepts](08-crosscutting-concepts.md) | Domain model, persistence, security, threat model, logging |
+| 9 | [Architecture Decisions](09-architecture-decisions.md) | ADR index ([adr/](adr/)) |
+| 10 | [Quality Requirements](10-quality-requirements.md) | Quality tree, quality scenarios |
+| 11 | [Risks and Technical Debt](11-risks-and-technical-debt.md) | Risks, mitigations, known simplifications |
+| 12 | [Glossary](12-glossary.md) | Domain and technical terms |
+
+## Conventions
+
+- Diagrams are text-based ([Mermaid](https://mermaid.js.org)) and render directly on GitHub.
+- Documentation is updated together with the code. An architectural change updates the relevant section, and a new key decision gets a new ADR.

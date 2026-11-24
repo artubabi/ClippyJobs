@@ -1,17 +1,17 @@
-# ADR-001: Modularny Core w warstwach Domain / Application / Infrastructure
+# ADR-001: Modular Core with Domain / Application / Infrastructure Layers
 
-**Status:** Zaakceptowana
+**Status:** Accepted
 
-## Kontekst
-System ma wyraźną logikę domenową (lejek, reguły odrzucania, kolizje rozmów, walidacja ocen), którą trzeba testować test-first i chronić przed wpływem infrastruktury. Część funkcjonalności (IdP, migracje, audyt uczciwości, zadania okresowe, agent) ma inny cykl życia i sposób uruchamiania niż API.
+## Context
+The system has substantial domain logic (pipeline, rejection rules, interview conflicts, assessment validation) that must be developed test-first and protected from infrastructure concerns. Some functionality (IdP, migrations, synthetic data, fairness audit, periodic jobs, agent) has a different lifecycle and is run differently from the API.
 
-## Decyzja
-- Core dzielimy na `ClippyJobs.Core.Domain` (rich entities, value objects, interfejsy repozytoriów i portów), `ClippyJobs.Core.Application` (małe serwisy przypadków użycia) i `ClippyJobs.Core.Infrastructure` (EF Core, repozytoria, klienci HTTP).
-- Zależności skierowane są do Domain (odwracanie zależności). Domain nie zależy od żadnego frameworka.
-- Funkcjonalności nie-core są osobnymi projektami: `ClippyJobs.IdentityProvider`, `ClippyJobs.DbMigrator`, `ClippyJobs.FairnessAudit`, `ClippyJobs.Scheduling`, `ClippyJobs.SyntheticData` (biblioteka), `clippyjobs-agent`. Hosty (`Api`, `Scheduling`, `FairnessAudit`) są cienkie i wywołują `Core.Application`.
+## Decision
+- Core is split into `ClippyJobs.Core.Domain` (rich entities, value objects, repository and port interfaces), `ClippyJobs.Core.Application` (small use-case services) and `ClippyJobs.Core.Infrastructure` (EF Core, repositories, HTTP clients, PDF extraction).
+- Dependencies point towards Domain (dependency inversion). Domain depends on no framework.
+- Non-core functionality lives in separate projects: `ClippyJobs.IdentityProvider`, `ClippyJobs.DbMigrator`, `ClippyJobs.SyntheticData` (library), `ClippyJobs.FairnessAudit`, `ClippyJobs.Scheduling`, `clippyjobs-agent`. The hosts (`Api`, `Scheduling`, `FairnessAudit`) are thin and call `Core.Application`.
 
-## Konsekwencje
-- (+) Logika domenowa jest testowalna bez bazy i HTTP. Łatwo podmienić infrastrukturę.
-- (+) Moduły nie-core można rozwijać i wdrażać niezależnie.
-- (−) Więcej projektów i mapowań (encje ↔ DTO).
-- (−) Rich entities wymagają starannej konfiguracji EF (backing fields, prywatne konstruktory).
+## Consequences
+- (+) Domain logic is testable without a database or HTTP. Infrastructure is easy to replace.
+- (+) Non-core modules can evolve and be deployed independently.
+- (−) More projects and more mapping (entities ↔ DTOs).
+- (−) Rich entities require careful EF configuration (backing fields, private constructors).

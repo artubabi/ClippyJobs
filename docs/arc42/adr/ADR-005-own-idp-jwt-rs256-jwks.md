@@ -1,17 +1,17 @@
-# ADR-005: Własny uproszczony IdP, JWT RS256 i JWKS
+# ADR-005: Simplified Custom IdP, RS256 JWT and JWKS
 
-**Status:** Zaakceptowana
+**Status:** Accepted
 
-## Kontekst
-Aplikacja ma jedno konto użytkownika, rekrutera (login i hasło jako GUID-y w sekretach). Kandydaci nie mają kont oraz potrzebuje tożsamości serwisowej dla agenta. Wymaganie: osobny projekt IdP, który waliduje poświadczenia i wystawia token, a API waliduje token przez policy przypisane do endpointów.
+## Context
+The application has a single user account, the recruiter (login and password are GUIDs stored in secrets). Candidates have no accounts. The agent needs a service identity. A separate IdP project validates credentials and issues tokens, and the API validates tokens through policies assigned to endpoints.
 
-## Decyzja
-- `ClippyJobs.IdentityProvider` przechowuje w sekretach login i hash PBKDF2 hasła rekrutera oraz identyfikator i hash sekretu klienta agenta.
-- `POST /connect/token` obsługuje `password` (rola `Recruiter`) i `client_credentials` (rola `Agent`). Tokeny to JWT podpisane RS256.
-- IdP publikuje klucz publiczny pod `/.well-known/jwks.json`. API weryfikuje tokeny przez `AddJwtBearer` i nie zna klucza prywatnego.
-- Endpointy API mają jawne `RequireAuthorization("Recruiter" | "Agent")`.
+## Decision
+- `ClippyJobs.IdentityProvider` keeps in its secrets the recruiter login with the PBKDF2 hash of the password, and the agent's client id with the hash of its client secret.
+- `POST /connect/token` supports `password` (role `Recruiter`) and `client_credentials` (role `Agent`). Tokens are RS256-signed JWTs.
+- The IdP publishes its public key at `/.well-known/jwks.json`. The API verifies tokens with `AddJwtBearer` and never holds the private key.
+- API endpoints declare `RequireAuthorization("Recruiter" | "Agent")` explicitly. Only the careers portal endpoints are anonymous (ADR-011).
 
-## Konsekwencje
-- (+) API nie może wystawiać tokenów. Rotacja klucza jest możliwa przez `kid`.
-- (+) Rozdzielone role człowieka i agenta wspierają human-in-the-loop.
-- (−) Własny IdP nie jest rozwiązaniem produkcyjnym (brak MFA, odświeżania tokenów, zarządzania użytkownikami). To świadome uproszczenie.
+## Consequences
+- (+) The API cannot issue tokens. Key rotation is possible via `kid`.
+- (+) Separate human and agent roles support human-in-the-loop.
+- (−) The custom IdP is not production-grade (no MFA, refresh tokens or user management). This is a deliberate simplification.

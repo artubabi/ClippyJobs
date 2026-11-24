@@ -1,36 +1,36 @@
-# 4. Strategia rozwiązania
+# 4. Solution Strategy
 
-## 4.1 Kluczowe decyzje
+## 4.1 Key Decisions
 
-| Obszar | Decyzja | ADR |
-|--------|---------|-----|
-| Struktura backendu | Modularny monolit .NET z warstwowym Core (`Domain` → `Application` → `Infrastructure`), funkcjonalności nie-core w osobnych projektach | [ADR-001](adr/ADR-001-modular-core-clean-architecture.md) |
-| Agent | Osobny serwis w Pythonie na Claude Agent SDK z własnymi narzędziami (in-process MCP) | [ADR-002](adr/ADR-002-agent-python-claude-agent-sdk.md) |
-| Integracja z agentem | Asynchroniczne przebiegi zlecane przez API. Narzędzia agenta to wąskie, ograniczone do przebiegu endpointy API z rolą `Agent`. | [ADR-003](adr/ADR-003-api-agent-communication-and-tool-permissions.md) |
-| Persystencja | EF Core do mapowania encji, DbUp (konsola) wyłącznie do migracji schematu | [ADR-004](adr/ADR-004-ef-core-mapping-dbup-migrations.md) |
-| CV w PDF i dane syntetyczne | Ekstrakcja tekstu z PDF z wykrywaniem treści ukrytych. Biblioteka `ClippyJobs.SyntheticData` generuje PDF-y z szablonów dla seedu i audytu. | [ADR-010](adr/ADR-010-pdf-cv-and-synthetic-data-library.md) |
-| Tożsamość | Własny uproszczony IdP wydający JWT RS256, weryfikacja w API przez JWKS i policy | [ADR-005](adr/ADR-005-own-idp-jwt-rs256-jwks.md) |
-| Nieufne CV | Wielowarstwowa obrona przed prompt injection: sanityzacja, izolacja danych, walidacja wyjścia, flagi | [ADR-006](adr/ADR-006-cv-as-untrusted-input.md) |
-| Kontrola człowieka | Agent tylko rekomenduje. Odrzucenie jest zachowaniem domenowym dostępnym wyłącznie dla rekrutera. | [ADR-007](adr/ADR-007-human-decides-rejection.md) |
-| Audyt uczciwości | Deterministyczne pary kontrfaktyczne z szablonów, testy McNemara i Wilcoxona z korektą Holma | [ADR-008](adr/ADR-008-fairness-audit-counterfactual-templates-stat-tests.md) |
-| Zgłoszenia kandydatów | Publiczny portal w tej samej SPA, anonimowe zgłoszenia (PDF + e-mail), rate limit per IP, brak automatycznego screeningu | [ADR-011](adr/ADR-011-anonymous-candidate-submissions.md) |
-| Logowanie | Serilog: konsola i plik dzienny, retencja 30 dni, bez treści CV i promptów | [ADR-009](adr/ADR-009-serilog-console-and-daily-file.md) |
+| Area | Decision | ADR |
+|------|----------|-----|
+| Backend structure | Modular .NET monolith with a layered Core (`Domain` → `Application` → `Infrastructure`), non-core functionality in separate projects | [ADR-001](adr/ADR-001-modular-core-clean-architecture.md) |
+| Agent | Separate Python service built on the Claude Agent SDK with custom tools (in-process MCP) | [ADR-002](adr/ADR-002-agent-python-claude-agent-sdk.md) |
+| Agent integration | Asynchronous runs commissioned by the API. Agent tools are narrow, run-scoped API endpoints for the `Agent` role. | [ADR-003](adr/ADR-003-api-agent-communication-and-tool-permissions.md) |
+| Persistence | EF Core for entity mapping, DbUp (console) for schema migrations only | [ADR-004](adr/ADR-004-ef-core-mapping-dbup-migrations.md) |
+| Identity | Simplified custom IdP issuing RS256 JWTs, verified by the API via JWKS and policies | [ADR-005](adr/ADR-005-own-idp-jwt-rs256-jwks.md) |
+| Untrusted CVs | Defence in depth against prompt injection: safe PDF extraction, sanitisation, data isolation, output validation, flags | [ADR-006](adr/ADR-006-cv-as-untrusted-input.md) |
+| Human control | The agent only recommends. Rejection is domain behaviour available to the recruiter only. | [ADR-007](adr/ADR-007-human-decides-rejection.md) |
+| Fairness audit | Deterministic counterfactual pairs from templates, McNemar and Wilcoxon tests with Holm correction | [ADR-008](adr/ADR-008-fairness-audit-counterfactual-templates-stat-tests.md) |
+| Logging | Serilog: console and daily file, 30-day retention, no CV content or prompts | [ADR-009](adr/ADR-009-serilog-console-and-daily-file.md) |
+| PDF CVs and synthetic data | Text extraction from PDF with hidden-content detection. The `ClippyJobs.SyntheticData` library renders CVs to PDF for the seed and the audit. | [ADR-010](adr/ADR-010-pdf-cv-and-synthetic-data-library.md) |
+| Candidate applications | Public careers portal in the same SPA, anonymous applications (PDF + e-mail), per-IP rate limiting, no automatic screening | [ADR-011](adr/ADR-011-anonymous-candidate-submissions.md) |
 
-## 4.2 Cele jakościowe a podejście
+## 4.2 Quality Goals and Approaches
 
-| Cel jakościowy | Podejście |
-|----------------|-----------|
-| Bezpieczeństwo agenta | Z PDF wyciągany jest tylko tekst widoczny, a treści ukryte są flagowane. CV sanityzowane w Core przed udostępnieniem agentowi. Agent widzi CV tylko jako dane w wydzielonym bloku. Wbudowane narzędzia SDK (Bash, pliki, sieć) wyłączone. Narzędzia własne tylko do odczytu i propozycji, ograniczone do jednego przebiegu. Walidacja wyników po stronie API. Klucz API modelu wyłącznie w kontenerze agenta. |
-| Uczciwość i rozliczalność | Ocena per wymaganie z cytatami z CV. Ślad audytowy każdej akcji. Moduł `ClippyJobs.FairnessAudit` z testem kontrfaktycznym i kontrolą szumu (A/A). |
-| Kontrola człowieka | Reguły w encji `Application`: przejście do `Rejected` wymaga aktora-rekrutera i uzasadnienia. Brak narzędzia agenta zmieniającego etap lejka. Policy `Recruiter` na endpointach decyzyjnych. |
-| Kontrola kosztów | Anonimowe zgłoszenia nie uruchamiają agenta, a screening zleca tylko rekruter. `max_turns` i `max_budget_usd` w każdym przebiegu SDK. Dzienny limit kosztów w API (`ScreeningRun` nie startuje po przekroczeniu). Timeout przebiegu pilnowany przez scheduling. |
-| Utrzymywalność i testowalność | Rich entities testowane jednostkowo bez infrastruktury. Porty w Domain z możliwością podmiany (fake agent w testach). Małe serwisy aplikacyjne. |
+| Quality goal | Approach |
+|--------------|----------|
+| Agent security | Only visible text is extracted from the PDF, and hidden content is flagged. CVs are sanitised in Core before the agent can read them. The agent sees a CV only as data inside a dedicated block. Built-in SDK tools (Bash, files, web) are disabled. Custom tools are read-only or proposal-only and scoped to a single run. Results are validated by the API. The model API key exists only in the agent container. |
+| Fairness and accountability | Per-requirement assessment with quotes from the CV. Audit trail for every action. `ClippyJobs.FairnessAudit` module with a counterfactual test and noise control (A/A pairs). |
+| Human control | Rules in the `Application` entity: moving to `Rejected` requires a recruiter actor and a reason. No agent tool can change a pipeline stage. `Recruiter` policy on decision endpoints. |
+| Cost control | Anonymous applications never start the agent. Screening is commissioned only by the recruiter for a chosen number of CVs. `max_turns` and `max_budget_usd` in every SDK run. Daily budget enforced by the API. Run timeout enforced by scheduling. |
+| Maintainability and testability | Rich entities unit-tested without infrastructure. Replaceable ports in Domain (fake agent in tests). Small application services. |
 
-## 4.3 Podejście technologiczne
+## 4.3 Technology Approach
 
-- **Backend:** ASP.NET Core 10 minimal API, EF Core (SQL Server provider), DbUp, Serilog.
-- **Frontend:** Angular (standalone components): trasy publiczne (`/careers`) i panel rekrutera za guardem uwierzytelnienia. Komunikacja z API przez `HttpClient` z interceptorem JWT.
-- **Agent:** Python, `claude-agent-sdk`, model **Claude Sonnet** (konfigurowalny), lekki serwer HTTP (FastAPI) przyjmujący zlecenia przebiegów.
-- **PDF:** ekstrakcja tekstu z informacją o kolorze, rozmiarze i położeniu znaków (np. PdfPig) w `Core.Infrastructure`. Generowanie PDF z szablonów (np. QuestPDF) w `ClippyJobs.SyntheticData`.
-- **Statystyka audytu:** implementacja testów McNemara (dokładny dwumianowy) i Wilcoxona (signed-rank) w .NET w `ClippyJobs.FairnessAudit`, testowana na znanych przykładach.
-- **Uruchomienie:** `docker compose` (aplikacja, API, IdP, agent, MS SQL, migrator jako job jednorazowy).
+- **Backend:** ASP.NET Core 10 minimal APIs, EF Core (SQL Server provider), DbUp, Serilog.
+- **Frontend:** Angular (standalone components): public routes (`/careers`) and a recruiter panel behind an authentication guard. API calls via `HttpClient` with a JWT interceptor.
+- **Agent:** Python, `claude-agent-sdk`, **Claude Sonnet** model (configurable), a lightweight HTTP server (FastAPI) accepting run requests.
+- **PDF:** text extraction with glyph colour, size and position information (e.g. PdfPig) in `Core.Infrastructure`. PDF generation from templates (e.g. QuestPDF) in `ClippyJobs.SyntheticData`.
+- **Audit statistics:** exact McNemar (binomial) and Wilcoxon signed-rank tests implemented in .NET in `ClippyJobs.FairnessAudit`, tested against known examples.
+- **Runtime:** `docker compose` (app, API, IdP, agent, scheduling, MS SQL, migrator as a one-off job).

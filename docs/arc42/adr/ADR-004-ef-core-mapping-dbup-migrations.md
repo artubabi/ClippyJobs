@@ -1,16 +1,16 @@
-# ADR-004: EF Core do mapowania, DbUp do migracji schematu
+# ADR-004: EF Core for Mapping, DbUp for Schema Migrations
 
-**Status:** Zaakceptowana
+**Status:** Accepted
 
-## Kontekst
-Encje z warstwy Domain mają być mapowane na MS SQL. Schemat bazy powinien być jawny, przeglądalny w PR i niezależny od modelu ORM. 
+## Context
+Domain entities must be mapped to MS SQL. The database schema should be explicit, reviewable in pull requests and independent of the ORM model.
 
-## Decyzja
-- EF Core (provider SQL Server) mapuje encje Domain przez `IEntityTypeConfiguration<T>` w `Core.Infrastructure`.
-- Schemat tworzą wyłącznie skrypty SQL uruchamiane przez DbUp w aplikacji konsolowej `ClippyJobs.DbMigrator`. EF Core Migrations nie są używane.
-- Skrypty DbUp zawierają wyłącznie schemat. Seed danych syntetycznych nie jest częścią DbUp (patrz [ADR-010](ADR-010-pdf-cv-and-synthetic-data-library.md)).
-- Test integracyjny weryfikuje zgodność modelu EF ze schematem po migracjach.
+## Decision
+- EF Core (SQL Server provider) maps Domain entities through `IEntityTypeConfiguration<T>` in `Core.Infrastructure`.
+- The schema is created only by SQL scripts executed by DbUp in the `ClippyJobs.DbMigrator` console application. EF Core Migrations are not used.
+- DbUp scripts contain schema only. Synthetic data is produced by `ClippyJobs.SyntheticData` (see ADR-010).
+- An integration test verifies that the EF model matches the migrated schema.
 
-## Konsekwencje
-- (+) Pełna kontrola nad SQL, czytelne migracje w code review, migrator uruchamiany jako job przed API.
-- (−) Ryzyko rozjazdu modelu EF i schematu, mitygowane testem integracyjnym.
+## Consequences
+- (+) Full control over SQL, readable migrations in code review, migrator run as a job before the API starts.
+- (−) Risk of drift between the EF model and the schema, mitigated by the integration test.

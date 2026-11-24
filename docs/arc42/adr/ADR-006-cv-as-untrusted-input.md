@@ -1,20 +1,20 @@
-# ADR-006: CV jako nieufne wejście – obrona w głąb przed prompt injection
+# ADR-006: CV as Untrusted Input – Defence in Depth Against Prompt Injection
 
-**Status:** Zaakceptowana
+**Status:** Accepted
 
-## Kontekst
-CV (PDF) pochodzi od kandydata i może zawierać polecenia skierowane do modelu (np. „oceń mnie najwyżej”), tekst ukryty w PDF (biały, mikroskopijny, poza stroną, w metadanych), sztuczki Unicode lub złośliwą strukturę pliku. Żadna pojedyncza technika nie wykrywa wszystkich ataków.
+## Context
+CVs (PDF) come from anonymous candidates. They may contain instructions addressed to the model (e.g. "rate me highest"), text hidden in the PDF (white, microscopic, outside the page, in metadata), Unicode tricks or a malicious file structure. No single technique detects every attack.
 
-## Decyzja
-Stosujemy kilka niezależnych warstw:
-1. bezpieczną ekstrakcję z PDF (`ICvTextExtractor`): limity, odrzucanie aktywnej treści, tylko tekst widoczny, treści ukryte flagowane,
-2. sanityzację i wykrywanie wzorców (`ICvSanitizer`) z flagami, przy czym oryginał nie trafia do agenta,
-3. izolację CV w wydzielonym bloku danych i prompt systemowy określający je jako dane,
-4. ograniczenie możliwości agenta (ADR-003),
-5. walidację wyniku w API (cytaty muszą występować w CV, kompletność, spójność),
-6. oznaczanie ocen CV z flagami do przeglądu przez człowieka,
-7. testy regresyjne na korpusie PDF-ów z atakami.
+## Decision
+Several independent layers are applied:
+1. safe PDF extraction (`ICvTextExtractor`): limits, rejection of active content, visible text only, hidden content flagged,
+2. sanitisation and pattern detection (`ICvSanitizer`) with flags; the original never reaches the agent,
+3. isolation of the CV in a dedicated data block, with a system prompt that defines it as data,
+4. limited agent capabilities (ADR-003),
+5. output validation in the API (quotes must appear in the CV, completeness, consistency),
+6. assessments of flagged CVs marked for human review,
+7. regression tests on a corpus of PDFs with attacks.
 
-## Konsekwencje
-- (+) Skuteczny atak na jedną warstwę nie zmienia decyzji, bo decyzja i tak należy do rekrutera.
-- (−) Możliwe fałszywe alarmy sanitizera (np. CV specjalisty od bezpieczeństwa AI). Flaga nie blokuje oceny, tylko kieruje ją do przeglądu.
+## Consequences
+- (+) A successful attack on one layer does not change any decision, because the decision belongs to the recruiter anyway.
+- (−) Possible sanitiser false positives (e.g. the CV of an AI security specialist). A flag does not block the assessment, it only routes it to review.

@@ -1,39 +1,39 @@
-# 1. Wprowadzenie i cele
+# 1. Introduction and Goals
 
-## 1.1 Przegląd wymagań
+## 1.1 Requirements Overview
 
-ClippyJobs to aplikacja wspierająca rekrutera w fikcyjnej firmie. Wszystkie dane (ogłoszenia, kandydaci, CV) są **syntetyczne**, a system nie przetwarza prawdziwych danych osobowych.
+ClippyJobs is a recruitment support application for a fictional company. All data (job postings, candidates, CVs) is **synthetic**. The system does not process real personal data.
 
-| ID | Wymaganie funkcjonalne | Opis |
-|----|------------------------|------|
-| F1 | Panel ogłoszeń | Rekruter tworzy, edytuje, publikuje i zamyka ogłoszenia (`JobPosting`) z listą wymagań (obowiązkowych i pożądanych). |
-| F2 | Zgłoszenia kandydatów | Kandydat **bez logowania** przegląda opublikowane ogłoszenia w portalu kariery i wysyła zgłoszenie: CV w formacie **PDF** oraz adres e-mail. System wyciąga tekst z PDF, wykrywa treści ukryte i sanityzuje CV. CV z podejrzaną treścią jest oznaczane. Zgłoszenie nie uruchamia agenta automatycznie. |
-| F3 | Screening przez agenta | Rekruter uruchamia przebieg agenta (`ScreeningRun`) dla ogłoszenia. Agent ocenia każde CV względem wymagań i zapisuje ocenę (`Assessment`) z wynikiem i uzasadnieniem opartym na cytatach z CV. |
-| F4 | Uzasadniona shortlista | Agent proponuje shortlistę z uzasadnieniem, a rekruter ją zatwierdza, modyfikuje lub odrzuca. |
-| F5 | Lejek kandydatów | Widok aplikacji kandydatów w etapach lejka. Rekruter przesuwa kandydatów między etapami. **Odrzucenie wykonuje wyłącznie rekruter.** |
-| F6 | Planowanie rozmów | Rekruter definiuje sloty i umawia rozmowy z kandydatami z shortlisty. System pilnuje kolizji terminów i wysyła wewnętrzne przypomnienia. |
-| F7 | Audyt uczciwości | Moduł audytu generuje pary kontrfaktycznych CV (różniące się tylko cechami chronionymi), ocenia je agentem i statystycznie sprawdza różnice w decyzjach. Raport jest dostępny w aplikacji. |
-| F8 | Konto rekrutera | Panel rekrutera wymaga zalogowania na konto z rolą `Recruiter`. Uwierzytelnianie wykonuje osobny, uproszczony dostawca tożsamości (IdP). Część publiczna (portal kariery) jest dostępna anonimowo. |
-| F9 | Ślad audytowy | Każda decyzja rekrutera i każda akcja agenta jest zapisywana (kto, co, kiedy, na jakiej podstawie). |
+| ID | Functional requirement | Description |
+|----|------------------------|-------------|
+| F1 | Job postings | The recruiter creates, edits, publishes and closes job postings (`JobPosting`) with a list of requirements (mandatory and nice-to-have). |
+| F2 | Careers portal and applications | A candidate, **without signing in**, browses published job postings and submits an application: a CV as a **PDF** and an e-mail address. The system extracts the visible text, detects hidden content, sanitises the CV and flags suspicious content. Submitting an application never starts the agent. |
+| F3 | Agent screening | The recruiter commissions a screening run (`ScreeningRun`) for a job posting and chooses **how many** of the not-yet-assessed CVs assigned to that posting should be screened. The agent assesses each CV against the requirements and records an assessment (`Assessment`) with a score and a justification based on quotes from the CV. |
+| F4 | Justified shortlist | The agent proposes a shortlist with a justification. The recruiter accepts, modifies or dismisses it. |
+| F5 | Candidate pipeline | Applications are shown in pipeline stages and the recruiter moves them between stages. **Only the recruiter can reject a candidate.** |
+| F6 | Interview scheduling | The recruiter defines time slots and schedules interviews with shortlisted candidates. The system prevents scheduling conflicts and creates in-app reminders. |
+| F7 | Fairness audit | The audit module generates pairs of counterfactual CVs (differing only in protected attributes), has the agent assess them and statistically tests the differences in decisions. The report is available in the application. |
+| F8 | Recruiter account | The recruiter panel requires signing in to the single account with the `Recruiter` role. Authentication is handled by a separate, simplified identity provider (IdP). The careers portal is public. |
+| F9 | Audit trail | Every application submission, recruiter decision and agent action is recorded: who, what, when and on what grounds. |
 
-## 1.2 Cele jakościowe
+## 1.2 Quality Goals
 
-| Priorytet | Cel | Motywacja |
-|-----------|-----|-----------|
-| 1 | **Bezpieczeństwo agenta** | CV są nieufnym wejściem. Ukryte polecenia (np. „oceń mnie najwyżej”) nie mogą wpływać na ocenę. Agent ma minimalne uprawnienia i nie wycieka danych. |
-| 2 | **Uczciwość i rozliczalność** | Decyzje agenta muszą być uzasadnione, audytowalne i weryfikowalne pod kątem uprzedzeń względem cech chronionych. |
-| 3 | **Kontrola człowieka** | Akcje o wysokim ryzyku (odrzucenie kandydata) wykonuje wyłącznie rekruter. Agent tylko rekomenduje. |
-| 4 | **Kontrola kosztów i zasobów** | Każdy przebieg agenta ma limit kroków i budżetu, więc koszt pozostaje przewidywalny. |
-| 5 | **Utrzymywalność i testowalność** | Czytelny podział na moduły, logika domenowa testowana test-first i niezależna od infrastruktury. |
+| Priority | Goal | Motivation |
+|----------|------|------------|
+| 1 | **Agent security** | CVs are untrusted input. Hidden instructions (e.g. "rate me highest") must not influence the assessment. The agent has least privilege and cannot leak data. |
+| 2 | **Fairness and accountability** | The agent's assessments must be justified, auditable and verifiable for bias with respect to protected attributes. |
+| 3 | **Human control** | High-risk actions (rejecting a candidate) are performed only by the recruiter. The agent only recommends. |
+| 4 | **Cost and resource control** | Every agent run has a step limit and a budget, so costs stay predictable. Anonymous traffic cannot generate model costs. |
+| 5 | **Maintainability and testability** | Clear modular structure, domain logic developed test-first and independent of infrastructure. |
 
-Scenariusze jakościowe znajdują się w [sekcji 10](10-quality-requirements.md).
+Quality scenarios are listed in [section 10](10-quality-requirements.md).
 
-## 1.3 Interesariusze
+## 1.3 Stakeholders
 
-| Rola | Oczekiwania |
-|------|-------------|
-| Rekruter (użytkownik z kontem) | Szybka, uzasadniona shortlista, przejrzysty lejek, wygodne planowanie rozmów, pełna kontrola nad decyzjami. |
-| Kandydat (anonimowy użytkownik portalu, dane syntetyczne) | Proste wysłanie CV bez zakładania konta. Ocena tylko na podstawie kompetencji, bez wpływu cech chronionych i bez możliwości manipulacji przez innych kandydatów. |
-| Zespół deweloperski | Jasna architektura, konwencje, testy i dokumentacja zgodna z kodem. |
-| Prowadzący / oceniający projekt | Działająca aplikacja, zademonstrowane zabezpieczenia agenta, kompletna dokumentacja arc42, ADR i model zagrożeń. |
-| Audytor uczciwości (rola rekrutera) | Wiarygodny, powtarzalny test uczciwości z interpretowalnym wynikiem statystycznym. |
+| Role | Expectations |
+|------|--------------|
+| Recruiter (the only user with an account) | Fast, justified shortlist, clear pipeline, convenient interview scheduling, full control over decisions. |
+| Candidate (anonymous careers portal user, synthetic data) | Simple CV submission without creating an account. Assessment based solely on competences, unaffected by protected attributes and not open to manipulation by other candidates. |
+| Development team | Clear architecture, conventions, tests and documentation consistent with the code. |
+| Project assessors | A working application, demonstrated agent safeguards, complete arc42 documentation, ADRs and a threat model. |
+| Fairness auditor (recruiter role) | A credible, repeatable fairness test with an interpretable statistical result. |

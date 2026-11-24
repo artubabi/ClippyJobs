@@ -1,19 +1,19 @@
-# ADR-011: Anonimowe zgłoszenia kandydatów przez publiczny portal
+# ADR-011: Anonymous Candidate Applications Through a Public Careers Portal
 
-**Status:** Zaakceptowana
+**Status:** Accepted
 
-## Kontekst
-CV wgrywają kandydaci, a nie rekruter. Kandydaci nie mają kont, więc zgłoszenie ma być możliwe bez logowania. Konto i rolę ma wyłącznie rekruter. Publiczny, nieuwierzytelniony endpoint przyjmujący pliki to nowa powierzchnia ataku (spam, złośliwe PDF-y, generowanie kosztów agenta).
+## Context
+Candidates submit their own CVs and have no accounts, so applying must be possible without signing in. Only the recruiter has an account and a role. A public, unauthenticated endpoint accepting files is an attack surface: spam, malicious PDFs and attempts to generate agent costs.
 
-## Decyzja
-- `ClippyJobsApp` ma publiczne trasy (lista opublikowanych ogłoszeń i formularz zgłoszenia) oraz panel rekrutera za logowaniem. Wszystko w jednej aplikacji Angular.
-- Formularz zbiera wyłącznie **plik PDF i adres e-mail**. Kandydat dostaje numer zgłoszenia. Nie ma podglądu statusu ani wysyłki e-maili.
-- Publiczne endpointy (`/api/public/*`) są jawnie oznaczone `AllowAnonymous`. Zwracają tylko dane opublikowanych ogłoszeń, a zgłoszenia przyjmują tylko dla ogłoszeń w stanie `Published`. Nie ma endpointu publicznego do odczytu zgłoszeń.
-- Ochrona przed nadużyciami: **rate limit per IP** na wysyłanie zgłoszeń, limity pliku PDF (ADR-010) i **brak automatycznego screeningu**. Agenta uruchamia wyłącznie rekruter, więc anonimowy ruch nie generuje kosztów modelu.
-- Konto IdP (login i hasło jako GUID-y) należy do rekrutera (rola `Recruiter`). Wszystkie pozostałe endpointy wymagają uwierzytelnienia.
+## Decision
+- `ClippyJobsApp` contains public routes (published postings and the application form) and the recruiter panel behind sign-in, in one Angular application.
+- The form collects only **a PDF file and an e-mail address**. The candidate receives an application number. There is no status tracking and no e-mail sending.
+- Public endpoints (`/api/public/*`) are explicitly marked `AllowAnonymous`. They return only published posting data and accept applications only for postings in the `Published` state. There is no public endpoint for reading applications.
+- Abuse protection: **per-IP rate limit** on application submission, PDF limits (ADR-010) and **no automatic screening**. Only the recruiter starts the agent, so anonymous traffic generates no model cost.
+- The IdP account (login and password as GUIDs) belongs to the recruiter (`Recruiter` role). All other endpoints require authentication.
 
-## Konsekwencje
-- (+) Realistyczny proces: kandydat aplikuje, rekruter ocenia.
-- (+) Koszty agenta pozostają pod kontrolą rekrutera.
-- (−) Brak weryfikacji tożsamości kandydata i adresu e-mail. Zgłoszenia mogą być fałszywe, co mitygują rate limit i przegląd rekrutera.
-- (−) Rate limit per IP można obejść z wielu adresów. To świadome uproszczenie (brak CAPTCHA).
+## Consequences
+- (+) Realistic process: candidates apply, the recruiter assesses.
+- (+) Agent costs stay under the recruiter's control.
+- (−) No verification of the candidate's identity or e-mail. Fake applications are possible, mitigated by the rate limit and recruiter review.
+- (−) A per-IP rate limit can be bypassed from many addresses (no CAPTCHA). This is a deliberate simplification.
