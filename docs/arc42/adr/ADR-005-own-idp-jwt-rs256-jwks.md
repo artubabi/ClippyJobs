@@ -3,7 +3,7 @@
 **Status:** Zaakceptowana
 
 ## Kontekst
-Aplikacja ma jedno konto użytkownika (login i hasło jako GUID-y w sekretach) oraz potrzebuje tożsamości serwisowej dla agenta. Wymaganie: osobny projekt IdP, który waliduje poświadczenia i wystawia token, a API waliduje token przez policy przypisane do endpointów.
+Aplikacja ma jedno konto użytkownika, rekrutera (login i hasło jako GUID-y w sekretach). Kandydaci nie mają kont oraz potrzebuje tożsamości serwisowej dla agenta. Wymaganie: osobny projekt IdP, który waliduje poświadczenia i wystawia token, a API waliduje token przez policy przypisane do endpointów.
 
 ## Decyzja
 - `ClippyJobs.IdentityProvider` przechowuje w sekretach login i hash PBKDF2 hasła rekrutera oraz identyfikator i hash sekretu klienta agenta.

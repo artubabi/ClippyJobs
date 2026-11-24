@@ -11,7 +11,7 @@ flowchart TB
         subgraph back["sieć: backend (wewnętrzna)"]
             api["api<br/>clippyjobs-api<br/>:5000 → 8080"]
             idp["idp<br/>clippyjobs-idp<br/>:5001 → 8080"]
-            agent["agent<br/>clippyjobs-agent<br/>brak portu na hoście"]
+            agent["agent<br/>clippyjobs-agent<br/>środowisko izolowane, brak portu na hoście"]
             sched["scheduling<br/>clippyjobs-scheduling"]
             mssql[("mssql<br/>mcr.microsoft.com/mssql/server<br/>wolumen mssql-data")]
             migr["migrator<br/>clippyjobs-dbmigrator<br/>job jednorazowy"]
@@ -48,7 +48,7 @@ flowchart TB
 | `agent` | `clippyjobs-agent` (Python) | – | Dostępny tylko w sieci wewnętrznej. Jedyny kontener z kluczem Anthropic API. |
 | `scheduling` | `ClippyJobs.Scheduling` | – | Worker, startuje po `migrator` |
 | `mssql` | MS SQL Server (kontener) | 1433 (tylko dev) | Dane w wolumenie `mssql-data`, healthcheck |
-| `migrator` | `ClippyJobs.DbMigrator` | – | Uruchamia skrypty schematu, a następnie seed syntetyczny (gdy `SEED_SYNTHETIC_DATA=true`) i kończy działanie |
+| `migrator` | `ClippyJobs.DbMigrator` | – | Uruchamia skrypty schematu (DbUp), a następnie seeder z `ClippyJobs.SyntheticData` (gdy `SEED_SYNTHETIC_DATA=true`) i kończy działanie |
 | `fairness-audit` | `ClippyJobs.FairnessAudit` | – | Profil `audit`: `docker compose run fairness-audit --job <id> ...` |
 
 ## 7.2 Konfiguracja i sekrety
@@ -67,14 +67,17 @@ Wszystkie sekrety są przekazywane przez zmienne środowiskowe (plik `.env` poza
 | `ANTHROPIC_API_KEY` | agent | Klucz API modelu |
 | `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET` | agent | Poświadczenia do pobrania tokenu z IdP |
 | `AGENT_SERVICE_API_KEY` | agent | Klucz, którym API uwierzytelnia zlecenia |
-| `AGENT_MAX_TURNS`, `AGENT_MAX_BUDGET_USD`, `AGENT_MODEL` | agent | Limity i model przebiegu |
+| `AGENT_MAX_TURNS`, `AGENT_MAX_BUDGET_USD` | agent | Limity przebiegu |
+| `AGENT_MODEL` | agent | Model przebiegu, domyślnie Claude Sonnet (`claude-sonnet-5-5`) |
 | `Screening__DailyBudgetUsd` | api | Dzienny limit kosztów przebiegów |
-| `SEED_SYNTHETIC_DATA` | migrator | Włącza skrypty seed z danymi syntetycznymi |
+| `SEED_SYNTHETIC_DATA` | migrator | Włącza seeder danych syntetycznych (`ClippyJobs.SyntheticData`) |
+| `CvUpload__MaxSizeMb`, `CvUpload__MaxPages` | api | Limity pliku PDF (domyślnie 5 MB, 10 stron) |
+| `PublicSubmissions__PermitPerHourPerIp` | api | Rate limit zgłoszeń anonimowych per IP (domyślnie 5 na godzinę) |
 
 ## 7.3 Kolejność uruchamiania
 
 1. `mssql` (healthcheck),
-2. `migrator` (schemat + opcjonalny seed, kończy się kodem 0),
+2. `migrator` (schemat, opcjonalnie seed danych syntetycznych, kończy się kodem 0),
 3. `idp`, następnie `api`, `agent`, `scheduling`,
 4. `app`.
 

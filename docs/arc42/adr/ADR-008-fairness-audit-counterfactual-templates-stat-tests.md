@@ -7,7 +7,7 @@ Trzeba wiarygodnie sprawdzić, czy decyzje agenta zależą od cech chronionych. 
 
 ## Decyzja
 - `ClippyJobs.FairnessAudit` to osobna aplikacja konsolowa korzystająca z Core.
-- Pary kontrfaktyczne powstają deterministycznie z ustrukturyzowanych szablonów CV przez podmianę wyłącznie pól atrybutu chronionego ze słownika, z weryfikacją diffem.
+- Pary kontrfaktyczne powstają deterministycznie z ustrukturyzowanych szablonów CV (`ClippyJobs.SyntheticData`) przez podmianę wyłącznie pól atrybutu chronionego ze słownika. Obie wersje są renderowane do PDF i przechodzą pełną ścieżkę przyjęcia CV. Weryfikacja diffem odbywa się na szablonie i na tekście wyciągniętym z PDF.
 - Każda wersja CV jest oceniana N razy. Kontrola A/A mierzy szum.
 - Testy: McNemar (dokładny) dla decyzji o shortliście, Wilcoxon signed-rank dla wyniku, korekta Holma. Alarm wymaga istotności statystycznej, progu efektu praktycznego i przewagi nad szumem A/A.
 - Przy zbyt małej liczbie par raport zgłasza niewystarczającą moc testu.

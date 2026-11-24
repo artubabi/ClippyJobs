@@ -4,8 +4,13 @@
 |---------|-----------------|-----------|
 | Ogłoszenie | `JobPosting` | Oferta pracy z listą wymagań, w stanie `Draft`, `Published` lub `Closed` |
 | Wymaganie | `JobRequirement` | Kompetencja oczekiwana w ogłoszeniu: obowiązkowa (`Mandatory`) lub pożądana (`NiceToHave`), z wagą |
-| Kandydat | `Candidate` | Fikcyjna osoba z syntetycznym CV |
-| CV | `CvDocument` | Treść CV kandydata. Przechowywana w wersji oryginalnej i zsanityzowanej, z flagami. |
+| Kandydat | `Candidate` | Fikcyjna osoba, która anonimowo (bez konta) wysłała CV przez portal kariery |
+| Portal kariery | `/careers` | Publiczna część aplikacji z opublikowanymi ogłoszeniami i formularzem zgłoszenia |
+| Zgłoszenie anonimowe | – | Zgłoszenie bez logowania: PDF + e-mail, w odpowiedzi numer zgłoszenia |
+| Rekruter | rola `Recruiter` | Jedyny użytkownik z kontem. Zarządza rekrutacją i podejmuje decyzje. |
+| CV | `CvDocument` | CV kandydata w PDF wraz z tekstem wyciągniętym i zsanityzowanym oraz flagami |
+| Ekstrakcja tekstu | `ICvTextExtractor` | Wyciągnięcie z PDF wyłącznie tekstu widocznego z pominięciem i oflagowaniem treści ukrytych |
+| Treść ukryta | `HiddenText` | Tekst w PDF niewidoczny dla człowieka (kolor tła, mikroskopijny, poza stroną, metadane), ale czytelny dla maszyny |
 | Aplikacja | `Application` | Zgłoszenie kandydata na konkretne ogłoszenie. Ma etap w lejku. |
 | Lejek kandydatów | `PipelineStage` | Etapy procesu: `New`, `Assessed`, `Shortlisted`, `InterviewScheduled`, `Interviewed`, `Offer`, `Rejected` |
 | Screening / przebieg agenta | `ScreeningRun` | Jedno uruchomienie agenta dla ogłoszenia z limitami kroków i budżetu |
@@ -15,7 +20,7 @@
 | Shortlista | `ShortlistProposal` | Krótka lista kandydatów zaproponowana przez agenta, zatwierdzana przez rekrutera |
 | Slot | `InterviewSlot` | Przedział czasu dostępny na rozmowę |
 | Rozmowa | `Interview` | Umówione spotkanie z kandydatem w slocie |
-| Ślad audytowy | `AuditLogEntry` | Zapis decyzji lub akcji: kto (rekruter/agent/system), co, kiedy, dlaczego |
+| Ślad audytowy | `AuditLogEntry` | Zapis decyzji lub akcji: kto (kandydat/rekruter/agent/system), co, kiedy, dlaczego |
 | Agent | `clippyjobs-agent` | Serwis z pętlą modelu językowego (Claude Agent SDK) i własnymi narzędziami |
 | Narzędzie agenta | tool | Funkcja udostępniona modelowi, wywoływana w pętli agenta (np. `submit_assessment`) |
 | Pętla agenta | agent loop | Cykl: model → wywołanie narzędzia → wynik → model, aż do zakończenia lub limitu |
@@ -34,4 +39,4 @@
 | Policy | `Recruiter`, `Agent` | Reguła autoryzacji w API przypisana do endpointu |
 | Znacznik kanaryjny | canary | Unikalny ciąg w prompcie systemowym. Jego pojawienie się w wyniku oznacza wyciek promptu. |
 | DbUp | `ClippyJobs.DbMigrator` | Biblioteka uruchamiająca wersjonowane skrypty SQL migracji |
-| Dane syntetyczne | – | Dane fikcyjne, generowane deterministycznie, bez związku z prawdziwymi osobami |
+| Dane syntetyczne | `ClippyJobs.SyntheticData` | Dane fikcyjne, generowane deterministycznie, bez związku z prawdziwymi osobami |

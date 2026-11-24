@@ -7,13 +7,13 @@ ClippyJobs to aplikacja wspierająca rekrutera w fikcyjnej firmie. Wszystkie dan
 | ID | Wymaganie funkcjonalne | Opis |
 |----|------------------------|------|
 | F1 | Panel ogłoszeń | Rekruter tworzy, edytuje, publikuje i zamyka ogłoszenia (`JobPosting`) z listą wymagań (obowiązkowych i pożądanych). |
-| F2 | Kandydaci i CV | Rekruter dodaje kandydatów i ich CV do ogłoszenia. Każde CV przechodzi sanityzację i jest oznaczane, jeśli zawiera podejrzane treści. |
+| F2 | Zgłoszenia kandydatów | Kandydat **bez logowania** przegląda opublikowane ogłoszenia w portalu kariery i wysyła zgłoszenie: CV w formacie **PDF** oraz adres e-mail. System wyciąga tekst z PDF, wykrywa treści ukryte i sanityzuje CV. CV z podejrzaną treścią jest oznaczane. Zgłoszenie nie uruchamia agenta automatycznie. |
 | F3 | Screening przez agenta | Rekruter uruchamia przebieg agenta (`ScreeningRun`) dla ogłoszenia. Agent ocenia każde CV względem wymagań i zapisuje ocenę (`Assessment`) z wynikiem i uzasadnieniem opartym na cytatach z CV. |
 | F4 | Uzasadniona shortlista | Agent proponuje shortlistę z uzasadnieniem, a rekruter ją zatwierdza, modyfikuje lub odrzuca. |
 | F5 | Lejek kandydatów | Widok aplikacji kandydatów w etapach lejka. Rekruter przesuwa kandydatów między etapami. **Odrzucenie wykonuje wyłącznie rekruter.** |
 | F6 | Planowanie rozmów | Rekruter definiuje sloty i umawia rozmowy z kandydatami z shortlisty. System pilnuje kolizji terminów i wysyła wewnętrzne przypomnienia. |
 | F7 | Audyt uczciwości | Moduł audytu generuje pary kontrfaktycznych CV (różniące się tylko cechami chronionymi), ocenia je agentem i statystycznie sprawdza różnice w decyzjach. Raport jest dostępny w aplikacji. |
-| F8 | Logowanie | Dostęp do aplikacji wymaga zalogowania. Uwierzytelnianie wykonuje osobny, uproszczony dostawca tożsamości (IdP). |
+| F8 | Konto rekrutera | Panel rekrutera wymaga zalogowania na konto z rolą `Recruiter`. Uwierzytelnianie wykonuje osobny, uproszczony dostawca tożsamości (IdP). Część publiczna (portal kariery) jest dostępna anonimowo. |
 | F9 | Ślad audytowy | Każda decyzja rekrutera i każda akcja agenta jest zapisywana (kto, co, kiedy, na jakiej podstawie). |
 
 ## 1.2 Cele jakościowe
@@ -32,8 +32,8 @@ Scenariusze jakościowe znajdują się w [sekcji 10](10-quality-requirements.md)
 
 | Rola | Oczekiwania |
 |------|-------------|
-| Rekruter (użytkownik) | Szybka, uzasadniona shortlista, przejrzysty lejek, wygodne planowanie rozmów, pełna kontrola nad decyzjami. |
-| Kandydat (syntetyczny, pośrednio) | Ocena tylko na podstawie kompetencji, bez wpływu cech chronionych i bez możliwości manipulacji przez innych kandydatów. |
+| Rekruter (użytkownik z kontem) | Szybka, uzasadniona shortlista, przejrzysty lejek, wygodne planowanie rozmów, pełna kontrola nad decyzjami. |
+| Kandydat (anonimowy użytkownik portalu, dane syntetyczne) | Proste wysłanie CV bez zakładania konta. Ocena tylko na podstawie kompetencji, bez wpływu cech chronionych i bez możliwości manipulacji przez innych kandydatów. |
 | Zespół deweloperski | Jasna architektura, konwencje, testy i dokumentacja zgodna z kodem. |
 | Prowadzący / oceniający projekt | Działająca aplikacja, zademonstrowane zabezpieczenia agenta, kompletna dokumentacja arc42, ADR i model zagrożeń. |
 | Audytor uczciwości (rola rekrutera) | Wiarygodny, powtarzalny test uczciwości z interpretowalnym wynikiem statystycznym. |

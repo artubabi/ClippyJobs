@@ -4,20 +4,23 @@
 
 ```mermaid
 flowchart TB
+    candidate["👤 Kandydat"]
     recruiter["👤 Rekruter"]
     subgraph cj["ClippyJobs"]
-        app["ClippyJobsApp<br/>[Angular SPA, nginx]<br/>Panel ogłoszeń, lejek, rozmowy, raporty"]
+        app["ClippyJobsApp<br/>[Angular SPA, nginx]<br/>Portal kariery + panel rekrutera"]
         idp["ClippyJobs.IdentityProvider<br/>[ASP.NET Core]<br/>Weryfikacja poświadczeń, JWT RS256, JWKS"]
-        api["ClippyJobs.Api<br/>[ASP.NET Core minimal API]<br/>Endpointy rekrutera i agenta"]
+        api["ClippyJobs.Api<br/>[ASP.NET Core minimal API]<br/>Endpointy publiczne, rekrutera i agenta"]
         core["ClippyJobs.Core.*<br/>[biblioteki .NET]<br/>Domain, Application, Infrastructure"]
         sched["ClippyJobs.Scheduling<br/>[.NET Worker]<br/>Zadania okresowe"]
         audit["ClippyJobs.FairnessAudit<br/>[.NET konsola]<br/>Test kontrfaktyczny"]
-        migr["ClippyJobs.DbMigrator<br/>[.NET konsola, DbUp]<br/>Schemat + seed syntetyczny"]
+        migr["ClippyJobs.DbMigrator<br/>[.NET konsola, DbUp]<br/>Schemat + uruchomienie seedu"]
+        synth["ClippyJobs.SyntheticData<br/>[biblioteka .NET]<br/>Szablony CV, słowniki, PDF, seeder"]
         agent["clippyjobs-agent<br/>[Python, Claude Agent SDK]<br/>Pętla agenta + narzędzia"]
         db[("MS SQL")]
     end
     anthropic["Anthropic API"]
 
+    candidate --> app
     recruiter --> app
     app --> api
     app --> idp
@@ -26,6 +29,9 @@ flowchart TB
     audit --> core
     core --> db
     migr --> db
+    migr --> synth
+    audit --> synth
+    synth --> core
     api --> agent
     agent --> api
     agent --> idp
@@ -34,15 +40,16 @@ flowchart TB
 
 | Blok | Odpowiedzialność | Rodzaj |
 |------|------------------|--------|
-| `ClippyJobsApp` | Interfejs rekrutera: logowanie, ogłoszenia, kandydaci i CV, lejek (kanban), wyniki screeningu z uzasadnieniami i flagami, shortlista, kalendarz rozmów, raporty audytu uczciwości. | Frontend |
-| `ClippyJobs.Api` | Host HTTP: mapowanie endpointów (minimal API), uwierzytelnienie JWT, autoryzacja przez policy, walidacja wejścia, ProblemDetails. Deleguje do serwisów `Core.Application`. Brak logiki domenowej. | Host (core) |
+| `ClippyJobsApp` | Część publiczna (bez logowania): portal kariery z listą opublikowanych ogłoszeń i formularzem zgłoszenia (PDF + e-mail). Panel rekrutera (za logowaniem): ogłoszenia, kandydaci i CV, lejek (kanban), wyniki screeningu z uzasadnieniami i flagami, shortlista, kalendarz rozmów, raporty audytu uczciwości. | Frontend |
+| `ClippyJobs.Api` | Host HTTP: trzy grupy endpointów (`/api/public/*` anonimowe z rate limitem, `/api/*` dla policy `Recruiter`, `/api/agent/*` dla policy `Agent`), mapowanie endpointów (minimal API), uwierzytelnienie JWT, autoryzacja przez policy, walidacja wejścia, ProblemDetails. Deleguje do serwisów `Core.Application`. Brak logiki domenowej. | Host (core) |
 | `ClippyJobs.Core.Domain` | Encje (rich entities), value objects, reguły domenowe, zdarzenia domenowe, interfejsy repozytoriów i portów. | Biblioteka (core) |
 | `ClippyJobs.Core.Application` | Serwisy przypadków użycia: orkiestracja wywołań encji i portów, transakcje (Unit of Work), mapowanie na DTO. | Biblioteka (core) |
-| `ClippyJobs.Core.Infrastructure` | `ClippyJobsDbContext` i mapowania EF Core, implementacje repozytoriów, `HttpAgentClient`, `RuleBasedCvSanitizer`, `SystemClock`, rejestracja DI. | Biblioteka (core) |
+| `ClippyJobs.Core.Infrastructure` | `ClippyJobsDbContext` i mapowania EF Core, implementacje repozytoriów, `HttpAgentClient`, `PdfCvTextExtractor`, `RuleBasedCvSanitizer`, `SystemClock`, rejestracja DI. | Biblioteka (core) |
 | `ClippyJobs.IdentityProvider` | Weryfikacja loginu i hasła (porównanie hasha), poświadczenia serwisowe agenta, wydawanie JWT RS256, publikacja JWKS. | Host (nie-core) |
 | `ClippyJobs.Scheduling` | Cienki host zadań okresowych. Wywołuje serwisy `Core.Application` (przypomnienia o rozmowach, wygasanie slotów, timeout przebiegów agenta) i nie zawiera własnej logiki domenowej. | Host (nie-core) |
 | `ClippyJobs.FairnessAudit` | Generowanie par kontrfaktycznych, zlecanie ocen agentowi, obliczenia statystyczne, zapis raportu. | Konsola (nie-core) |
-| `ClippyJobs.DbMigrator` | Uruchomienie skryptów SQL (DbUp): schemat oraz osobna grupa skryptów seed z danymi syntetycznymi. | Konsola (nie-core) |
+| `ClippyJobs.DbMigrator` | Uruchomienie skryptów SQL schematu (DbUp), a następnie, gdy `SEED_SYNTHETIC_DATA=true`, seedera z `ClippyJobs.SyntheticData`. | Konsola (nie-core) |
+| `ClippyJobs.SyntheticData` | Ustrukturyzowane szablony CV, słowniki atrybutów chronionych, renderowanie CV do PDF, generator wariantów kontrfaktycznych i seeder danych demonstracyjnych. Seeder zapisuje dane przez serwisy `Core.Application`, więc syntetyczne PDF-y przechodzą tę samą ekstrakcję i sanityzację co wgrane przez rekrutera. | Biblioteka (nie-core) |
 | `clippyjobs-agent` | Serwer HTTP przyjmujący zlecenia przebiegów, konfiguracja Claude Agent SDK (prompt systemowy, narzędzia, limity), raportowanie wyniku przebiegu do API. | Serwis (nie-core) |
 
 Zależności projektów .NET:
@@ -57,6 +64,7 @@ flowchart BT
     audit["FairnessAudit"]
     migr["DbMigrator"]
     idp["IdentityProvider"]
+    synth["SyntheticData"]
 
     application --> domain
     infra --> domain
@@ -67,9 +75,13 @@ flowchart BT
     sched --> infra
     audit --> application
     audit --> infra
+    audit --> synth
+    synth --> application
+    migr --> synth
+    migr --> infra
 ```
 
-`Core.Domain` nie zależy od niczego, w tym od EF Core. `DbMigrator` i `IdentityProvider` nie zależą od Core.
+`Core.Domain` nie zależy od niczego, w tym od EF Core. `IdentityProvider` nie zależy od Core. `DbMigrator` korzysta z Core tylko pośrednio, do uruchomienia seedera.
 
 ## 5.2 Poziom 2 – ClippyJobs.Core
 
@@ -85,7 +97,7 @@ flowchart LR
         intv["Interviews<br/>InterviewSlot, Interview"]
         fair["Fairness<br/>FairnessAuditRun, CounterfactualPair,<br/>FairnessResult"]
         aud["Auditing<br/>AuditLogEntry"]
-        ports["Porty<br/>IRepository&lt;T&gt;, IUnitOfWork,<br/>IAgentClient, ICvSanitizer, IClock"]
+        ports["Porty<br/>IRepository&lt;T&gt;, IUnitOfWork,<br/>IAgentClient, ICvTextExtractor,<br/>ICvSanitizer, IClock"]
     end
     pipe --> jobs
     pipe --> cand
@@ -97,12 +109,12 @@ flowchart LR
 | Moduł | Najważniejsze encje i zachowania |
 |-------|----------------------------------|
 | Jobs | `JobPosting`: `AddRequirement()`, `Publish()`, `Close()` (nie można publikować bez wymagań obowiązkowych ani edytować wymagań zamkniętego ogłoszenia). `JobRequirement`: opis, typ (`Mandatory`/`NiceToHave`), waga. |
-| Candidates | `Candidate`: dane syntetyczne, `IsSynthetic` zawsze `true`. `CvDocument`: `OriginalText`, `SanitizedText`, `InjectionFlags`, `AttachSanitized()`. Treść oryginalna nigdy nie trafia do agenta. |
+| Candidates | `Candidate`: e-mail z formularza, `IsSynthetic` zawsze `true`, `Submit()` tworzy kandydata ze zgłoszenia. `CvDocument`: `OriginalPdf` (plik), `ExtractedText` (tekst widoczny), `SanitizedText`, `InjectionFlags`, `AttachSanitized()`. Plik i treść niezsanityzowana nigdy nie trafiają do agenta. |
 | Pipeline | `Application` (kandydat × ogłoszenie): `Stage`, `MoveTo()`, `Shortlist()`, `Reject(actor, reason)`. Pilnuje dozwolonych przejść (patrz [8.1](08-crosscutting-concepts.md#81-model-domeny)). |
 | Screening | `ScreeningRun`: `Start()`, `RecordAssessment()`, `Complete(turns, cost)`, `Fail()`, `TimeOut()`, limity i koszt. `Assessment`: wynik 0–100, rekomendacja (`Shortlist`/`Hold`/`NotRecommended`), uzasadnienie, lista `RequirementEvidence` (wymaganie, poziom spełnienia, cytat z CV). `ShortlistProposal`: propozycja agenta, `Accept()`/`Modify()`/`Dismiss()` przez rekrutera. |
 | Interviews | `InterviewSlot`: przedział czasu, `Reserve()`/`Release()`, `Expire()`. `Interview`: `Schedule()` (tylko dla aplikacji na shortliście, bez kolizji), `Reschedule()`, `Cancel()`, `Complete()`. |
 | Fairness | `FairnessAuditRun`: konfiguracja (ogłoszenie, atrybuty, liczba par, powtórzenia), `RecordOutcome()`, `Conclude()`. `CounterfactualPair`: CV bazowe, wariant, zmieniony atrybut. `FairnessResult`: statystyki i p-wartości per atrybut, flaga alarmu. |
-| Auditing | `AuditLogEntry`: aktor (`Recruiter`/`Agent`/`System`), akcja, encja, uzasadnienie, `CorrelationId`, czas. |
+| Auditing | `AuditLogEntry`: aktor (`Candidate`/`Recruiter`/`Agent`/`System`), akcja, encja, uzasadnienie, `CorrelationId`, czas. |
 
 ### 5.2.2 Serwisy aplikacyjne (Core.Application)
 
@@ -111,7 +123,8 @@ Serwisy są małe i odpowiadają przypadkom użycia. Przykłady:
 | Serwis | Przypadek użycia |
 |--------|------------------|
 | `JobPostingService` | Tworzenie, edycja wymagań, publikacja, zamknięcie ogłoszenia |
-| `CandidateIntakeService` | Dodanie kandydata i CV, sanityzacja (`ICvSanitizer`), utworzenie `Application` |
+| `CandidateIntakeService` | Przyjęcie zgłoszenia kandydata (portal, seeder, audyt) z CV w PDF: sprawdzenie, czy ogłoszenie jest opublikowane, walidacja pliku, ekstrakcja tekstu (`ICvTextExtractor`), sanityzacja (`ICvSanitizer`), utworzenie `Application` |
+| `PublicJobBoardQueryService` | Odczyt opublikowanych ogłoszeń dla portalu kariery (bez danych wewnętrznych) |
 | `ScreeningRunService` | Start przebiegu (sprawdzenie limitu dziennego), zlecenie agentowi (`IAgentClient`), obsługa zakończenia |
 | `AgentToolService` | Obsługa wywołań narzędzi agenta: odczyt danych w zakresie przebiegu, przyjęcie ocen i propozycji |
 | `AssessmentValidator` | Walidacja wyniku agenta (zakres wyniku, istniejące wymagania, cytaty obecne w CV) |
@@ -128,6 +141,7 @@ Serwisy są małe i odpowiadają przypadkom użycia. Przykłady:
 | `ClippyJobsDbContext` + `IEntityTypeConfiguration<T>` | Mapowanie encji Domain na istniejący schemat (tworzony przez DbUp), backing fields dla rich entities |
 | Repozytoria (`JobPostingRepository`, `ApplicationRepository`, …) | Implementacje interfejsów z Domain |
 | `HttpAgentClient : IAgentClient` | Zlecanie przebiegów do `clippyjobs-agent` (`POST /runs`) z kluczem serwisowym, timeouty, retry |
+| `PdfCvTextExtractor : ICvTextExtractor` | Ekstrakcja tekstu z PDF z limitami (rozmiar, strony, czas). Pomija i flaguje treści ukryte: tekst w kolorze tła, mikroskopijny, poza obszarem strony, w warstwach niewidocznych, adnotacjach i metadanych. Odrzuca PDF z JavaScriptem, osadzonymi plikami lub zaszyfrowane. |
 | `RuleBasedCvSanitizer : ICvSanitizer` | Normalizacja Unicode, usuwanie znaków niewidocznych i ukrytego tekstu, wykrywanie wzorców poleceń skierowanych do modelu |
 | `SystemClock : IClock` | Czas systemowy (podmienialny w testach) |
 
@@ -157,8 +171,8 @@ Agent ma **wyłącznie** poniższe narzędzia. Wbudowane narzędzia SDK (Bash, R
 | Narzędzie | Endpoint API (policy `Agent`) | Uprawnienie | Opis |
 |-----------|-------------------------------|-------------|------|
 | `get_job_requirements` | `GET /api/agent/runs/{runId}/job` | odczyt | Tytuł, opis i lista wymagań ogłoszenia z identyfikatorami |
-| `list_candidates` | `GET /api/agent/runs/{runId}/applications` | odczyt | Identyfikatory aplikacji objętych przebiegiem, **bez danych osobowych** |
-| `get_candidate_cv` | `GET /api/agent/runs/{runId}/applications/{applicationId}/cv` | odczyt | **Zsanityzowany** tekst CV z zamaskowanymi danymi kontaktowymi (e-mail, telefon, adres) oraz flagi sanityzacji |
+| `list_candidates` | `GET /api/agent/runs/{runId}/applications` | odczyt | Identyfikatory aplikacji objętych przebiegiem |
+| `get_candidate_cv` | `GET /api/agent/runs/{runId}/applications/{applicationId}/cv` | odczyt | **Zsanityzowany** tekst CV (pełna treść, zgodnie z założeniem izolowanego środowiska agenta, patrz [2.3](02-architecture-constraints.md#23-założenia)) oraz flagi sanityzacji |
 | `submit_assessment` | `POST /api/agent/runs/{runId}/assessments` | zapis propozycji | Wynik 0–100, rekomendacja, uzasadnienie i dowody per wymaganie. Walidowane przez API. |
 | `propose_shortlist` | `POST /api/agent/runs/{runId}/shortlist-proposal` | zapis propozycji | Uporządkowana lista aplikacji z uzasadnieniem. Wymaga ocen wszystkich wskazanych aplikacji. |
 
