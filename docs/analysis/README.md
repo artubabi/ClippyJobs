@@ -10,10 +10,10 @@ Tasks describe **how** to implement something. The architectural rules they foll
 
 | Area | State |
 |------|-------|
-| API | `ClippyJobsApi/ClippyJobsApi/`: a single minimal API project with one `GET /` endpoint, solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
+| API | `ClippyJobsApi/src/ClippyJobs.Api/` (one `GET /` endpoint) plus empty `Core.Domain`, `Core.Application`, `Core.Infrastructure` and three test projects in `ClippyJobsApi/tests/` (task 01 done), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
 | App | `ClippyJobsApp/`: empty Angular 22 app (standalone, routing, SCSS, Vitest via `ng test`, Prettier), nginx config proxying `/api/` → `api:8080` with the prefix stripped |
 | Infrastructure | `docker-compose.yml` with `api` (host port 5000) and `app` (host port 8080) |
-| Missing | Core projects, database, IdP, agent service, CI, tests, logging, all use cases |
+| Missing | Database, IdP, agent service, CI, tests, logging, all use cases |
 
 ## Task Order
 

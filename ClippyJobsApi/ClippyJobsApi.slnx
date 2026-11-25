@@ -1,8 +1,13 @@
 <Solution>
-  <Configurations>
-    <Platform Name="Any CPU" />
-    <Platform Name="x64" />
-    <Platform Name="x86" />
-  </Configurations>
-  <Project Path="ClippyJobsApi/ClippyJobsApi.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/ClippyJobs.Api/ClippyJobs.Api.csproj" />
+    <Project Path="src/ClippyJobs.Core.Application/ClippyJobs.Core.Application.csproj" />
+    <Project Path="src/ClippyJobs.Core.Domain/ClippyJobs.Core.Domain.csproj" />
+    <Project Path="src/ClippyJobs.Core.Infrastructure/ClippyJobs.Core.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ClippyJobs.Api.IntegrationTests/ClippyJobs.Api.IntegrationTests.csproj" />
+    <Project Path="tests/ClippyJobs.Core.Application.Tests/ClippyJobs.Core.Application.Tests.csproj" />
+    <Project Path="tests/ClippyJobs.Core.Domain.Tests/ClippyJobs.Core.Domain.Tests.csproj" />
+  </Folder>
 </Solution>
