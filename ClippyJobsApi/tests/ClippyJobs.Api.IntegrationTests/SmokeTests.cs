@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace ClippyJobs.Api.IntegrationTests;
 
-public class SmokeTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class SmokeTests(WebApplicationFactory<AssemblyMarker> factory) : IClassFixture<WebApplicationFactory<AssemblyMarker>>
 {
     [Fact]
     public async Task Get_root_returns_200()

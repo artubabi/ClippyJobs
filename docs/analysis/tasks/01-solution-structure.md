@@ -34,7 +34,7 @@ Restructure the .NET solution into the [target layout](../README.md#repository-l
    - `tests/ClippyJobs.Core.Application.Tests` → `Core.Application`
    - `tests/ClippyJobs.Api.IntegrationTests` → `ClippyJobs.Api` (with `Microsoft.AspNetCore.Mvc.Testing`)
 8. Add an architecture test in `Core.Domain.Tests` (NetArchTest, MIT) asserting that `Core.Domain` has no dependency on EF Core, ASP.NET Core or other Core projects.
-9. Add a smoke integration test: `WebApplicationFactory<Program>` → `GET /` returns 200. Make `Program` visible to tests (`public partial class Program;`).
+9. Add a smoke integration test: `WebApplicationFactory<AssemblyMarker>` → `GET /` returns 200. Use a public `AssemblyMarker` type in `ClippyJobs.Api` as the entry point anchor, so `Program` stays free of `partial` declarations.
 10. Register all projects in `ClippyJobsApi.slnx`.
 11. Update `ClippyJobsApi/Dockerfile`: restore and publish `src/ClippyJobs.Api/ClippyJobs.Api.csproj` (copy `Directory.Build.props` and csproj files of referenced projects before restore), entry point `ClippyJobs.Api.dll`.
 
