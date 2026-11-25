@@ -1,5 +1,7 @@
 # 12 – Agent Tool Endpoints
 
+[← Back to task list](../README.md)
+
 | | |
 |---|---|
 | **Branch** | `feature/agent-tool-endpoints` |
@@ -16,7 +18,7 @@ The API exposes the narrow, run-scoped endpoints the agent's tools call, togethe
 
 ## API Contract
 
-Publish this contract as `docs/analysis/contracts/agent-tools.md` (or an OpenAPI document) in this PR, so that task 13 can start in parallel.
+The tools and their permissions are defined in [arc42 5.3](../../arc42/05-building-block-view.md#agent-tools-and-permissions). This table only adds the HTTP shapes. Publish it as `docs/analysis/contracts/agent-tools.md` (or an OpenAPI document) in this PR, so that task 13 can start in parallel.
 
 | Method and path (API, internal) | Request | Response |
 |---------------------------------|---------|----------|
@@ -41,11 +43,11 @@ Publish this contract as `docs/analysis/contracts/agent-tools.md` (or an OpenAPI
    - every non-empty `CvQuote` appears verbatim in `SanitizedText` (after whitespace normalisation), and `Met`/`Partial` levels require a quote,
    - consistency: `Shortlist` recommendation is impossible when a mandatory requirement is `NotMet`,
    - the canary token must not appear in any text field,
-   - results in a list of field errors → `DomainValidationException` with `errors`.
+   - results in a list of field errors → `FriendlyException("assessment.invalid")` with `errors` (field → error codes).
    - `RequiresHumanReview = true` when the CV has flags.
-3. **`AgentToolService`**: one method per endpoint. Every method loads the run, calls `EnsureAcceptsToolCalls()` and, where relevant, `Includes(applicationId)` (otherwise 404, so other applications are not revealed). After an accepted assessment it calls `Application.MarkAssessed()` and records audit entries with actor `Agent`.
-4. **Schema:** `Scripts/0004_create_screening.sql`: `ScreeningRuns`, `ScreeningRunApplications`, `Assessments`, `RequirementEvidence`, `ShortlistProposals`, `ShortlistProposalItems`.
-5. **Endpoints:** agent group `/agent`, policy `Agent`, rate limiter partitioned by `runId` (120/min). The e-mail address and the original PDF are never returned.
+3. **`AgentToolService`**: one method per endpoint. Every method loads the run, calls `EnsureAcceptsToolCalls()` and, where relevant, `Includes(applicationId)` (otherwise 404, so other applications are not revealed). After an accepted assessment it calls `Application.MarkAssessed()`. Audit entries with actor `Agent` come from the interceptor.
+4. **Schema:** `Scripts/Core/0005_create_screening.sql`: `ScreeningRuns`, `ScreeningRunApplications`, `Assessments`, `RequirementEvidence`, `ShortlistProposals`, `ShortlistProposalItems`.
+5. **Endpoints:** agent group `/agent`, policy `Agent`, token bucket policy `AgentTools` partitioned by `runId` ([arc42 8.4.4](../../arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). The CV name and the original PDF are never returned.
 6. Agent token for tests: an integration-test helper issues tokens signed with the test key (task 06).
 
 ## Acceptance Criteria

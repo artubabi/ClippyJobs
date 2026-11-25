@@ -1,10 +1,12 @@
-# 19 – Agent Security Verification
+# 17 – Agent Security Verification
+
+[← Back to task list](../README.md)
 
 | | |
 |---|---|
 | **Branch** | `feature/agent-security-verification` |
 | **Depends on** | 10, 15 |
-| **Unlocks** | 20 |
+| **Unlocks** | 18 |
 | **arc42** | [8.4](../../arc42/08-crosscutting-concepts.md#84-agent-security), [8.5](../../arc42/08-crosscutting-concepts.md#85-threat-model), [10.2](../../arc42/10-quality-requirements.md#102-quality-scenarios) |
 
 ## Goal
@@ -17,12 +19,12 @@ Automated evidence that the safeguards from the threat model work: prompt inject
 ## Recipe
 
 ### API
-1. **Injection corpus test:** for every attack variant from `ClippyJobs.SyntheticData` and its clean twin, run intake and assert: flags set, instruction text absent from `SanitizedText`, clean twin unflagged (QS-1).
+1. **Injection corpus test:** for every attack variant from `ClippyJobs.SyntheticData` and its clean twin, run CV registration and assert: flags set, instruction text absent from `SanitizedText`, clean twin unflagged (QS-1).
 2. **Authorisation matrix test:** enumerate all mapped endpoints from `EndpointDataSource` and assert that each one has exactly one of: `AllowAnonymous` (only `/public/*`, `/health`, `/`), `Recruiter` or `Agent`. Then call each with anonymous, recruiter and agent tokens and assert the expected status (QS-2, QS-8). New endpoints without a policy fail this test.
 3. **Agent scope tests:** tool calls for other runs, other applications, finished runs (QS-2).
 4. **Output validation tests:** fabricated quotes, canary token in the rationale, shortlist recommendation with a mandatory requirement not met (QS-3, QS-6).
-5. **Limits tests:** daily budget, run size cap, public rate limit, tool rate limit (QS-4, QS-9).
-6. **Log hygiene test:** run an intake and a fake screening with a Serilog in-memory sink and assert that no CV text, e-mail address or token appears in log events.
+5. **Limits tests:** daily budget, run size cap, run timeout, token bucket limits for public submissions, agent tools and the IdP token endpoint (QS-4, QS-9).
+6. **Log hygiene test:** run a CV registration and a fake screening with a Serilog in-memory sink and assert that nothing from the forbidden list in arc42 8.6 (CV text, prompts, tokens…) appears in log events.
 7. **Security headers** in nginx: `Content-Security-Policy` (self only, no inline scripts), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` except where the PDF preview needs `frame-src 'self' blob:`.
 
 ### Agent

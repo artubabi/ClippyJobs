@@ -1,5 +1,7 @@
 # 7. Deployment View
 
+[← Back to contents](README.md)
+
 ## 7.1 Infrastructure – docker compose (local / demo environment)
 
 ```mermaid
@@ -12,8 +14,7 @@ flowchart TB
             api["api<br/>clippyjobs-api<br/>:5000 → 8080"]
             idp["idp<br/>clippyjobs-idp<br/>:5001 → 8080"]
             agent["agent<br/>clippyjobs-agent<br/>isolated, no host port"]
-            sched["scheduling<br/>clippyjobs-scheduling"]
-            mssql[("mssql<br/>mcr.microsoft.com/mssql/server<br/>volume mssql-data")]
+            mssql[("mssql<br/>mcr.microsoft.com/mssql/server<br/>volume mssql-data<br/>schemas dbo + idp")]
             migr["migrator<br/>clippyjobs-dbmigrator<br/>one-off job"]
             audit["fairness-audit<br/>clippyjobs-fairness-audit<br/>on demand (profile)"]
         end
@@ -29,13 +30,12 @@ flowchart TB
     agent --> idp
     agent --> internet
     api --> mssql
-    sched --> mssql
+    idp --> mssql
     audit --> mssql
     audit --> agent
     migr --> mssql
     api -.-> logs
     idp -.-> logs
-    sched -.-> logs
     audit -.-> logs
     migr -.-> logs
 ```
@@ -43,32 +43,32 @@ flowchart TB
 | Service | Image / project | Host port | Notes |
 |---------|-----------------|-----------|-------|
 | `app` | `ClippyJobsApp` (Angular build, nginx) | 8080 | Proxies `/api/` → `api` and `/idp/` → `idp` |
-| `api` | `ClippyJobs.Api` | 5000 | Starts after `migrator` completes (`depends_on: service_completed_successfully`) |
-| `idp` | `ClippyJobs.IdentityProvider` | 5001 | RS256 private key from a secret or environment variable |
+| `api` | `ClippyJobs.Api` | 5000 | Starts after `migrator` completes (`depends_on: service_completed_successfully`). Also runs the run-timeout background service. |
+| `idp` | `ClippyJobs.IdentityProvider.Api` | 5001 | Separate container. Starts after `migrator`. Uses the `idp` schema. |
 | `agent` | `clippyjobs-agent` (Python) | – | Reachable only on the internal network. The only container with the Anthropic API key and the only one with outbound Internet access. |
-| `scheduling` | `ClippyJobs.Scheduling` | – | Worker, starts after `migrator` |
 | `mssql` | MS SQL Server (container) | 1433 (dev only) | Data in the `mssql-data` volume, health check |
-| `migrator` | `ClippyJobs.DbMigrator` | – | Runs the schema scripts (DbUp), then the `ClippyJobs.SyntheticData` seeder (when `SEED_SYNTHETIC_DATA=true`), and exits |
+| `migrator` | `ClippyJobs.DbMigrator` | – | Runs the DbUp scripts (Core and `idp` schemas), then the seeder (when `SEED_SYNTHETIC_DATA=true`), and exits |
 | `fairness-audit` | `ClippyJobs.FairnessAudit` | – | `audit` profile: `docker compose run fairness-audit --posting <id> ...` |
 
 ## 7.2 Configuration and Secrets
 
-All secrets are passed as environment variables (an `.env` file outside version control; the repository contains only `.env.example`). When running locally without Docker, the .NET hosts use `dotnet user-secrets`.
+All secrets are passed as environment variables (an `.env` file outside version control; the repository contains only `.env.example`). When running locally without Docker, the .NET hosts use `dotnet user-secrets`. Default values of the limits are listed in [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits).
 
 | Variable | Used by | Description |
 |----------|---------|-------------|
 | `MSSQL_SA_PASSWORD` | mssql, migrator | Database administrator password (local environment only) |
-| `ConnectionStrings__ClippyJobs` | api, scheduling, fairness-audit, migrator | Database connection string |
-| `Idp__RecruiterLogin`, `Idp__RecruiterPasswordHash` | idp | Recruiter login (GUID) and the PBKDF2 hash of the password (the password is a GUID and is not stored anywhere) |
-| `Idp__AgentClientId`, `Idp__AgentClientSecretHash` | idp | Agent service credentials |
+| `ConnectionStrings__ClippyJobs` | api, fairness-audit, migrator | Core database connection string |
+| `ConnectionStrings__Idp` | idp | Connection string of the IdP login (limited to the `idp` schema) |
+| `Idp__Users__<n>__Login`, `Idp__Users__<n>__PasswordHash`, `Idp__Users__<n>__Roles__<m>` | idp | Users provisioned at start-up, with their roles (e.g. one user with role `Recruiter`) |
+| `Idp__Clients__<n>__ClientId`, `Idp__Clients__<n>__ClientSecret`, `Idp__Clients__<n>__Roles__<m>` | idp | Clients provisioned at start-up, with their roles (e.g. the agent client with role `Agent`) |
 | `Idp__SigningKeyPem` | idp | RS256 private key |
-| `Jwt__Authority`, `Jwt__Audience` | api | IdP address (JWKS) and expected audience |
+| `Jwt__Authority`, `Jwt__Audience` | api | IdP address (discovery/JWKS) and expected audience |
 | `AgentService__BaseUrl`, `AgentService__ApiKey` | api, fairness-audit | Agent service address and shared service key |
-| `Screening__DailyBudgetUsd`, `Screening__MaxApplicationsPerRun` | api | Daily cost limit and maximum number of CVs per run (default 50) |
-| `CvUpload__MaxSizeMb`, `CvUpload__MaxPages` | api | PDF limits (default 5 MB, 10 pages) |
-| `PublicSubmissions__PermitPerHourPerIp` | api | Rate limit for anonymous applications per IP (default 5 per hour) |
+| `Screening__DailyBudgetUsd`, `Screening__MaxApplicationsPerRun`, `Screening__RunTimeoutMinutes`, `Screening__TimeoutCheckIntervalSeconds` | api | Screening limits and the timeout check interval |
+| `RateLimiting__<Policy>__TokenLimit`, `RateLimiting__<Policy>__TokensPerPeriod`, `RateLimiting__<Policy>__ReplenishmentPeriodSeconds` | api, idp | Token bucket parameters per policy (`PublicSubmissions`, `AgentTools`, `Token`) |
+| `CvLimits__MaxSizeMb`, `CvLimits__MaxPages` | migrator, fairness-audit | PDF limits applied when CVs are registered |
 | `ANTHROPIC_API_KEY` | agent | Model API key |
-| `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET` | agent | Credentials for obtaining a token from the IdP |
+| `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET` | agent | Client credentials for obtaining a token from the IdP |
 | `AGENT_SERVICE_API_KEY` | agent | Key used by the API to authenticate run requests |
 | `AGENT_MAX_TURNS`, `AGENT_MAX_BUDGET_USD` | agent | Run limits |
 | `AGENT_MODEL` | agent | Model used for runs, default Claude Sonnet (`claude-sonnet-5-5`) |
@@ -77,8 +77,8 @@ All secrets are passed as environment variables (an `.env` file outside version 
 ## 7.3 Start-up Order
 
 1. `mssql` (health check),
-2. `migrator` (schema, optionally synthetic data seed, exits with code 0),
-3. `idp`, then `api`, `agent`, `scheduling`,
+2. `migrator` (schemas, optionally synthetic data seed, exits with code 0),
+3. `idp`, then `api` and `agent`,
 4. `app`.
 
 ## 7.4 CI

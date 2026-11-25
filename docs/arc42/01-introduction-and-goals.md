@@ -1,20 +1,22 @@
 # 1. Introduction and Goals
 
+[← Back to contents](README.md)
+
 ## 1.1 Requirements Overview
 
-ClippyJobs is a recruitment support application for a fictional company. All data (job postings, candidates, CVs) is **synthetic**. The system does not process real personal data.
+ClippyJobs is a recruitment support application for a fictional company. All data (job postings, candidates, CVs) is **synthetic** (see [8.10](08-crosscutting-concepts.md#810-synthetic-data)). The system does not process real personal data.
 
 | ID | Functional requirement | Description |
 |----|------------------------|-------------|
 | F1 | Job postings | The recruiter creates, edits, publishes and closes job postings (`JobPosting`) with a list of requirements (mandatory and nice-to-have). |
-| F2 | Careers portal and applications | A candidate, **without signing in**, browses published job postings and submits an application: a CV as a **PDF** and an e-mail address. The system extracts the visible text, detects hidden content, sanitises the CV and flags suspicious content. Submitting an application never starts the agent. |
-| F3 | Agent screening | The recruiter commissions a screening run (`ScreeningRun`) for a job posting and chooses **how many** of the not-yet-assessed CVs assigned to that posting should be screened. The agent assesses each CV against the requirements and records an assessment (`Assessment`) with a score and a justification based on quotes from the CV. |
+| F2 | Careers portal and applications | A candidate, **without signing in**, browses published job postings and applies by choosing one of the **predefined CVs** seeded into the system. No file upload and no e-mail address are involved. The CVs are processed when they are seeded, before anyone applies with them (extraction, hidden-content detection, sanitisation, flags; see [8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)). Submitting an application never starts the agent. |
+| F3 | Agent screening | The recruiter commissions a screening run (`ScreeningRun`) for a job posting and chooses **how many** of the not-yet-assessed applications to screen. The agent assesses each CV against the requirements and records an assessment (`Assessment`) with a score and a justification based on quotes from the CV. |
 | F4 | Justified shortlist | The agent proposes a shortlist with a justification. The recruiter accepts, modifies or dismisses it. |
 | F5 | Candidate pipeline | Applications are shown in pipeline stages and the recruiter moves them between stages. **Only the recruiter can reject a candidate.** |
-| F6 | Interview scheduling | The recruiter defines time slots and schedules interviews with shortlisted candidates. The system prevents scheduling conflicts and creates in-app reminders. |
-| F7 | Fairness audit | The audit module generates pairs of counterfactual CVs (differing only in protected attributes), has the agent assess them and statistically tests the differences in decisions. The report is available in the application. |
-| F8 | Recruiter account | The recruiter panel requires signing in to the single account with the `Recruiter` role. Authentication is handled by a separate, simplified identity provider (IdP). The careers portal is public. |
-| F9 | Audit trail | Every application submission, recruiter decision and agent action is recorded: who, what, when and on what grounds. |
+| F6 | Fairness audit | The audit module generates pairs of counterfactual CVs (differing only in protected attributes), has the agent assess them and statistically tests the differences in decisions. The report is available in the application. |
+| F7 | Recruiter account | The recruiter panel requires signing in with a user that has the `Recruiter` role. Authentication is handled by a separate identity provider (IdP). The careers portal is public. |
+| F8 | Audit trail | Every application submission, recruiter decision and agent action is recorded automatically: who, what, when and on what grounds (see [8.11](08-crosscutting-concepts.md#811-auditing)). |
+| F9 | Languages | The whole user interface, including error messages, is available in English and Polish. |
 
 ## 1.2 Quality Goals
 
@@ -26,14 +28,12 @@ ClippyJobs is a recruitment support application for a fictional company. All dat
 | 4 | **Cost and resource control** | Every agent run has a step limit and a budget, so costs stay predictable. Anonymous traffic cannot generate model costs. |
 | 5 | **Maintainability and testability** | Clear modular structure, domain logic developed test-first and independent of infrastructure. |
 
-Quality scenarios are listed in [section 10](10-quality-requirements.md).
+The approaches are described in [section 4.2](04-solution-strategy.md#42-quality-goals-and-approaches) and the measurable scenarios in [section 10](10-quality-requirements.md).
 
 ## 1.3 Stakeholders
 
 | Role | Expectations |
 |------|--------------|
-| Recruiter (the only user with an account) | Fast, justified shortlist, clear pipeline, convenient interview scheduling, full control over decisions. |
-| Candidate (anonymous careers portal user, synthetic data) | Simple CV submission without creating an account. Assessment based solely on competences, unaffected by protected attributes and not open to manipulation by other candidates. |
-| Development team | Clear architecture, conventions, tests and documentation consistent with the code. |
-| Project assessors | A working application, demonstrated agent safeguards, complete arc42 documentation, ADRs and a threat model. |
+| Recruiter (the only user role in the panel) | Fast, justified shortlist, clear pipeline, full control over decisions. |
+| Candidate (anonymous careers portal user, synthetic data) | Simple application without an account. Assessment based solely on competences, unaffected by protected attributes and not open to manipulation by other candidates. |
 | Fairness auditor (recruiter role) | A credible, repeatable fairness test with an interpretable statistical result. |

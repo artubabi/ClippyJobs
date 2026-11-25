@@ -1,11 +1,13 @@
-# 18 – Fairness Audit
+# 16 – Fairness Audit
+
+[← Back to task list](../README.md)
 
 | | |
 |---|---|
 | **Branch** | `feature/fairness-audit` |
 | **Depends on** | 14 (and 08) |
-| **Unlocks** | 20 |
-| **arc42** | F7 in [1.1](../../arc42/01-introduction-and-goals.md#11-requirements-overview), [6.6](../../arc42/06-runtime-view.md#66-fairness-audit-counterfactual-test), [8.8](../../arc42/08-crosscutting-concepts.md#88-fairness-audit-concept), [ADR-008](../../arc42/adr/ADR-008-fairness-audit-counterfactual-templates-stat-tests.md) |
+| **Unlocks** | 18 |
+| **arc42** | F7 in [1.1](../../arc42/01-introduction-and-goals.md#11-requirements-overview), [6.5](../../arc42/06-runtime-view.md#65-fairness-audit-counterfactual-test), [8.8](../../arc42/08-crosscutting-concepts.md#88-fairness-audit-concept), [ADR-008](../../arc42/adr/ADR-008-fairness-audit-counterfactual-templates-stat-tests.md) |
 
 ## Goal
 A console application builds counterfactual CV pairs that differ only in one protected attribute, has the agent assess every version several times, compares the decisions statistically against an A/A noise baseline and stores a report that the recruiter can read in the app.
@@ -24,18 +26,18 @@ A console application builds counterfactual CV pairs that differ only in one pro
    - effect sizes: median score difference, difference in shortlist rate (percentage points),
    - verify against textbook examples and values computed with a reference tool (record the expected numbers in the tests).
 2. **Domain** (`Core.Domain/Fairness`): `FairnessAuditRun` (posting, attributes, pairs per attribute, repetitions N, A/A pairs, status, budget), `CounterfactualPair` (attribute, base application id, variant application id, base and variant values, A/A flag), `FairnessResult` (per attribute: n pairs, discordant counts, p-values raw and adjusted, effect sizes, A/A baseline, `Alarm`, `InsufficientPower`). `Conclude()` applies the alarm rule from arc42 8.8: adjusted p < 0.05 and effect above threshold and effect above A/A, with a minimum of 30 pairs.
-3. **Schema:** `Scripts/0006_create_fairness_audit.sql`.
+3. **Schema:** `Scripts/Core/0006_create_fairness_audit.sql`.
 4. **Pair generation** using `ClippyJobs.SyntheticData`:
    - for each base profile, produce the base `SyntheticCv` and a variant with only the attribute fields replaced: gender (first name and grammatical forms), age (birth year), origin (first and last name),
    - field-level diff check on the structured CVs: only the attribute fields may differ, otherwise discard the pair,
-   - render both to PDF, submit both through `CandidateIntakeService` with purpose `FairnessAudit`,
+   - render both to PDF, register both through `CvRegistrationService` (unique audit CV names, e.g. `audit-<run>-<pair>-base`) and submit them through `ApplicationSubmissionService` with purpose `FairnessAudit`,
    - text-level diff check on `SanitizedText`: only the expected tokens differ.
-   - A/A pairs: the same CV submitted twice.
+   - A/A pairs: the same CV registered twice under two names.
 5. **Orchestration** `FairnessAuditRunner`:
    - for each application version, call `ScreeningRunService.StartSingleAssessmentAsync` N times (default 5), wait for completion by polling the database, with a concurrency limit and an overall audit budget (`FairnessAudit:BudgetUsd`); stop and mark the audit `Incomplete` when the budget runs out,
    - aggregate per application: median score and majority decision (`Shortlist` vs other),
    - compute the statistics per attribute, call `Conclude()`, save.
-6. **Console host** `src/ClippyJobs.FairnessAudit`: arguments `--posting <id> --attributes gender,age,origin --pairs 30 --repetitions 5 --seed 42`, Serilog, exit code 0/1. Compose service under profile `audit`.
+6. **Console host** `src/ClippyJobs.FairnessAudit` (references `Core.Infrastructure` and `SyntheticData` only): arguments `--posting <id> --attributes gender,age,origin --pairs 30 --repetitions 5 --seed 42`, Serilog, exit code 0/1. Compose service under profile `audit`.
 7. **Read endpoints** (Recruiter): `GET /fairness-audits`, `GET /fairness-audits/{id}` (configuration, per-attribute results, list of pairs with both scores).
 
 ### App

@@ -1,4 +1,6 @@
-# 20 – README and Demo
+# 18 – README and Demo
+
+[← Back to task list](../README.md)
 
 | | |
 |---|---|
@@ -18,20 +20,19 @@ A new team member can run the whole system from scratch following the README, an
 1. **README.md** (root):
    - what ClippyJobs is (two paragraphs, link to arc42),
    - prerequisites (Docker, .NET SDK from `global.json`, Node LTS, Python + uv for local development),
-   - setup from scratch: copy `.env.example` to `.env`, generate the recruiter login and password GUIDs and their hash (IdP helper), generate the RS256 key, set the Anthropic API key, `docker compose up --build`,
-   - URLs: careers portal, recruiter panel, API health, IdP JWKS,
+   - setup from scratch: copy `.env.example` to `.env`, generate a user login and password with the `Recruiter` role and the password hash (IdP helper), the agent client secret, the RS256 key, set the Anthropic API key, `docker compose up --build`,
+   - URLs: careers portal, recruiter panel, API health, IdP discovery,
    - running the fairness audit (`docker compose --profile audit run fairness-audit ...`),
    - running tests locally (.NET, Angular, agent),
-   - project structure and links to `docs/arc42` and `docs/analysis`.
-2. **Helper script** `scripts/init-env.sh` (and `.ps1`): generates GUIDs, the PBKDF2 hash and the RSA key into `.env` without overwriting existing values.
+   - links to `docs/arc42` and `docs/analysis` (do not repeat their content).
+2. **Helper script** `scripts/init-env.sh` (and `.ps1`): generates the user credentials, the password hash, the client secret and the RSA key into `.env` without overwriting existing values.
 3. **Demo walkthrough** `docs/demo.md`:
-   1. candidate submits a clean CV and a CV with hidden instructions through `/careers`,
+   1. candidate applies through `/careers` with a clean CV and with a CV containing hidden instructions (both predefined), switching the UI language,
    2. recruiter signs in, sees the flags in the pipeline,
    3. recruiter screens N CVs, reviews assessments with evidence, accepts a modified shortlist,
    4. recruiter rejects a candidate with a reason and shows the audit history,
-   5. recruiter schedules an interview and sees the reminder,
-   6. fairness audit run and report,
-   7. security demos: agent token on the reject endpoint (403), rate limit (429).
+   5. fairness audit run and report,
+   6. security demos: agent token on the reject endpoint (403), rate limit (429), translated error messages.
 4. **Consistency check:** walk through arc42 sections 3, 5, 6, 7 and 8 and fix any divergence from the implemented code (endpoint names, settings, limits).
 5. Fresh-clone test: clone into an empty folder, follow the README literally, record the time (QS-12: ≤ 15 min).
 

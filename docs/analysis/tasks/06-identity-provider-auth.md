@@ -1,61 +1,68 @@
 # 06 – Identity Provider and Authorisation
 
+[← Back to task list](../README.md)
+
 | | |
 |---|---|
 | **Branch** | `feature/identity-provider-auth` |
-| **Depends on** | 03, 05 |
+| **Depends on** | 04, 05 |
 | **Unlocks** | 07 |
-| **arc42** | [8.3](../../arc42/08-crosscutting-concepts.md#83-authentication-and-authorisation), [6.1](../../arc42/06-runtime-view.md#61-recruiter-sign-in), [ADR-005](../../arc42/adr/ADR-005-own-idp-jwt-rs256-jwks.md) |
+| **arc42** | [5.4](../../arc42/05-building-block-view.md#54-level-2--clippyjobsidentityprovider), [8.3](../../arc42/08-crosscutting-concepts.md#83-authentication-and-authorisation), [6.1](../../arc42/06-runtime-view.md#61-recruiter-sign-in), [ADR-005](../../arc42/adr/ADR-005-openiddict-idp-jwt-roles.md) |
 
 ## Goal
-The recruiter can sign in. The IdP issues RS256 JWTs for the recruiter and the agent, and the API enforces the `Recruiter` and `Agent` policies with an authenticated-by-default fallback.
+A separate, domain-agnostic OpenIddict IdP issues RS256 JWTs with the role claims of configured users and clients. The API enforces the `Recruiter` and `Agent` policies with an authenticated-by-default fallback, and the recruiter can sign in to the app.
 
 ## Scope
-- In: `ClippyJobs.IdentityProvider`, JWT validation and policies in the API, Angular login, token storage, guard and interceptor, nginx `/idp/` proxy.
-- Out: agent-side token retrieval (task 13).
+- In: IdP projects and container, `idp` schema scripts, JWT validation and policies in the API, Angular login, token storage, guard and interceptor, nginx `/idp/` proxy.
+- Out: agent-side token retrieval (task 13), user management UI.
 
 ## Recipe
 
-### IdP (`src/ClippyJobs.IdentityProvider`, minimal API)
-1. Options bound from configuration (`Idp` section): `RecruiterLogin`, `RecruiterPasswordHash`, `AgentClientId`, `AgentClientSecretHash`, `SigningKeyPem`, `Issuer`, `Audience`, token lifetimes (60 min recruiter, 15 min agent).
-2. `IPasswordHasher`-style service: PBKDF2 (`Rfc2898DeriveBytes.Pbkdf2`, SHA-256, ≥ 100 000 iterations, salt), hash format `pbkdf2$<iterations>$<salt>$<hash>`, verification with `CryptographicOperations.FixedTimeEquals`. Unit-test hashing and verification test-first.
-3. Small console helper command (`dotnet run -- hash <value>`) or documented script that prints a hash for `.env`.
-4. `POST /connect/token` (form-encoded):
-   - `grant_type=password` + `username` + `password` → role `Recruiter`,
-   - `grant_type=client_credentials` + `client_id` + `client_secret` → role `Agent`,
-   - invalid → 400 `{"error":"invalid_grant"}` with a generic message,
-   - per-IP rate limit on this endpoint (e.g. 10 attempts / 5 min).
-5. Token: RS256 with the key from `SigningKeyPem`, claims `iss`, `aud`, `sub`, `role`, `exp`, `iat`, `jti`, header `kid`.
-6. `GET /.well-known/jwks.json` publishing the public key (with `kid`). Optionally `/.well-known/openid-configuration` with `issuer` and `jwks_uri` so `AddJwtBearer` can use `Authority`.
-7. Serilog via the extension from task 03. Never log credentials or tokens.
-8. Dockerfile target and `idp` compose service (host port 5001), secrets from `.env`.
+### IdP (separate host, no reference to Core)
+1. Projects (arc42 5.4): `ClippyJobs.IdentityProvider.Api` (host) and `ClippyJobs.IdentityProvider.Infrastructure`. Add `.Domain`/`.Application` only if user and credential logic grows beyond a few classes. Use the shared hosting library from task 03 (Serilog, correlation id, `ErrorHandlingMiddleware`).
+2. **No domain concepts:** the code must not contain the words `Recruiter` or `Agent`. Users and clients are generic, and roles are strings from configuration.
+3. **Data** in schema `idp`:
+   - `IdpDbContext` (`HasDefaultSchema("idp")`) with `Users` (`Id`, `Login`, `PasswordHash`), `UserRoles` (`UserId`, `Role`) and the OpenIddict entities (`options.UseOpenIddict()`),
+   - DbUp script `Scripts/Idp/0002_create_identity_tables.sql` in `ClippyJobs.DbMigrator`. Generate it once from the EF model (`dbContext.Database.GenerateCreateScript()` in a throwaway test) and commit it as SQL, without EF migrations.
+4. **Password hashing:** `PasswordHasher<TUser>` from `Microsoft.Extensions.Identity.Core` (PBKDF2, constant-time verification). Add a console helper (`dotnet run -- hash <value>`) that prints a hash for `.env`.
+5. **Provisioning at start-up** (hosted service, idempotent): upsert the users from `Idp:Users` (login, password hash, roles) and register or update the OpenIddict applications from `Idp:Clients` (client id, secret, roles stored as application properties).
+6. **OpenIddict server:**
+   - `AddOpenIddict().AddCore(o => o.UseEntityFrameworkCore().UseDbContext<IdpDbContext>())`,
+   - `.AddServer()`: token endpoint `/connect/token`, `AllowPasswordFlow()`, `AllowClientCredentialsFlow()`, `AddSigningKey(RSA from Idp:SigningKeyPem)`, `DisableAccessTokenEncryption()`, access token lifetimes per arc42 8.3, issuer from configuration,
+   - `.UseAspNetCore().EnableTokenEndpointPassthrough()`, with the token request handled in a minimal API endpoint: for `password`, verify the user and add `sub` and one `role` claim per user role; for `client_credentials`, add `sub` = client id and the client's roles. Set the audience `clippyjobs-api` and the claim destinations (access token).
+   - invalid credentials → `invalid_grant` with a generic message.
+7. Token bucket rate limiter on `/connect/token` (policy `Token`, arc42 8.4.4).
+8. Dockerfile target and the `idp` compose service (host port 5001, `depends_on: migrator: service_completed_successfully`), with `ConnectionStrings__Idp` using the `idp`-schema login and the variables from arc42 7.2.
 
 ### API
-9. `AddAuthentication().AddJwtBearer()` with `Authority` = IdP (internal URL `http://idp:8080`), `Audience`, `RequireHttpsMetadata=false` only in Development or compose.
+9. `AddAuthentication().AddJwtBearer()` with `Authority` = IdP (internal URL `http://idp:8080`), `Audience`, `RequireHttpsMetadata=false` only in Development or compose, `RoleClaimType = "role"`.
 10. `AddAuthorization`:
     - policy `Recruiter` → `RequireRole("Recruiter")`,
     - policy `Agent` → `RequireRole("Agent")`,
     - `FallbackPolicy` → authenticated user.
 11. Helper extensions for route groups: `MapRecruiterGroup(...)` → `.RequireAuthorization("Recruiter")`, `MapAgentGroup("/agent")` → `.RequireAuthorization("Agent")`, `MapPublicGroup("/public")` → `.AllowAnonymous()`.
 12. `/health` and `/` stay anonymous explicitly.
-13. Add `GET /me` (Recruiter) returning the role, for the app and for tests.
+13. Add `GET /me` (Recruiter) returning the roles, for the app and for tests.
 
 ### App
 14. nginx: add `location ^~ /idp/` proxying to `idp:8080` with the prefix stripped, like `/api/`.
-15. `AuthService`: `login(login, password)` → `POST /idp/connect/token`, keep the token in memory plus `sessionStorage` (not `localStorage`), expose `isAuthenticated` as a signal, decode `exp` and log out on expiry.
+15. `AuthService`: `login(login, password)` → `POST /idp/connect/token` (form-encoded, `grant_type=password`). Keep the token in memory plus `sessionStorage` (not `localStorage`), expose `isAuthenticated` as a signal, decode `exp` and log out on expiry.
 16. `authInterceptor`: add `Authorization: Bearer` for `/api/` calls except `/api/public/`. On 401, log out and redirect to the login page.
-17. `recruiterGuard` (`CanMatchFn`) on the `recruiter` route group, redirecting to `/recruiter/login`.
-18. Login page (reactive form, generic error message, no hints about which field is wrong). Logout button in the recruiter layout.
+17. `recruiterGuard` (`CanMatchFn`) on the `recruiter` route group, redirecting to `/recruiter/login`. Allow access only when the token contains the `Recruiter` role.
+18. Login page (reactive form, generic translated error message, no hints about which field is wrong). Logout button in the recruiter layout.
 
 ## Acceptance Criteria
-- [ ] Valid recruiter credentials return a JWT whose signature verifies with the JWKS key.
+- [ ] A configured user's credentials return a JWT whose signature verifies with the JWKS key and that contains the user's `role` claims.
+- [ ] A configured client gets a token with its roles via `client_credentials`.
+- [ ] The IdP code contains no domain role names. Adding a role is a configuration change only.
+- [ ] IdP tables exist only in the `idp` schema.
 - [ ] `GET /me` returns 200 with a recruiter token, 401 without a token and 403 with an agent token.
 - [ ] A new endpoint without an explicit policy requires authentication (fallback).
 - [ ] The recruiter can sign in and out in the app, and `/recruiter/*` is unreachable without signing in.
 - [ ] No credentials, hashes or keys in the repository.
 
 ## Tests
-- IdP unit: PBKDF2 hash/verify, token claims and lifetime per grant type.
-- IdP integration: password and client-credentials grants, invalid credentials, rate limit, JWKS shape.
+- IdP unit: provisioning idempotency, claim building per grant type.
+- IdP integration (Testcontainers): password and client-credentials grants, invalid credentials, rate limit, discovery and JWKS.
 - API integration: policy matrix (anonymous / recruiter / agent) on `/me` and a dummy agent endpoint, using tokens signed with a test key.
 - App: `AuthService`, interceptor (header only for non-public API calls), guard, login component.

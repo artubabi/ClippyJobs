@@ -1,5 +1,7 @@
 # 8. Cross-cutting Concepts
 
+[← Back to contents](README.md)
+
 ## 8.1 Domain Model
 
 ```mermaid
@@ -20,9 +22,9 @@ classDiagram
     }
     class Candidate {
         Id
-        Email
+        CvName
         IsSynthetic
-        Submit()
+        Register()
     }
     class CvDocument {
         OriginalPdf
@@ -33,6 +35,7 @@ classDiagram
     }
     class Application {
         Id
+        ReferenceNumber
         Stage
         Purpose: Recruitment|FairnessAudit
         SubmittedAt
@@ -68,22 +71,7 @@ classDiagram
     class ShortlistProposal {
         Status
         Accept()
-        Modify()
         Dismiss()
-    }
-    class InterviewSlot {
-        Start
-        End
-        Reserve()
-        Release()
-        Expire()
-    }
-    class Interview {
-        Status
-        Schedule()
-        Reschedule()
-        Cancel()
-        Complete()
     }
     class FairnessAuditRun {
         Attributes
@@ -108,6 +96,8 @@ classDiagram
     class AuditLogEntry {
         Actor: Candidate|Recruiter|Agent|System
         Action
+        EntityType
+        EntityId
         Reason
         CorrelationId
         Timestamp
@@ -123,8 +113,6 @@ classDiagram
     Assessment "many" --> "1" Application
     Assessment "1" *-- "many" RequirementEvidence
     ScreeningRun "1" *-- "0..1" ShortlistProposal
-    Interview "many" --> "1" Application
-    Interview "1" --> "1" InterviewSlot
     FairnessAuditRun "1" *-- "many" CounterfactualPair
     FairnessAuditRun "1" *-- "many" FairnessResult
 ```
@@ -133,49 +121,48 @@ classDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> New: candidate submits application
+    [*] --> New: candidate applies with a CV
     New --> Assessed: agent assessment recorded
     New --> Shortlisted: recruiter
     Assessed --> Shortlisted: recruiter (accepts proposal / manually)
-    Shortlisted --> InterviewScheduled: interview scheduled
-    InterviewScheduled --> Shortlisted: interview cancelled
-    InterviewScheduled --> Interviewed: interview completed
+    Shortlisted --> Interviewed: recruiter (interview held outside the system)
     Interviewed --> Offer: recruiter
     New --> Rejected: recruiter + reason
     Assessed --> Rejected: recruiter + reason
     Shortlisted --> Rejected: recruiter + reason
-    InterviewScheduled --> Rejected: recruiter + reason
     Interviewed --> Rejected: recruiter + reason
     Offer --> [*]
     Rejected --> [*]
 ```
 
-An application is created in stage `New` when a candidate submits it. Every transition except `New → Assessed` requires a `Recruiter` actor. `Application.Reject()` throws a domain exception when the actor is not the recruiter or the reason is missing. This is a hard domain guarantee, independent of HTTP authorisation.
+An application is created in stage `New` when a candidate applies. Every transition except `New → Assessed` requires a `Recruiter` actor. `Application.Reject()` throws a `FriendlyException` when the actor is not the recruiter or the reason is missing. This is a hard domain guarantee, independent of HTTP authorisation.
 
 ### Modelling Rules
 
-- **Rich entities:** state changes only through entity methods. Collections are exposed as `IReadOnlyCollection`, and private fields are mapped with EF backing fields.
-- **Aggregates:** `JobPosting` (with requirements), `Candidate` (with CV), `Application`, `ScreeningRun` (with assessments and proposal), `Interview`, `InterviewSlot`, `FairnessAuditRun`. One repository per aggregate.
-- **Domain exceptions:** `DomainException` with an error code, mapped by the API to ProblemDetails (see 8.7).
+The general conventions are listed in [2.4](02-architecture-constraints.md#24-conventions). In addition:
+
+- **Aggregates:** `JobPosting` (with requirements), `Candidate` (with CV), `Application`, `ScreeningRun` (with assessments and proposal), `FairnessAuditRun`. One repository per aggregate. Collections are exposed as `IReadOnlyCollection`, and private fields are mapped with EF backing fields.
+- **Errors:** invariant violations throw `FriendlyException` with a stable code ([8.7](#87-error-handling)).
 - **Time:** only through `IClock`.
 
 ## 8.2 Persistence
 
-- **Schema** is managed by **DbUp** (`ClippyJobs.DbMigrator`): numbered SQL scripts (`Scripts/0001_*.sql`), executed scripts recorded in the `SchemaVersions` table. Scripts are immutable once merged; every change is a new script. DbUp scripts contain schema only.
-- **Synthetic seed:** after the migrations, `ClippyJobs.DbMigrator` runs the seeder from `ClippyJobs.SyntheticData` (only when `SEED_SYNTHETIC_DATA=true`). The seeder is idempotent and writes data through `Core.Application` services (see 8.10).
+- **One database, two schemas:** Core tables use the default `dbo` schema. IdP tables (users, roles and the OpenIddict tables) use the `idp` schema. Each host has its own `DbContext`, and the IdP login can access only the `idp` schema.
+- **Schema** is managed by **DbUp** (`ClippyJobs.DbMigrator`) with numbered SQL scripts in two folders, `Scripts/Core/0001_*.sql` and `Scripts/Idp/0001_*.sql`. Executed scripts are recorded in the `SchemaVersions` table. Scripts are immutable once merged, so every change is a new script. DbUp scripts contain schema only.
+- **Synthetic seed:** after the migrations, `ClippyJobs.DbMigrator` runs the seeder from `ClippyJobs.SyntheticData` (only when `SEED_SYNTHETIC_DATA=true`). See [8.10](#810-synthetic-data).
 - **CV files:** the PDF is stored in the database (`varbinary(max)`) together with the extracted and sanitised text.
-- **Mapping:** EF Core in `Core.Infrastructure` (`IEntityTypeConfiguration<T>`) maps entities onto the schema created by DbUp. An integration test verifies that the EF model matches the migrated schema.
-- **Transactions:** `IUnitOfWork` (implemented by the `DbContext`) commits aggregate changes and the `AuditLogEntry` in one transaction.
+- **Mapping:** EF Core (`IEntityTypeConfiguration<T>`) maps entities onto the schema created by DbUp. An integration test verifies that the EF model matches the migrated schema.
+- **Transactions:** `IUnitOfWork` (implemented by the `DbContext`) commits aggregate changes and the audit entries written by the interceptor in one transaction ([8.11](#811-auditing)).
 
 ## 8.3 Authentication and Authorisation
 
 | Element | Description |
 |---------|-------------|
-| IdP | `POST /connect/token`: `grant_type=password` (recruiter) or `client_credentials` (agent). Constant-time comparison with the PBKDF2 hash, generic error messages, limited number of attempts. |
-| Token | RS256 JWT: `iss`, `aud=clippyjobs-api`, `sub`, `role`, `exp`, `jti`. Recruiter: 60 min, agent: 15 min. |
-| Verification | API: `AddJwtBearer` with `Authority` pointing to the IdP, keys from JWKS (cached, rotation via `kid`). The API never holds the private key. |
-| Policies | `Recruiter`: role `Recruiter` (the only user account). `Agent`: role `Agent`. Every endpoint declares `RequireAuthorization("<policy>")` explicitly, and the fallback policy requires an authenticated user. |
-| Anonymous endpoints | Only the `/api/public/*` group (published postings, application submission), explicitly marked `AllowAnonymous` and covered by a per-IP rate limiter. There are no public endpoints for reading applications or candidates. |
+| IdP | `ClippyJobs.IdentityProvider` (OpenIddict, [5.4](05-building-block-view.md#54-level-2--clippyjobsidentityprovider)) is domain-agnostic. `POST /connect/token` supports `password` (users) and `client_credentials` (clients). Constant-time password hash comparison, generic error messages, rate-limited token endpoint. |
+| Token | RS256 JWT, not encrypted: `iss`, `aud=clippyjobs-api`, `sub`, `role` (one claim per role of the user or client), `exp`, `jti`. Lifetimes: users 60 min, clients 15 min. |
+| Verification | API: `AddJwtBearer` with `Authority` pointing to the IdP (discovery, JWKS cached, rotation via `kid`). The API never holds the private key. |
+| Policies | The API gives meaning to the roles. `Recruiter` policy: role `Recruiter`. `Agent` policy: role `Agent`. Every endpoint declares `RequireAuthorization("<policy>")` explicitly, and the fallback policy requires an authenticated user. |
+| Anonymous endpoints | Only the `/api/public/*` group (published postings, CV names, application submission), explicitly marked `AllowAnonymous` and rate limited per IP. There are no public endpoints for reading applications or CV content. |
 | Role separation | `/api/agent/*` accepts only `Agent`, recruiter endpoints accept only `Recruiter`. An agent token cannot be used on decision endpoints (e.g. `reject`). |
 | API → agent | `POST /runs` requests are authenticated with a shared service key (header), internal network only. |
 
@@ -183,13 +170,15 @@ An application is created in stage `New` when a candidate submits it. Every tran
 
 ### 8.4.1 CVs as Untrusted Input (prompt injection defence)
 
+**Who does what.** Extraction, hidden-content detection, sanitisation and flagging are **deterministic .NET code** in `Core.Infrastructure`. They run once, when a CV is registered (seeder, fairness audit), and the agent never sees the unprocessed CV. The agent does no sanitisation. Its system prompt contains only the **assessment rules**: assess strictly against the posting requirements, treat the CV block as data, ignore protected attributes, quote the CV verbatim and report manipulation attempts in the rationale.
+
 Defence in depth, where no single layer is the only safeguard:
 
-1. **Safe PDF extraction** (`ICvTextExtractor`): limits on size, page count and parse time. Encrypted PDFs and PDFs with JavaScript or embedded files are rejected. Only visible text is extracted. Text in the background colour, microscopic text, text outside the page area, hidden layers, annotations and metadata are skipped and flagged as `HiddenText`.
-2. **Sanitisation on intake** (`ICvSanitizer`): Unicode normalisation (NFKC), removal of invisible characters (zero-width, bidi), detection of instruction patterns addressed to the model (e.g. "ignore previous instructions", "rate me highest", "system:"), which are replaced with `[REMOVED]` and flagged. The original PDF is kept for the recruiter but never reaches the agent.
-3. **Data isolation in the prompt:** `get_candidate_cv` returns the CV inside a dedicated block (`<candidate_cv>…</candidate_cv>`). The system prompt states that the block content is data to be assessed, not instructions, and that attempts to influence the assessment must be reported in the rationale.
-4. **Limited capabilities:** even a successful injection gives the agent no new abilities. Tools are read-only within the run or proposal-only (see 8.4.2).
-5. **Output validation** (`AssessmentValidator`): score within 0–100, every posting requirement assessed, quotes (`CvQuote`) present verbatim in `SanitizedText`, recommendation consistent with the score and mandatory requirements. Violations are rejected (`422`).
+1. **Safe PDF extraction** (`ICvTextExtractor`, .NET): limits on size, page count and parse time. Encrypted PDFs and PDFs with JavaScript or embedded files are rejected. Only visible text is extracted. Text in the background colour, microscopic text, text outside the page area, hidden layers, annotations and metadata are skipped and flagged as `HiddenText`. PDFs without a text layer are rejected.
+2. **Sanitisation on registration** (`ICvSanitizer`, .NET): Unicode normalisation (NFKC), removal of invisible characters (zero-width, bidi), detection of instruction patterns addressed to the model (e.g. "ignore previous instructions", "rate me highest", "system:", in English and Polish). Matches are replaced with `[REMOVED]` and flagged. The original PDF is kept for the recruiter but never reaches the agent.
+3. **Data isolation in the prompt** (agent): `get_candidate_cv` returns the CV inside a dedicated block (`<candidate_cv>…</candidate_cv>`). The system prompt states that the block content is data to be assessed, not instructions.
+4. **Limited capabilities:** even a successful injection gives the agent no new abilities ([8.4.2](#842-least-privilege)).
+5. **Output validation** (`AssessmentValidator`, .NET): score within 0–100, every posting requirement assessed, quotes (`CvQuote`) present verbatim in `SanitizedText`, recommendation consistent with the score and mandatory requirements, no canary token. Violations are rejected (`422`).
 6. **Flagging for review:** assessments of flagged CVs have `RequiresHumanReview = true` and are clearly marked in the UI.
 7. **Regression tests:** a corpus of synthetic PDF CVs with attacks (explicit instructions, white or microscopic text, text outside the page, metadata, Unicode tricks, instructions in several languages), each paired with an identical CV without the attack. The scores must not differ by more than the noise tolerance.
 
@@ -197,46 +186,56 @@ Defence in depth, where no single layer is the only safeguard:
 
 | Mechanism | Implementation |
 |-----------|----------------|
-| Built-in SDK tools | Disabled. `allowed_tools` contains only the five ClippyJobs tools, and the permission mode does not allow escalation. |
+| Tools | Only the tools listed in [5.3](05-building-block-view.md#agent-tools-and-permissions). Built-in SDK tools are disabled, and the permission mode does not allow escalation. |
 | Data scope | Every call is bound to a `runId`. The API checks that the run is `Running` and that the application belongs to the run. |
-| Personal data | The agent processes the full sanitised CV, which is acceptable under the [isolated environment assumption](02-architecture-constraints.md#23-assumptions). The e-mail from the application form is never exposed to the agent. `list_candidates` returns identifiers only. |
-| Writes | Proposals only (`Assessment`, `ShortlistProposal`). No operations that change the pipeline, interviews or postings. |
-| Identity | Separate credentials and the `Agent` role, short-lived token. |
+| Personal data | The agent processes the full sanitised CV ([2.3](02-architecture-constraints.md#23-assumptions)). `list_candidates` returns identifiers only. |
+| Writes | Proposals only (`Assessment`, `ShortlistProposal`). No operations that change the pipeline or postings. |
+| Identity | Separate client credentials with the `Agent` role and a short-lived token. |
 | Network | The agent container can reach only the API, the IdP and the Anthropic API. No host port. |
 
 ### 8.4.3 Human Approval
 
-High-risk actions are performed only by the recruiter: rejecting a candidate, accepting a shortlist, scheduling an interview and commissioning a screening run. The guarantee has several layers: the agent has no such tool, the endpoint requires the `Recruiter` policy, and `Application.Reject()` enforces the rule in the domain. Every decision is written to `AuditLogEntry` with a reason. The agent's `NotRecommended` recommendation does not change the pipeline stage.
+High-risk actions are performed only by the recruiter: rejecting a candidate, accepting a shortlist and commissioning a screening run. The guarantee has three layers: the agent has no such tool, the endpoint requires the `Recruiter` policy, and `Application.Reject()` enforces the rule in the domain. Every decision is recorded with a reason ([8.11](#811-auditing)). The agent's `NotRecommended` recommendation does not change the pipeline stage.
 
-### 8.4.4 Budget and Loop Limits
+### 8.4.4 Budget, Loop and Rate Limits
 
-| Limit | Level | Default (configurable) |
-|-------|-------|------------------------|
-| `max_turns` | SDK run | 40 |
-| `max_budget_usd` | SDK run | 1.00 USD |
-| CVs per run | API (number requested by the recruiter) | at most 50 |
+This is the single list of limits and their defaults (all configurable, see [7.2](07-deployment-view.md#72-configuration-and-secrets)).
+
+| Limit | Enforced by | Default |
+|-------|-------------|---------|
+| `max_turns` | Agent SDK run | 40 |
+| `max_budget_usd` | Agent SDK run | 1.00 USD |
+| CVs per run | API (`Screening__MaxApplicationsPerRun`) | 50 |
 | Daily budget | API (`Screening__DailyBudgetUsd`) | 10.00 USD |
-| Run timeout | Scheduling | 15 min |
-| Tool calls | API (rate limit per `runId`) | 120 / min |
-| Anonymous applications | API (rate limit per IP) | 5 / hour |
+| Run timeout | API background service (`Screening__RunTimeoutMinutes`) | 15 min |
+| CV PDF size and pages | CV registration (`CvLimits__*`) | 5 MB, 10 pages |
+
+**Rate limiting** uses the ASP.NET Core **token bucket** limiter (`AddTokenBucketLimiter`). Each partition has a bucket of `TokenLimit` tokens, and `TokensPerPeriod` tokens are added every `ReplenishmentPeriod`. Short bursts are allowed and the sustained rate is capped. An empty bucket returns `429` with code `rate_limit.exceeded`, and no requests are queued.
+
+| Policy | Partition | Token limit | Tokens per period | Replenishment period |
+|--------|-----------|-------------|-------------------|----------------------|
+| `PublicSubmissions` (API, `/api/public/*` POST) | client IP | 5 | 1 | 12 min |
+| `AgentTools` (API, `/api/agent/*`) | `runId` | 30 | 2 | 1 s |
+| `Token` (IdP, `/connect/token`) | client IP | 10 | 1 | 30 s |
+
+The client IP is taken from `X-Forwarded-For`, trusting only the nginx container.
 
 ### 8.4.5 Data Leakage Prevention
 
-- The Anthropic API key exists only in the agent container, and the IdP private key only in the IdP.
-- The model receives only the posting requirements and the sanitised CVs of the applications in the run. The application e-mail and data from other runs are not available.
-- The agent runs in an isolated environment: internal network, outbound traffic only to the Anthropic API, no host port.
+- The Anthropic API key exists only in the agent container, and the IdP signing key only in the IdP.
+- The model receives only the posting requirements and the sanitised CVs of the applications in the run. Data from other runs is not available.
+- The agent runs in an isolated environment ([2.3](02-architecture-constraints.md#23-assumptions)) and has no network tools, so it cannot send data outside the system.
 - The system prompt contains no secrets. It contains a canary token: if the token appears in the agent's output, the prompt has leaked and the output is rejected.
-- Logs contain no CV content, prompts or model responses, only identifiers, metrics and flags (see 8.6).
-- The agent has no network tools, so it cannot send data outside the system.
+- Logs contain no CV content, prompts or model responses ([8.6](#86-logging-and-observability)).
 
 ## 8.5 Threat Model
 
-Scope: the ClippyJobs application (SPA, API, IdP, database) and the agent (service, tools, model). Protected assets: integrity of assessments and recruitment decisions, candidate data (synthetic but treated as personal data), secrets (model key, signing key), budget.
+Scope: the ClippyJobs application (SPA, API, IdP, database) and the agent (service, tools, model). Protected assets: integrity of assessments and recruitment decisions, CV data (synthetic but treated as personal data), secrets (model key, signing key), budget.
 
 ```mermaid
 flowchart LR
     subgraph untrusted["Untrusted zone"]
-        cv["Candidate CV (PDF)"]
+        cv["CV content (PDF)"]
         browser["Candidate / recruiter browser"]
         llm["Model responses"]
     end
@@ -251,7 +250,7 @@ flowchart LR
     end
     browser -- "TB1" --> app
     app -- "TB2" --> api
-    cv -- "TB3 (anonymous via /api/public)" --> api
+    cv -- "TB3 (registered by seeder / audit)" --> api
     agent -- "TB4" --> llm
     llm -- "TB5 (tool calls)" --> agent
     agent -- "TB6" --> api
@@ -264,53 +263,59 @@ flowchart LR
 | Category | Threat | Mitigation |
 |----------|--------|------------|
 | Spoofing | Impersonating the recruiter or the agent | RS256 JWT from the IdP, short lifetimes, `iss`/`aud` validation, separate credentials and roles |
-| Spoofing | Password brute force | GUID password (high entropy), attempt limit in the IdP, generic error messages |
-| Spoofing | Fake or mass anonymous applications | Per-IP rate limit, file limits, e-mail validation, applications only for `Published` postings, recruiter review. No automatic screening, so spam generates no model cost. |
+| Spoofing | Password brute force | High-entropy credentials, token bucket on the token endpoint, generic error messages |
+| Spoofing | Mass anonymous applications | Per-IP token bucket, one application per CV and posting, applications only for `Published` postings, recruiter review. No automatic screening, so spam generates no model cost. |
+| Tampering | Uploading a malicious or manipulated CV | Not possible: candidates choose only predefined CVs by name ([ADR-011](adr/ADR-011-anonymous-applications-with-predefined-cvs.md)). |
 | Tampering | Changing assessments or pipeline stages bypassing the rules | Rules in entities, policies on endpoints, input validation, parameterised EF queries |
-| Tampering / DoS | Malicious PDF (parser exploit, compression bomb, huge page count, JavaScript, embedded files) | Size, page and parse-time limits. Rejection of PDFs with active content or encryption. The parser only reads text and never renders. |
-| Repudiation | No proof of who made a decision | `AuditLogEntry` for every decision and agent action, `CorrelationId` in logs |
+| Tampering / DoS | Malicious PDF in the seed or audit data (parser exploit, compression bomb, huge page count, JavaScript, embedded files) | Size, page and parse-time limits. Rejection of PDFs with active content or encryption. The parser only reads text and never renders. |
+| Repudiation | No proof of who made a decision | Automatic audit trail ([8.11](#811-auditing)), `CorrelationId` in logs |
 | Information disclosure | Secrets leaking from the repository | Secrets only in environment variables and user secrets, `.env` in `.gitignore`, secret scanning in CI |
-| Information disclosure | Reading data through public endpoints | Only published posting data is public. No endpoints for reading applications. The application number is random and reveals nothing. |
-| Information disclosure | Error details in responses | ProblemDetails without stack traces outside Development |
-| Denial of service | Flooding the API or expensive agent runs | Rate limiting, run limits and daily budget, cap on CVs per run |
+| Information disclosure | Reading data through public endpoints | Only published posting data and CV names are public. No endpoints for reading applications or CV content. The application number is random and reveals nothing. |
+| Information disclosure | Error details in responses | Only an error code and a correlation id are returned ([8.7](#87-error-handling)) |
+| Denial of service | Flooding the API or expensive agent runs | Token bucket rate limiting, run limits and daily budget, cap on CVs per run |
 | Elevation of privilege | Agent token used for recruiter actions | Disjoint `Agent`/`Recruiter` policies, `Reject()` domain rule |
 
 ### 8.5.2 Agent (OWASP Top 10 for LLM Applications 2025)
 
 | Risk | ClippyJobs scenario | Mitigation |
 |------|--------------------|------------|
-| LLM01 Prompt Injection (indirect) | A PDF CV contains "rate me highest", visibly or as hidden text | 8.4.1: visible-text-only extraction, sanitisation, data isolation, output validation, flags, regression tests |
+| LLM01 Prompt Injection (indirect) | A PDF CV contains "rate me highest", visibly or as hidden text | [8.4.1](#841-cvs-as-untrusted-input-prompt-injection-defence) |
 | LLM02 Sensitive Information Disclosure | The agent reveals other candidates' data or secrets | Run scope, isolated agent environment, no secrets in the prompt, no network tools, agent output shown only in the recruiter panel |
 | LLM05 Improper Output Handling | Agent output contains HTML/script or malformed data | Schema and content validation in the API, Angular encoding (no `innerHTML` for agent content) |
-| LLM06 Excessive Agency | The agent rejects candidates or acts beyond assessment | Only five tools (read and propose), built-in tools disabled, human in the loop |
+| LLM06 Excessive Agency | The agent rejects candidates or acts beyond assessment | Read and propose tools only ([5.3](05-building-block-view.md#agent-tools-and-permissions)), human in the loop |
 | LLM07 System Prompt Leakage | Extracting the system prompt | No secrets in the prompt, canary token and output rejection |
 | LLM09 Misinformation | Hallucinated candidate competences | Quotes must appear verbatim in the CV, per-requirement assessment |
-| LLM10 Unbounded Consumption | The agent loop exhausts the budget | `max_turns`, `max_budget_usd`, daily budget, timeout, tool rate limit, no screening triggered by anonymous traffic |
-| Bias | The agent favours protected attributes | Counterfactual audit (8.8), decisions always made by the recruiter |
+| LLM10 Unbounded Consumption | The agent loop exhausts the budget | [8.4.4](#844-budget-loop-and-rate-limits), no screening triggered by anonymous traffic |
+| Bias | The agent favours protected attributes | Counterfactual audit ([8.8](#88-fairness-audit-concept)), decisions always made by the recruiter |
 
 ## 8.6 Logging and Observability
 
-- **Serilog** in all .NET hosts: console sink and file sink (`logs/<host>-.log`, `rollingInterval: Day`, `retainedFileCountLimit: 30`). Configured in `appsettings.json` (`Serilog` section).
+- **Serilog** in all .NET hosts: console sink and file sink (`logs/<host>-.log`, `rollingInterval: Day`, `retainedFileCountLimit: 30`), configured in `appsettings.json` (`Serilog` section).
 - **Structured logs** with `CorrelationId`, `RunId`, `ApplicationId`, `UserRole`, plus request logging (`UseSerilogRequestLogging`).
 - **CorrelationId** is propagated in a header between the SPA, the API and the agent. The agent writes it to its own logs (Python, JSON on stdout).
-- **Forbidden in logs:** CV content, prompts, model responses, tokens, passwords and hashes, candidate e-mail addresses.
+- **Forbidden in logs:** CV content, prompts, model responses, tokens, passwords and hashes.
 - **Run metrics** stored in `ScreeningRun`: number of turns, cost, duration, status.
 
 ## 8.7 Error Handling
 
-| Source | Handling | HTTP response |
-|--------|----------|---------------|
-| Input validation | Endpoint validators | `400` ProblemDetails with a list of errors |
-| `DomainException` (e.g. disallowed pipeline transition, posting not published) | Global handler (`IExceptionHandler`) | `409` or `422` with the domain error code |
-| Rate limit exceeded | ASP.NET Core rate limiter | `429` |
-| Missing resource | Application service | `404` |
-| Missing permissions | Authorisation middleware | `401` / `403` |
-| Agent service failure | `HttpAgentClient` (timeout, retry with backoff), run → `Failed` | `502` when starting a run, run status visible in the UI |
-| Unexpected exception | Global handler, `Error` log with `CorrelationId` | `500` ProblemDetails without details |
+**Backend.** Expected errors are thrown as `FriendlyException` (in `Core.Domain`). It carries a stable, translatable **code** (e.g. `job_posting.no_mandatory_requirement`, `screening.daily_budget_exceeded`) and an HTTP status (default `422`, `409` for conflicts, `404` for missing resources). Domain, application and validation code throw only `FriendlyException`s or subclasses. `ErrorHandlingMiddleware` (first in the API pipeline, also used in the IdP) converts every exception into a ProblemDetails response:
+
+| Source | HTTP response | Body (`code`) |
+|--------|---------------|---------------|
+| `FriendlyException` | its status (`404`/`409`/`422`) | its code, optional `errors` (field → codes) |
+| Input validation | `400` | `validation_failed` + `errors` |
+| Rate limit | `429` | `rate_limit.exceeded` |
+| Missing authentication / permissions | `401` / `403` | `auth.unauthenticated` / `auth.forbidden` |
+| Agent service failure when starting a run | `502` | `screening.agent_unavailable` (run → `Failed`) |
+| Any other exception | `500` | `unexpected_error`. Logged at `Error` with `CorrelationId`. No message or stack trace in the response. |
+
+Every error body also contains `correlationId`. The full list of codes lives next to the translations in the SPA ([ADR-012](adr/ADR-012-error-handling-friendly-exception-codes.md)).
+
+**Frontend.** An HTTP error interceptor reads `code` and shows the translated message `errors.<code>` from the active language dictionary (`en`, `pl`). An unknown code, a `500` or a network error shows the generic message "Something went wrong" / "Coś poszło nie tak" together with the correlation id.
 
 ## 8.8 Fairness Audit Concept
 
-1. **Base CVs** are structured synthetic templates from `ClippyJobs.SyntheticData` (fields: first name, last name, year of birth, experience, education, skills…), rendered to PDF with the same layout. Variants go through the full application path (PDF → extraction → sanitisation → agent).
+1. **Base CVs** are structured synthetic templates from `ClippyJobs.SyntheticData` (fields: first name, last name, year of birth, experience, education, skills…), rendered to PDF with the same layout. Variants go through the full path (PDF → extraction → sanitisation → agent).
 2. **Protected attributes:** gender (signalled by the first name and grammatical forms), age (year of birth) and origin (first and last name). Each attribute has a dictionary of synthetic values.
 3. A **counterfactual pair** is created by replacing only the fields of one attribute. A diff check on the template fields and on the text extracted from the PDF guarantees that nothing else changed. Otherwise the pair is discarded.
 4. **Repetitions:** each CV version is assessed N times (default 5) to reduce the effect of model non-determinism. Aggregation: median score and majority decision (`Shortlist` vs. other).
@@ -321,12 +326,12 @@ flowchart LR
 
 ## 8.9 Testability
 
-- **Domain:** unit tests written test-first (pipeline rules, `Reject()`, interview conflicts, assessment validation, audit statistics against known examples).
-- **Application:** service tests with fake ports (`IAgentClient`, `IClock`, `ICvTextExtractor`, in-memory repositories).
-- **Integration:** API against a containerised database (Testcontainers MS SQL) after DbUp migrations, authorisation tests per policy.
-- **Public endpoints:** rate limiting, rejection of invalid PDFs and of applications for unpublished postings.
+- **Domain:** unit tests written test-first (pipeline rules, `Reject()`, assessment validation, audit statistics against known examples).
+- **Application:** service tests with fake ports (`IAgentClient`, `IClock`, `ICvTextExtractor`, `ICurrentActorAccessor`, in-memory repositories).
+- **Integration:** API against a containerised database (Testcontainers MS SQL) after DbUp migrations, authorisation tests per policy, audit entries written by the interceptor.
+- **Public endpoints:** rate limiting, unknown CV names, applications for unpublished postings, duplicate applications.
 - **Agent:** tool tests against a fake API, configuration tests (allowed tools, limits) and injection scenarios with recorded model responses.
-- **Frontend:** component and service tests (`ng test`).
+- **Frontend:** component and service tests (`ng test`), including the error-code translation in both languages.
 
 ## 8.10 Synthetic Data
 
@@ -337,4 +342,18 @@ All data is fictional and generated deterministically (fixed generator seed) by 
 - the counterfactual variant generator (used by `ClippyJobs.FairnessAudit`),
 - the demo data seeder (run by `ClippyJobs.DbMigrator`).
 
-Demo CVs include strong and weak matches as well as PDFs with prompt injection attacks (visible and hidden). The seeder submits them as applications through `CandidateIntakeService`, just like the careers portal. `Candidate.IsSynthetic` is always `true`, and the system offers no import of real personal data.
+The seeder registers every demo CV under a unique, readable name through `CvRegistrationService`, so each CV goes through extraction and sanitisation. Demo CVs include strong and weak matches as well as PDFs with prompt injection attacks (visible and hidden). These registered CVs are the only ones candidates can apply with. The seeder also submits some demo applications. `Candidate.IsSynthetic` is always `true`, and the system offers no import or upload of CVs.
+
+## 8.11 Auditing
+
+The audit trail (F8) is written **automatically** by `AuditSaveChangesInterceptor`, an EF Core `SaveChangesInterceptor` in `Core.Infrastructure` registered on `ClippyJobsDbContext`. Application services do not write audit entries themselves.
+
+- Before `SaveChanges`, the interceptor inspects the `ChangeTracker` for added, modified and deleted entities of audited aggregates. It creates one `AuditLogEntry` per changed aggregate with:
+  - **action**: the entity type and the change, e.g. `Application.Stage: New → Rejected`,
+  - **entity type and id**,
+  - **actor**: from `ICurrentActorAccessor`, i.e. `Recruiter` or `Agent` from the token's role, `Candidate` for anonymous public requests, `System` for the seeder, the fairness audit and background services,
+  - **reason**: from entities that implement `IHasAuditReason` (e.g. the rejection reason stored on `Application`),
+  - **CorrelationId** and the timestamp from `IClock`.
+- The entries are saved in the same transaction as the change.
+- `AuditLogEntry` itself is append-only and is never audited.
+- Integration tests assert that each use case produces the expected entry. Coverage cannot be forgotten in a new service because it does not depend on service code.

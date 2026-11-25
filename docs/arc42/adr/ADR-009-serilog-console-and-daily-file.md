@@ -1,5 +1,7 @@
 # ADR-009: Serilog – Console and Daily File with 30-day Retention
 
+[← Back to architecture decisions](../09-architecture-decisions.md)
+
 **Status:** Accepted
 
 ## Context
@@ -7,7 +9,7 @@ Logs are needed for diagnostics (console for `docker logs`) and as a durable rec
 
 ## Decision
 - All .NET hosts use Serilog with a console sink and a file sink (`rollingInterval: Day`, `retainedFileCountLimit: 30`), configured in `appsettings.json`.
-- Logs are structured and carry a `CorrelationId`. CV content, prompts, model responses, candidate e-mail addresses and secrets are forbidden in logs.
+- Logs are structured and carry a `CorrelationId`. Sensitive content is forbidden in logs ([8.6](../08-crosscutting-concepts.md#86-logging-and-observability)).
 - The agent service (Python) writes JSON logs to stdout with the same `CorrelationId`.
 
 ## Consequences

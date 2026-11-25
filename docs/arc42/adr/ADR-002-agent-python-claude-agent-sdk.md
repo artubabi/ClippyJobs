@@ -1,5 +1,7 @@
 # ADR-002: Agent as a Separate Python Service on the Claude Agent SDK
 
+[← Back to architecture decisions](../09-architecture-decisions.md)
+
 **Status:** Accepted
 
 ## Context
