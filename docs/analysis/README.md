@@ -10,33 +10,34 @@ Tasks describe **how** to implement something. The architectural rules they foll
 
 | Area | State |
 |------|-------|
-| API | `ClippyJobsApi/src/ClippyJobs.Api/` (one `GET /` endpoint) plus empty `Core.Domain`, `Core.Application`, `Core.Infrastructure` and three test projects in `ClippyJobsApi/tests/` (task 01 done), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
+| API | `ClippyJobsApi/src/ClippyJobs.Api/` (one `GET /` endpoint) plus empty `Core.Domain`, `Core.Application`, `Core.Infrastructure` and three test projects in `ClippyJobsApi/tests/` (task 01), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
 | App | `ClippyJobsApp/`: empty Angular 22 app (standalone, routing, SCSS, Vitest via `ng test`, Prettier), nginx config proxying `/api/` → `api:8080` with the prefix stripped |
+| CI | `.github/workflows/ci.yml`: .NET build and test, Angular lint, format, typecheck, test and build, gitleaks (task 02) |
 | Infrastructure | `docker-compose.yml` with `api` (host port 5000) and `app` (host port 8080) |
-| Missing | Database, IdP, agent service, CI, domain and application tests, logging, all use cases |
+| Missing | Database, IdP, agent service, domain and application tests, logging, all use cases |
 
 ## Task Order
 
-| # | Task | Branch | Depends on | Area |
-|---|------|--------|------------|------|
-| 01 | [Solution structure](tasks/01-solution-structure.md) | `feature/solution-structure` | – | API |
-| 02 | [CI pipeline](tasks/02-ci-pipeline.md) | `feature/ci-pipeline` | 01 | API, App |
-| 03 | [Logging and error handling](tasks/03-logging-error-handling.md) | `feature/logging-error-handling` | 01 | API |
-| 04 | [Database, EF Core and auditing](tasks/04-database-dbup-efcore.md) | `feature/database-dbup-efcore` | 03 | API, infra |
-| 05 | [App shell, routing and translations](tasks/05-app-shell-routing.md) | `feature/app-shell-routing` | 02 | App |
-| 06 | [Identity provider and authorisation](tasks/06-identity-provider-auth.md) | `feature/identity-provider-auth` | 04, 05 | IdP, API, App |
-| 07 | [Job postings](tasks/07-job-postings.md) | `feature/job-postings` | 06 | API, App |
-| 08 | [Synthetic data library](tasks/08-synthetic-data-library.md) | `feature/synthetic-data-library` | 07 | API |
-| 09 | [CV registration pipeline](tasks/09-cv-registration-pipeline.md) | `feature/cv-registration-pipeline` | 08 | API |
-| 10 | [Careers portal](tasks/10-careers-portal.md) | `feature/careers-portal` | 09 | API, App |
-| 11 | [Candidate pipeline](tasks/11-candidate-pipeline.md) | `feature/candidate-pipeline` | 10 | API, App |
-| 12 | [Agent tool endpoints](tasks/12-agent-tool-endpoints.md) | `feature/agent-tool-endpoints` | 11 | API |
-| 13 | [Agent service](tasks/13-agent-service.md) | `feature/agent-service` | 12 | Agent |
-| 14 | [Screening runs](tasks/14-screening-runs.md) | `feature/screening-runs` | 13 | API, App |
-| 15 | [Shortlist review](tasks/15-shortlist-review.md) | `feature/shortlist-review` | 14 | API, App |
-| 16 | [Fairness audit](tasks/16-fairness-audit.md) | `feature/fairness-audit` | 14 | API, App |
-| 17 | [Agent security verification](tasks/17-agent-security-verification.md) | `feature/agent-security-verification` | 10, 15 | API, Agent |
-| 18 | [README and demo](tasks/18-readme-and-demo.md) | `feature/readme-and-demo` | all | Docs |
+| # | Task | Branch | Depends on | Area | Status |
+|---|------|--------|------------|------|--------|
+| 01 | [Solution structure](tasks/01-solution-structure.md) | `feature/solution-structure` | – | API | Done |
+| 02 | [CI pipeline](tasks/02-ci-pipeline.md) | `feature/ci-pipeline` | 01 | API, App | Done |
+| 03 | [Logging and error handling](tasks/03-logging-error-handling.md) | `feature/logging-error-handling` | 01 | API | Open |
+| 04 | [Database, EF Core and auditing](tasks/04-database-dbup-efcore.md) | `feature/database-dbup-efcore` | 03 | API, infra | Open |
+| 05 | [App shell, routing and translations](tasks/05-app-shell-routing.md) | `feature/app-shell-routing` | 02 | App | Open |
+| 06 | [Identity provider and authorisation](tasks/06-identity-provider-auth.md) | `feature/identity-provider-auth` | 04, 05 | IdP, API, App | Open |
+| 07 | [Job postings](tasks/07-job-postings.md) | `feature/job-postings` | 06 | API, App | Open |
+| 08 | [Synthetic data library](tasks/08-synthetic-data-library.md) | `feature/synthetic-data-library` | 07 | API | Open |
+| 09 | [CV registration pipeline](tasks/09-cv-registration-pipeline.md) | `feature/cv-registration-pipeline` | 08 | API | Open |
+| 10 | [Careers portal](tasks/10-careers-portal.md) | `feature/careers-portal` | 09 | API, App | Open |
+| 11 | [Candidate pipeline](tasks/11-candidate-pipeline.md) | `feature/candidate-pipeline` | 10 | API, App | Open |
+| 12 | [Agent tool endpoints](tasks/12-agent-tool-endpoints.md) | `feature/agent-tool-endpoints` | 11 | API | Open |
+| 13 | [Agent service](tasks/13-agent-service.md) | `feature/agent-service` | 12 | Agent | Open |
+| 14 | [Screening runs](tasks/14-screening-runs.md) | `feature/screening-runs` | 13 | API, App | Open |
+| 15 | [Shortlist review](tasks/15-shortlist-review.md) | `feature/shortlist-review` | 14 | API, App | Open |
+| 16 | [Fairness audit](tasks/16-fairness-audit.md) | `feature/fairness-audit` | 14 | API, App | Open |
+| 17 | [Agent security verification](tasks/17-agent-security-verification.md) | `feature/agent-security-verification` | 10, 15 | API, Agent | Open |
+| 18 | [README and demo](tasks/18-readme-and-demo.md) | `feature/readme-and-demo` | all | Docs | Open |
 
 ## Dependency Graph
 

@@ -39,10 +39,10 @@ Restructure the .NET solution into the [target layout](../README.md#repository-l
 11. Update `ClippyJobsApi/Dockerfile`: restore and publish `src/ClippyJobs.Api/ClippyJobs.Api.csproj` (copy `Directory.Build.props` and csproj files of referenced projects before restore), entry point `ClippyJobs.Api.dll`.
 
 ## Acceptance Criteria
-- [ ] `dotnet build ClippyJobsApi/ClippyJobsApi.slnx` succeeds with zero warnings.
-- [ ] `dotnet test ClippyJobsApi/ClippyJobsApi.slnx` runs the architecture test and the smoke test, both green.
-- [ ] `docker compose up --build` starts the API and `GET http://localhost:5000/` responds.
-- [ ] Project references follow the dependency diagram in arc42 5.1.
+- [x] `dotnet build ClippyJobsApi/ClippyJobsApi.slnx` succeeds with zero warnings.
+- [x] `dotnet test ClippyJobsApi/ClippyJobsApi.slnx` runs the architecture test and the smoke test, both green.
+- [x] `docker compose up --build` starts the API and `GET http://localhost:5000/` responds.
+- [x] Project references follow the dependency diagram in arc42 5.1.
 
 ## Tests
 - Architecture test for `Core.Domain` independence.
