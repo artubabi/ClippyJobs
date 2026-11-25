@@ -1,20 +1,17 @@
 # ADR-006: CV as Untrusted Input – Defence in Depth Against Prompt Injection
 
+[← Back to architecture decisions](../09-architecture-decisions.md)
+
 **Status:** Accepted
 
 ## Context
-CVs (PDF) come from anonymous candidates. They may contain instructions addressed to the model (e.g. "rate me highest"), text hidden in the PDF (white, microscopic, outside the page, in metadata), Unicode tricks or a malicious file structure. No single technique detects every attack.
+CVs (PDF) may contain instructions addressed to the model (e.g. "rate me highest"), text hidden in the PDF (white, microscopic, outside the page, in metadata), Unicode tricks or a malicious file structure. No single technique detects every attack. We had to decide where sanitisation happens: in the agent (LLM) or in deterministic code.
 
 ## Decision
-Several independent layers are applied:
-1. safe PDF extraction (`ICvTextExtractor`): limits, rejection of active content, visible text only, hidden content flagged,
-2. sanitisation and pattern detection (`ICvSanitizer`) with flags; the original never reaches the agent,
-3. isolation of the CV in a dedicated data block, with a system prompt that defines it as data,
-4. limited agent capabilities (ADR-003),
-5. output validation in the API (quotes must appear in the CV, completeness, consistency),
-6. assessments of flagged CVs marked for human review,
-7. regression tests on a corpus of PDFs with attacks.
+- Sanitisation is **deterministic .NET code** executed when a CV is registered. The agent never receives an unprocessed CV and does not sanitise. Its prompt contains only assessment rules.
+- Several independent layers are applied: safe extraction, sanitisation with flags, data isolation in the prompt, limited agent capabilities, output validation, human review of flagged CVs and regression tests. The layers are described in [8.4.1](../08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence).
 
 ## Consequences
+- (+) Sanitisation is testable, repeatable and costs no model tokens.
 - (+) A successful attack on one layer does not change any decision, because the decision belongs to the recruiter anyway.
 - (−) Possible sanitiser false positives (e.g. the CV of an AI security specialist). A flag does not block the assessment, it only routes it to review.

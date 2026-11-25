@@ -1,24 +1,15 @@
 # ClippyJobs
 
-## Repository layout
-- `ClippyJobsApp/` – Angular app (routing, SCSS, no SSR)
-- `ClippyJobsApi/` – ASP.NET Core 10 minimal API, solution `ClippyJobsApi.slnx`
-- `docker-compose.yml` – runs both: API on host port 5000, app on host port 8080 (`/api/` on the app is proxied to the API)
+## Where things are
+- Architecture: [`docs/arc42/`](docs/arc42/README.md) (arc42, English, Mermaid). Key decisions: [`docs/arc42/adr/`](docs/arc42/09-architecture-decisions.md).
+- Implementation tasks, target repository layout and the Definition of Done: [`docs/analysis/`](docs/analysis/README.md).
+- Code conventions (.NET and general): [arc42 2.4](docs/arc42/02-architecture-constraints.md#24-conventions). Allowed packages: [arc42 2.1](docs/arc42/02-architecture-constraints.md#21-technical-constraints). Read both before writing code.
 
 ## Git & pull requests
-- **Never merge pull requests.** The user merges PRs themselves. Creating, updating and retargeting PRs is fine; merging (via `gh pr merge`, the API, or locally merging into `main`/`test` and pushing) is not.
-- Commits must be authored as `artubabi <58470320+artubabi@users.noreply.github.com>` so GitHub attributes them to the `artubabi` account.
+- **Never merge pull requests.** The user merges PRs themselves. Creating, updating and retargeting PRs is fine. Merging is not, whether via `gh pr merge`, the API, or by merging locally into `main`/`test` and pushing.
 - Feature branches use the `feature/<name>` prefix. PRs currently target the `test` branch.
 
-## Architecture documentation
-- Architecture is documented in `docs/arc42/` (arc42, English, Mermaid diagrams); key decisions in `docs/arc42/adr/`.
-- Implementation analysis and tasks live in `docs/analysis/`.
-- After completing a task, update the arc42 docs if the change affects architecture (building blocks, runtime flows, deployment, cross-cutting concepts); add a new ADR for any new key decision.
-
-## Code conventions (.NET)
-- Use primary constructors.
-- Use minimal APIs (no MVC controllers); every endpoint declares its authorization policy explicitly.
-- Keep services small and focused on one use case — no "UberService" or "UberEntity".
-- Follow SOLID, especially the dependency inversion principle: interfaces live in `ClippyJobs.Core.Domain`, implementations in `Core.Application` / `Core.Infrastructure`.
-- Rich entities: state changes only through entity methods that enforce invariants.
-- Data access only through the repository pattern (`IRepository<T>` + specific repositories).
+## Documentation
+- Every fact is documented in exactly one place. Elsewhere, link to it instead of repeating it.
+- After completing a task, update arc42 if the change affects the architecture (building blocks, runtime flows, deployment, cross-cutting concepts). Add a new ADR for any new key decision.
+- When you change something, search the docs for every other place that mentions it and update those too.

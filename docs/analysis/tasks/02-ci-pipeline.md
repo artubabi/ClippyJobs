@@ -1,5 +1,7 @@
 # 02 – CI Pipeline
 
+[← Back to task list](../README.md)
+
 | | |
 |---|---|
 | **Branch** | `feature/ci-pipeline` |

@@ -1,5 +1,7 @@
 # ADR-008: Fairness Audit – Template-based Counterfactuals and Statistical Tests
 
+[← Back to architecture decisions](../09-architecture-decisions.md)
+
 **Status:** Accepted
 
 ## Context
@@ -7,7 +9,7 @@ The system must credibly check whether the agent's decisions depend on protected
 
 ## Decision
 - `ClippyJobs.FairnessAudit` is a separate console application that uses Core and `ClippyJobs.SyntheticData`.
-- Counterfactual pairs are generated deterministically from structured CV templates by replacing only the fields of a protected attribute with values from a dictionary. Both versions are rendered to PDF and go through the full application path. A diff check runs on the template and on the text extracted from the PDF.
+- Counterfactual pairs are generated deterministically from structured CV templates by replacing only the fields of a protected attribute with values from a dictionary. Both versions are rendered to PDF and go through CV registration (extraction and sanitisation). A diff check runs on the template and on the text extracted from the PDF.
 - Each CV version is assessed N times. An A/A control measures the noise.
 - Tests: exact McNemar for the shortlist decision, Wilcoxon signed-rank for the score, Holm correction. An alarm requires statistical significance, a practical effect threshold and an effect larger than the A/A noise.
 - With too few pairs the report states insufficient test power.
