@@ -10,7 +10,7 @@ public class SmokeTests(WebApplicationFactory<AssemblyMarker> factory) : IClassF
     {
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/", CancellationToken.None);
+        using var response = await client.GetAsync("/", CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }

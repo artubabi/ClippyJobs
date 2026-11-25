@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using NetArchTest.Rules;
 
 namespace ClippyJobs.Core.Domain.Tests;
@@ -14,7 +15,7 @@ public class ArchitectureTests
     ];
 
     [Fact]
-    public void Domain_does_not_depend_on_frameworks_or_other_core_projects()
+    public void Domain_types_do_not_depend_on_frameworks_or_other_core_projects()
     {
         var result = Types.InAssembly(typeof(AssemblyMarker).Assembly)
             .ShouldNot()
@@ -22,5 +23,30 @@ public class ArchitectureTests
             .GetResult();
 
         Assert.True(result.IsSuccessful, string.Join(", ", result.FailingTypeNames ?? []));
+    }
+
+    [Fact]
+    public void Domain_project_has_no_package_or_project_references()
+    {
+        var csproj = Path.Combine(FindApiRoot(), "src", "ClippyJobs.Core.Domain", "ClippyJobs.Core.Domain.csproj");
+
+        var references = XDocument.Load(csproj)
+            .Descendants()
+            .Where(e => e.Name.LocalName is "PackageReference" or "ProjectReference")
+            .Select(e => (string?)e.Attribute("Include"))
+            .ToList();
+
+        Assert.Empty(references);
+    }
+
+    private static string FindApiRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "ClippyJobsApi.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("ClippyJobsApi.slnx not found.");
     }
 }
