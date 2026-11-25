@@ -35,9 +35,9 @@ Every pull request runs lint, type checking and tests for the .NET solution and 
 5. Add a status badge to `README.md`.
 
 ## Acceptance Criteria
-- [ ] Opening the PR for this branch triggers the workflow, and all jobs are green.
-- [ ] A deliberately failing test or lint error makes the corresponding job fail (verify locally or with a throwaway commit that you revert).
-- [ ] The workflow does not need any repository secrets.
+- [x] Opening the PR for this branch triggers the workflow, and all jobs are green.
+- [x] A deliberately failing test or lint error makes the corresponding job fail (verify locally or with a throwaway commit that you revert).
+- [x] The workflow does not need any repository secrets.
 
 ## Tests
 - The workflow itself, run on the PR.
