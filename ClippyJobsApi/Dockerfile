@@ -4,13 +4,18 @@ WORKDIR /src
 
 # Same SDK as local builds (pinned in global.json; keep the image tag in sync)
 COPY global.json ./
+COPY Directory.Build.props ./
 
 # Restore first so the NuGet layer is cached between code changes
-COPY ClippyJobsApi/ClippyJobsApi.csproj ClippyJobsApi/
-RUN dotnet restore ClippyJobsApi/ClippyJobsApi.csproj
+COPY src/ClippyJobs.Api/ClippyJobs.Api.csproj src/ClippyJobs.Api/
+COPY src/ClippyJobs.Core.Infrastructure/ClippyJobs.Core.Infrastructure.csproj src/ClippyJobs.Core.Infrastructure/
+COPY src/ClippyJobs.Core.Application/ClippyJobs.Core.Application.csproj src/ClippyJobs.Core.Application/
+COPY src/ClippyJobs.Core.Domain/ClippyJobs.Core.Domain.csproj src/ClippyJobs.Core.Domain/
+RUN dotnet restore src/ClippyJobs.Api/ClippyJobs.Api.csproj
 
-COPY ClippyJobsApi/ ClippyJobsApi/
-RUN dotnet publish ClippyJobsApi/ClippyJobsApi.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
+COPY .editorconfig ./
+COPY src/ src/
+RUN dotnet publish src/ClippyJobs.Api/ClippyJobs.Api.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
 # ---- runtime ----
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
@@ -20,4 +25,4 @@ COPY --from=build /app/publish .
 # Non-root user provided by the official image; listens on 8080 by default
 USER $APP_UID
 EXPOSE 8080
-ENTRYPOINT ["dotnet", "ClippyJobsApi.dll"]
+ENTRYPOINT ["dotnet", "ClippyJobs.Api.dll"]

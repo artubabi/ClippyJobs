@@ -27,14 +27,14 @@ Restructure the .NET solution into the [target layout](../README.md#repository-l
    - `src/ClippyJobs.Core.Infrastructure`, referencing `Core.Application`.
 4. `ClippyJobs.Api` references **only** `Core.Infrastructure`. `Application` and `Domain` come transitively.
 5. Add `ClippyJobsApi/Directory.Build.props`:
-   - `Nullable=enable`, `ImplicitUsings=enable`, `TreatWarningsAsErrors=true`, `AnalysisLevel=latest-recommended`, `EnforceCodeStyleInBuild=true`.
+   - `Nullable=enable`, `ImplicitUsings=enable`, `TreatWarningsAsErrors=true`, `AnalysisLevel=10.0-recommended`, `EnforceCodeStyleInBuild=true`.
 6. Add `ClippyJobsApi/.editorconfig` with C# style rules (file-scoped namespaces, primary constructors preferred, `var` usage).
 7. Create test projects (xUnit, assertions with xUnit `Assert` or another free library such as Shouldly; not FluentAssertions ≥ 8):
    - `tests/ClippyJobs.Core.Domain.Tests` → `Core.Domain`
    - `tests/ClippyJobs.Core.Application.Tests` → `Core.Application`
    - `tests/ClippyJobs.Api.IntegrationTests` → `ClippyJobs.Api` (with `Microsoft.AspNetCore.Mvc.Testing`)
-8. Add an architecture test in `Core.Domain.Tests` (NetArchTest, MIT) asserting that `Core.Domain` has no dependency on EF Core, ASP.NET Core or other Core projects.
-9. Add a smoke integration test: `WebApplicationFactory<Program>` → `GET /` returns 200. Make `Program` visible to tests (`public partial class Program;`).
+8. Add an architecture test in `Core.Domain.Tests` (NetArchTest, MIT) asserting that `Core.Domain` has no dependency on EF Core, ASP.NET Core or other Core projects. Since NetArchTest only sees types, also assert that `Core.Domain.csproj` has no `PackageReference` or `ProjectReference`.
+9. Add a smoke integration test: `WebApplicationFactory<AssemblyMarker>` → `GET /` returns 200. Use a public `AssemblyMarker` type in `ClippyJobs.Api` as the entry point anchor, so `Program` stays free of `partial` declarations.
 10. Register all projects in `ClippyJobsApi.slnx`.
 11. Update `ClippyJobsApi/Dockerfile`: restore and publish `src/ClippyJobs.Api/ClippyJobs.Api.csproj` (copy `Directory.Build.props` and csproj files of referenced projects before restore), entry point `ClippyJobs.Api.dll`.
 
