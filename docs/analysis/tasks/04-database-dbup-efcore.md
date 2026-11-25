@@ -46,7 +46,7 @@ MS SQL runs in Docker. The schema is created by a DbUp console app with separate
    - `.env.example` with all variables (no values for secrets), `.env` in `.gitignore`.
 6. **Integration test base** (`ClippyJobs.Api.IntegrationTests`):
    - `Testcontainers.MsSql` fixture: start the container, run the DbMigrator's DbUp upgrade in-process, expose the connection string,
-   - `ClippyJobsApiFactory : WebApplicationFactory<Program>` using the fixture.
+   - `ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>` using the fixture.
 7. **Schema consistency test:** after migrations, for each entity type in the EF model, query `INFORMATION_SCHEMA.COLUMNS` and assert that mapped tables and columns exist. It is trivial now and protects every later task.
 8. **Interceptor test:** a test-only entity (in the test project with its own table created in the test) is changed and saved, and the test asserts the `AuditLogEntry` contents for each actor.
 
