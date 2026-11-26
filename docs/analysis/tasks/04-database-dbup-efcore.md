@@ -56,7 +56,7 @@ MS SQL runs in Docker. The schema is created by a DbUp console app with separate
 - [x] The `idp` schema exists after migration.
 - [x] Running the migrator twice is a no-op the second time.
 - [x] Saving a changed aggregate writes an `AuditLogEntry` in the same transaction, with the correct actor and correlation id.
-- [ ] Integration tests run against a Testcontainers SQL Server and pass in CI.
+- [x] Integration tests run against a Testcontainers SQL Server and pass in CI.
 - [x] No connection strings or passwords committed.
 
 ## Tests
