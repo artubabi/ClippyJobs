@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "companies": [
+    "Nordlicht Software",
+    "Bluepeak Systems",
+    "Kreatywna Fabryka Kodu",
+    "Orbita Data",
+    "Zielona Dolina Technologies",
+    "Brzeg Cyfrowy",
+    "Kwadrans Labs",
+    "Mozaika Systemów",
+    "Wodospad IT",
+    "Lumen Analytics",
+    "Pasieka Cyfrowa",
+    "Granat Soft"
+  ],
+  "universities": [
+    "Politechnika Nadwiślańska",
+    "Uniwersytet Techniczny w Brzeskowicach",
+    "Akademia Nauk Stosowanych w Zielonej Dolinie",
+    "Uniwersytet Nadodrzański",
+    "Politechnika Beskidzka im. Jana Fikcyjnego"
+  ],
+  "cities": ["Warszawa", "Kraków", "Wrocław", "Gdańsk", "Poznań", "Łódź", "Katowice", "Lublin"],
+  "unrelatedRoles": [
+    "Specjalist{a|ka} ds. obsługi klienta",
+    "Sprzedawc{a|zyni}",
+    "Asystent{|ka} biura"
+  ]
+}

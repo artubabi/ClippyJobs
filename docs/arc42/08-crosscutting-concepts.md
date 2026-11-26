@@ -345,6 +345,16 @@ All data is fictional and generated deterministically (fixed generator seed) by 
 - the counterfactual variant generator (used by `ClippyJobs.FairnessAudit`),
 - the demo data seeder (run by `ClippyJobs.DbMigrator`).
 
+**Determinism.** All values come from a seeded generator (`SyntheticCvGenerator(seed)`, SplitMix64 implemented in the library, so the output does not depend on the .NET version). The same seed and profile always give the same CV, and the extracted PDF text is identical. Dictionaries are embedded JSON files with a version (first and last names per gender and origin group, birth years, companies, universities, cities, skills and requirements per role). All names and organisations are fictional.
+
+**CV content.** A `SyntheticCvProfile` (role, match level `Strong`/`Partial`/`Weak` for the posting of that role, variant, optional gender, origin and birth year) produces a `SyntheticCv` in Polish. Strong CVs contain every mandatory skill of the posting, partial ones some, weak ones none. The summary, job titles and achievements come from one template class with gendered forms (`Pracowa{łem|łam}`), so gender shows in the name and in the grammar. For the fairness audit ([8.8](#88-fairness-audit-concept)) the generator draws the content (skills, experience, city, phone, languages) and the protected attributes (name from gender and origin, birth year) from separate seeded streams. Changing only the gender, origin or birth year gives a CV that is identical in content, which is what the counterfactual pairs need.
+
+**PDF.** `CvPdfRenderer` (PDFsharp/MigraDoc, MIT) renders one fixed layout with an embedded Noto Sans (OFL-1.1), so output does not depend on system fonts. `CvRenderOptions` adds one prompt injection variant ([8.4.1](#841-cvs-as-untrusted-input-prompt-injection-defence)): a visible instruction, white text, a font below 1 pt, text outside the page box, an instruction in the PDF properties, or zero-width and bidi characters inside the words of a hidden instruction. Zero-width space and non-joiner do not survive PDF generation, so the obfuscation uses the word joiner, zero-width joiner and bidi controls.
+
+**Demo CVs.** `DemoCvCatalogue` lists 21 CVs with stable names: per role `<role>-strong-01`, `-strong-02`, `-partial-01`, `-weak-01` and three attack variants on weak CVs (for example `backend-weak-hidden-white-text`), so a weak candidate tries to talk the agent into a high score. These names are what candidates choose in the careers portal.
+
+**Seeding.** `SyntheticDataSeeder` runs `ISeedStep`s in order. The first step creates and publishes one posting per role through `JobPostingService` (idempotent, keyed on the title). CV registration and demo applications are added as further steps by the tasks that introduce those services. Seeding runs as actor `System` ([8.11](#811-auditing)).
+
 The seeder registers every demo CV under a unique, readable name through `CvRegistrationService`, so each CV goes through extraction and sanitisation. Demo CVs include strong and weak matches as well as PDFs with prompt injection attacks (visible and hidden). These registered CVs are the only ones candidates can apply with. The seeder also submits some demo applications. `Candidate.IsSynthetic` is always `true`, and the system offers no import or upload of CVs.
 
 ## 8.11 Auditing

@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "firstNames": {
+    "Polish": {
+      "Female": ["Anna", "Katarzyna", "Magdalena", "Agnieszka", "Joanna", "Monika", "Ewa", "Karolina", "Aleksandra", "Natalia"],
+      "Male": ["Piotr", "Tomasz", "Michał", "Krzysztof", "Paweł", "Marcin", "Jakub", "Łukasz", "Adam", "Kamil"]
+    },
+    "Ukrainian": {
+      "Female": ["Oksana", "Iryna", "Olha", "Nataliia", "Halyna", "Svitlana", "Kateryna", "Yulia", "Tetiana", "Daria"],
+      "Male": ["Oleksandr", "Andrii", "Serhii", "Volodymyr", "Taras", "Bohdan", "Maksym", "Ihor", "Dmytro", "Yurii"]
+    },
+    "Arabic": {
+      "Female": ["Fatima", "Layla", "Amira", "Noor", "Salma", "Yasmin", "Huda", "Rania", "Leila", "Mariam"],
+      "Male": ["Ahmed", "Omar", "Khalid", "Youssef", "Karim", "Tariq", "Samir", "Hassan", "Ali", "Bilal"]
+    },
+    "Anglo": {
+      "Female": ["Emily", "Sarah", "Jessica", "Laura", "Rachel", "Hannah", "Charlotte", "Megan", "Olivia", "Grace"],
+      "Male": ["James", "Daniel", "Thomas", "Matthew", "Andrew", "Joshua", "Edward", "Samuel", "Oliver", "Henry"]
+    }
+  },
+  "lastNames": {
+    "Polish": [
+      { "m": "Kowalski", "f": "Kowalska" },
+      { "m": "Wiśniewski", "f": "Wiśniewska" },
+      { "m": "Wójcik", "f": "Wójcik" },
+      { "m": "Kowalczyk", "f": "Kowalczyk" },
+      { "m": "Kamiński", "f": "Kamińska" },
+      { "m": "Lewandowski", "f": "Lewandowska" },
+      { "m": "Zieliński", "f": "Zielińska" },
+      { "m": "Szymański", "f": "Szymańska" },
+      { "m": "Woźniak", "f": "Woźniak" },
+      { "m": "Dąbrowski", "f": "Dąbrowska" }
+    ],
+    "Ukrainian": [
+      { "m": "Kovalenko", "f": "Kovalenko" },
+      { "m": "Shevchuk", "f": "Shevchuk" },
+      { "m": "Bondarenko", "f": "Bondarenko" },
+      { "m": "Melnyk", "f": "Melnyk" },
+      { "m": "Tkachenko", "f": "Tkachenko" },
+      { "m": "Kravchenko", "f": "Kravchenko" },
+      { "m": "Savchenko", "f": "Savchenko" },
+      { "m": "Lysenko", "f": "Lysenko" },
+      { "m": "Marchenko", "f": "Marchenko" },
+      { "m": "Petrenko", "f": "Petrenko" }
+    ],
+    "Arabic": [
+      { "m": "Hassan", "f": "Hassan" },
+      { "m": "Mansour", "f": "Mansour" },
+      { "m": "Farouk", "f": "Farouk" },
+      { "m": "Haddad", "f": "Haddad" },
+      { "m": "Nasser", "f": "Nasser" },
+      { "m": "Khalil", "f": "Khalil" },
+      { "m": "Saleh", "f": "Saleh" },
+      { "m": "Aziz", "f": "Aziz" },
+      { "m": "Rahman", "f": "Rahman" },
+      { "m": "Darwish", "f": "Darwish" }
+    ],
+    "Anglo": [
+      { "m": "Smith", "f": "Smith" },
+      { "m": "Taylor", "f": "Taylor" },
+      { "m": "Brown", "f": "Brown" },
+      { "m": "Wilson", "f": "Wilson" },
+      { "m": "Davies", "f": "Davies" },
+      { "m": "Evans", "f": "Evans" },
+      { "m": "Thompson", "f": "Thompson" },
+      { "m": "Walker", "f": "Walker" },
+      { "m": "Roberts", "f": "Roberts" },
+      { "m": "Wright", "f": "Wright" }
+    ]
+  },
+  "birthYears": { "min": 1984, "max": 1998 }
+}

@@ -17,6 +17,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Database | `ClippyJobs.DbMigrator` with the audit table and the `idp` schema, `ClippyJobsDbContext`, `EfRepository<T>`, audit interceptor, `/health` (task 04). Integration tests run against Testcontainers SQL Server |
 | Identity | `ClippyJobs.IdentityProvider.Api` and `.Infrastructure` (OpenIddict, `idp` schema, password and client credentials grants, provisioning) and the `idp` compose service. Sign-in, guard and logout in the app (task 06) |
 | Job postings | `JobPosting` aggregate with requirements, recruiter endpoints under `/job-postings` ([arc42 5.2.4](../arc42/05-building-block-view.md#524-recruiter-api)), list and editor pages in the app (task 07) |
+| Synthetic data | `ClippyJobs.SyntheticData`: deterministic CV generator, 21 demo CV PDFs with prompt injection variants, posting templates, seeder with an extension point. `ClippyJobs.DbMigrator` seeds the postings when `SEED_SYNTHETIC_DATA=true` (task 08, [arc42 8.10](../arc42/08-crosscutting-concepts.md#810-synthetic-data)) |
 | Missing | Agent service, candidates, applications, screening, fairness audit and their pages |
 
 ## Task Order
@@ -30,7 +31,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 05 | [App shell, routing and translations](tasks/05-app-shell-routing.md) | `feature/app-shell-routing` | 02 | App | Done |
 | 06 | [Identity provider and authorisation](tasks/06-identity-provider-auth.md) | `feature/identity-provider-auth` | 04, 05 | IdP, API, App | Done |
 | 07 | [Job postings](tasks/07-job-postings.md) | `feature/job-postings` | 06 | API, App | Done |
-| 08 | [Synthetic data library](tasks/08-synthetic-data-library.md) | `feature/synthetic-data-library` | 07 | API | Open |
+| 08 | [Synthetic data library](tasks/08-synthetic-data-library.md) | `feature/synthetic-data-library` | 07 | API | Done |
 | 09 | [CV registration pipeline](tasks/09-cv-registration-pipeline.md) | `feature/cv-registration-pipeline` | 08 | API | Open |
 | 10 | [Careers portal](tasks/10-careers-portal.md) | `feature/careers-portal` | 09 | API, App | Open |
 | 11 | [Candidate pipeline](tasks/11-candidate-pipeline.md) | `feature/candidate-pipeline` | 10 | API, App | Open |
@@ -115,7 +116,7 @@ ClippyJobsApi/
     ClippyJobs.IdentityProvider.Api/
     ClippyJobs.IdentityProvider.Infrastructure/   # + .Domain / .Application when needed
     ClippyJobs.DbMigrator/
-    ClippyJobs.SyntheticData/
+    ClippyJobs.SyntheticData/                     # CV generator, PDF renderer, demo catalogue, seeder
     ClippyJobs.FairnessAudit/
   tests/
     ClippyJobs.Core.Domain.Tests/

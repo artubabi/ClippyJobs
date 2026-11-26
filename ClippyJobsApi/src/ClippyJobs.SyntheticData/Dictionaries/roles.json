@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "roles": {
+    "Backend": {
+      "code": "backend",
+      "cvTitle": "Programist{a|ka} backend .NET",
+      "postingTitle": "Backend .NET Developer",
+      "postingDescription": "Design, build and operate the APIs behind our hiring platform. You work in a small product team, review code together and own your services from the first commit to production.",
+      "mandatory": [
+        { "text": "Commercial experience with C# and ASP.NET Core", "skills": ["C#", "ASP.NET Core"], "weight": 5 },
+        { "text": "Relational databases: SQL Server and Entity Framework Core", "skills": ["SQL Server", "Entity Framework Core"], "weight": 4 },
+        { "text": "Designing and testing REST APIs", "skills": ["REST API", "xUnit"], "weight": 4 }
+      ],
+      "niceToHave": [
+        { "text": "Docker and containerised deployments", "skills": ["Docker"], "weight": 3 },
+        { "text": "Cloud services, preferably Azure", "skills": ["Azure"], "weight": 2 },
+        { "text": "Message queues such as RabbitMQ", "skills": ["RabbitMQ"], "weight": 2 }
+      ],
+      "unrelatedSkills": ["Excel", "Obsługa klienta", "Photoshop", "Księgowość"]
+    },
+    "Frontend": {
+      "code": "frontend",
+      "cvTitle": "Programist{a|ka} frontend Angular",
+      "postingTitle": "Frontend Angular Developer",
+      "postingDescription": "Build the interfaces our recruiters and candidates use every day. You turn designs into fast, accessible Angular applications and care about how they feel in real use.",
+      "mandatory": [
+        { "text": "Angular and TypeScript in production", "skills": ["Angular", "TypeScript"], "weight": 5 },
+        { "text": "HTML and SCSS, responsive layouts", "skills": ["HTML", "SCSS"], "weight": 4 },
+        { "text": "Automated tests of frontend code", "skills": ["Vitest", "Jest"], "weight": 3 }
+      ],
+      "niceToHave": [
+        { "text": "Reactive programming with RxJS", "skills": ["RxJS"], "weight": 3 },
+        { "text": "Accessibility (WCAG)", "skills": ["WCAG"], "weight": 3 },
+        { "text": "Working with design systems", "skills": ["Figma", "Storybook"], "weight": 2 }
+      ],
+      "unrelatedSkills": ["Excel", "Obsługa klienta", "Magazyn", "Księgowość"]
+    },
+    "DataAnalyst": {
+      "code": "data",
+      "cvTitle": "Analit{yk|yczka} danych",
+      "postingTitle": "Data Analyst",
+      "postingDescription": "Turn hiring data into decisions. You query our databases, build reports and help the team understand where the process works and where it does not.",
+      "mandatory": [
+        { "text": "SQL for data analysis", "skills": ["SQL", "PostgreSQL"], "weight": 5 },
+        { "text": "Python for analysis, preferably pandas", "skills": ["Python", "pandas"], "weight": 4 },
+        { "text": "Data visualisation and reporting", "skills": ["Power BI", "Tableau"], "weight": 4 }
+      ],
+      "niceToHave": [
+        { "text": "Statistics and hypothesis testing", "skills": ["statystyka"], "weight": 3 },
+        { "text": "Experiment design and A/B testing", "skills": ["testy A/B"], "weight": 2 },
+        { "text": "Advanced Excel", "skills": ["Excel"], "weight": 1 }
+      ],
+      "unrelatedSkills": ["Obsługa klienta", "Photoshop", "Magazyn", "Księgowość"]
+    }
+  }
+}

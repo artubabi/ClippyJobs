@@ -74,7 +74,7 @@ All secrets are passed as environment variables (an `.env` file outside version 
 | `AGENT_SERVICE_API_KEY` | agent | Key used by the API to authenticate run requests |
 | `AGENT_MAX_TURNS`, `AGENT_MAX_BUDGET_USD` | agent | Run limits |
 | `AGENT_MODEL` | agent | Model used for runs, default Claude Sonnet (`claude-sonnet-5-5`) |
-| `SEED_SYNTHETIC_DATA` | migrator | Enables the synthetic data seeder |
+| `SEED_SYNTHETIC_DATA` | migrator | Enables the synthetic data seeder (`false` when unset, `.env.example` sets `true`). Running the migrator again does not duplicate data. |
 
 ## 7.3 Start-up Order
 

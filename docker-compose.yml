@@ -24,6 +24,7 @@ services:
     environment:
       ConnectionStrings__ClippyJobs: Server=mssql;Database=ClippyJobs;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
       IDP_DB_PASSWORD: ${IDP_DB_PASSWORD:?Set IDP_DB_PASSWORD in .env}
+      SEED_SYNTHETIC_DATA: ${SEED_SYNTHETIC_DATA:-false}
     volumes:
       - logs:/app/logs
     depends_on:
