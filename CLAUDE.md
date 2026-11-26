@@ -13,3 +13,6 @@
 - Every fact is documented in exactly one place. Elsewhere, link to it instead of repeating it.
 - After completing a task, update arc42 if the change affects the architecture (building blocks, runtime flows, deployment, cross-cutting concepts). Add a new ADR for any new key decision.
 - When you change something, search the docs for every other place that mentions it and update those too.
+
+## Frontend
+- Use the `frontend-design` skill (installed in `.agents/skills/frontend-design`) whenever building or restyling Angular UI in `ClippyJobsApp/`: new pages, layouts, components and styling.
