@@ -6,6 +6,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { ApiError } from './api-error';
 import { isBackendRequest } from './backend-urls';
 import { CORRELATION_ID_HEADER } from './correlation-id.interceptor';
+import { NOTIFY_ON_ERROR } from './notify-on-error';
 import { ProblemDetails } from './problem-details';
 
 const UNEXPECTED_ERROR_CODE = 'unexpected_error';
@@ -30,10 +31,15 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
         problem.correlationId ?? request.headers.get(CORRELATION_ID_HEADER) ?? undefined;
       const message = findTranslation(transloco, error.status, problem.code);
 
-      if (message) {
-        notifications.error(message);
-      } else {
-        notifications.error(transloco.translate(`errors.${UNEXPECTED_ERROR_CODE}`), correlationId);
+      if (request.context.get(NOTIFY_ON_ERROR)) {
+        if (message) {
+          notifications.error(message);
+        } else {
+          notifications.error(
+            transloco.translate(`errors.${UNEXPECTED_ERROR_CODE}`),
+            correlationId,
+          );
+        }
       }
 
       return throwError(

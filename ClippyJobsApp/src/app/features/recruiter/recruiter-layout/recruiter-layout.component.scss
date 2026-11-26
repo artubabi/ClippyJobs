@@ -15,6 +15,20 @@
   color: var(--color-ink-muted);
 }
 
+.sign-out {
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 .body {
   display: flex;
   align-items: flex-start;

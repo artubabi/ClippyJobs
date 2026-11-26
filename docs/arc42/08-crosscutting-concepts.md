@@ -162,9 +162,10 @@ The general conventions are listed in [2.4](02-architecture-constraints.md#24-co
 |---------|-------------|
 | IdP | `ClippyJobs.IdentityProvider` (OpenIddict, [5.4](05-building-block-view.md#54-level-2--clippyjobsidentityprovider)) is domain-agnostic. `POST /connect/token` supports `password` (users) and `client_credentials` (clients). Constant-time password hash comparison, generic error messages, rate-limited token endpoint. |
 | Token | RS256 JWT, not encrypted: `iss`, `aud=clippyjobs-api`, `sub`, `role` (one claim per role of the user or client), `exp`, `jti`. Lifetimes: users 60 min, clients 15 min. |
-| Verification | API: `AddJwtBearer` with `Authority` pointing to the IdP (discovery, JWKS cached, rotation via `kid`). The API never holds the private key. |
+| Verification | API: `AddJwtBearer` with `Authority` pointing to the IdP (discovery, JWKS cached, rotation via `kid`), expected audience from configuration and the claim named `role` as role claim. The API never holds the private key. Inside the compose network the IdP runs on plain HTTP (`RequireHttpsMetadata=false`). |
 | Policies | The API gives meaning to the roles. `Recruiter` policy: role `Recruiter`. `Agent` policy: role `Agent`. Every endpoint declares `RequireAuthorization("<policy>")` explicitly, and the fallback policy requires an authenticated user. |
-| Anonymous endpoints | Only the `/api/public/*` group (published postings, CV names, application submission), explicitly marked `AllowAnonymous` and rate limited per IP. There are no public endpoints for reading applications or CV content. |
+| Anonymous endpoints | Only the `/api/public/*` group (published postings, CV names, application submission), explicitly marked `AllowAnonymous` and rate limited per IP. There are no public endpoints for reading applications or CV content. `GET /` and `GET /health` are explicitly anonymous. |
+| Fallback | The fallback policy also applies to unmatched routes, so an anonymous request to an unknown path gets `401` instead of `404`. `GET /me` (`Recruiter` policy) returns the roles of the token. |
 | Role separation | `/api/agent/*` accepts only `Agent`, recruiter endpoints accept only `Recruiter`. An agent token cannot be used on decision endpoints (e.g. `reject`). |
 | API → agent | `POST /runs` requests are authenticated with a shared service key (header), internal network only. |
 
@@ -220,7 +221,7 @@ This is the single list of limits and their defaults (all configurable, see [7.2
 | `AgentTools` (API, `/api/agent/*`) | `runId` | 30 | 2 | 1 s |
 | `Token` (IdP, `/connect/token`) | client IP | 10 | 1 | 30 s |
 
-The client IP is taken from `X-Forwarded-For`, trusting only the nginx container.
+The client IP is taken from `X-Forwarded-For`, trusting only proxies in the private container networks (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16). The host ports of the API and the IdP exist for local development only. The `Token` policy is implemented in the IdP, the other policies come with the endpoints they protect.
 
 ### 8.4.5 Data Leakage Prevention
 

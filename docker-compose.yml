@@ -31,6 +31,33 @@ services:
         condition: service_healthy
     restart: "no"
 
+  idp:
+    build:
+      context: ./ClippyJobsApi
+      dockerfile: Dockerfile.idp
+    image: clippyjobs-idp
+    container_name: clippyjobs-idp
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__Idp: Server=mssql;Database=ClippyJobs;User Id=clippyjobs_idp;Password=${IDP_DB_PASSWORD};TrustServerCertificate=True
+      Idp__Issuer: http://idp:8080/
+      Idp__SigningKeyPem: ${IDP_SIGNING_KEY_PEM:?Set IDP_SIGNING_KEY_PEM in .env}
+      Idp__Users__0__Login: ${RECRUITER_LOGIN:?Set RECRUITER_LOGIN in .env}
+      Idp__Users__0__PasswordHash: ${RECRUITER_PASSWORD_HASH:?Set RECRUITER_PASSWORD_HASH in .env}
+      Idp__Users__0__Roles__0: Recruiter
+      Idp__Clients__0__ClientId: ${AGENT_CLIENT_ID:?Set AGENT_CLIENT_ID in .env}
+      Idp__Clients__0__ClientSecret: ${AGENT_CLIENT_SECRET:?Set AGENT_CLIENT_SECRET in .env}
+      Idp__Clients__0__Roles__0: Agent
+    ports:
+      - "5001:8080"
+    volumes:
+      - logs:/app/logs
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   api:
     build:
       context: ./ClippyJobsApi
@@ -41,6 +68,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
       ConnectionStrings__ClippyJobs: Server=mssql;Database=ClippyJobs;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+      Jwt__Authority: http://idp:8080
+      Jwt__Audience: clippyjobs-api
+      Jwt__RequireHttpsMetadata: "false"
     ports:
       - "5000:8080"
     volumes:
@@ -48,6 +78,8 @@ services:
     depends_on:
       migrator:
         condition: service_completed_successfully
+      idp:
+        condition: service_started
     restart: unless-stopped
 
   app:
@@ -58,6 +90,7 @@ services:
     container_name: clippyjobs-app
     depends_on:
       - api
+      - idp
     ports:
       - "8080:80"
     restart: unless-stopped

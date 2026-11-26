@@ -1,4 +1,4 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
@@ -6,6 +6,7 @@ import { translocoTesting } from '../../../testing/transloco-testing';
 import { NotificationService } from '../notifications/notification.service';
 import { ApiError } from './api-error';
 import { CORRELATION_ID_HEADER, correlationIdInterceptor } from './correlation-id.interceptor';
+import { NOTIFY_ON_ERROR } from './notify-on-error';
 import { errorInterceptor } from './error.interceptor';
 
 describe('errorInterceptor', () => {
@@ -100,6 +101,20 @@ describe('errorInterceptor', () => {
     expect(error.code).toBe('validation_failed');
     expect(error.correlationId).toBe('c-4');
     expect(error.fieldErrors).toEqual({ title: ['required'] });
+  });
+
+  it('rethrows the ApiError without a notification when the request opts out', () => {
+    let caught: unknown;
+    http
+      .get('/api/x', { context: new HttpContext().set(NOTIFY_ON_ERROR, false) })
+      .subscribe({ error: (error: unknown) => (caught = error) });
+
+    controller
+      .expectOne('/api/x')
+      .flush({ code: 'auth.forbidden' }, { status: 403, statusText: 'Error' });
+
+    expect(caught).toBeInstanceOf(ApiError);
+    expect(notifications.notifications()).toEqual([]);
   });
 
   it('ignores requests to other URLs', () => {

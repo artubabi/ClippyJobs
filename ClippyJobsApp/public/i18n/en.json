@@ -26,7 +26,18 @@
       "pipeline": "Pipeline",
       "screening": "Screening",
       "fairnessAudits": "Fairness audits"
-    }
+    },
+    "signOut": "Sign out"
+  },
+  "login": {
+    "title": "Sign in",
+    "description": "Manage postings, applications and screening results.",
+    "loginLabel": "Login",
+    "passwordLabel": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "invalidCredentials": "The login or password is incorrect. Check both and try again.",
+    "missingFields": "Enter your login and password."
   },
   "notFound": {
     "title": "Page not found",

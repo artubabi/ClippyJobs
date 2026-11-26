@@ -1,3 +1,4 @@
+using ClippyJobs.TestSupport;
 using ClippyJobs.DbMigrator;
 using Microsoft.Data.SqlClient;
 

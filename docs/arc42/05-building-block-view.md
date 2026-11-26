@@ -47,7 +47,7 @@ flowchart TB
 | `ClippyJobs.Core.Application` | Use-case services: orchestrating entity and port calls, transactions (Unit of Work), mapping to DTOs. | Library (core) |
 | `ClippyJobs.Core.Infrastructure` | `ClippyJobsDbContext` and EF Core mappings, audit interceptor, repository implementations, `HttpAgentClient`, `PdfCvTextExtractor`, `RuleBasedCvSanitizer`, `SystemClock`, DI registration. | Library (core) |
 | `ClippyJobs.IdentityProvider` | Separate host, independent of Core and of the business domain ([5.4](#54-level-2--clippyjobsidentityprovider)). Authenticates users and clients and issues JWTs with their roles. | Host (non-core) |
-| `ClippyJobs.Hosting` | Small shared library for all .NET hosts (including the IdP): Serilog setup, correlation id, `ErrorHandlingMiddleware`. No domain code and no reference to Core: hosts register their own exception mappings ([8.7](08-crosscutting-concepts.md#87-error-handling)). | Library (shared) |
+| `ClippyJobs.Hosting` | Small shared library for all .NET hosts (including the IdP): Serilog setup, correlation id, `ErrorHandlingMiddleware`, forwarded headers and the per-client-IP token bucket rate limiter ([8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). No domain code and no reference to Core: hosts register their own exception mappings ([8.7](08-crosscutting-concepts.md#87-error-handling)). | Library (shared) |
 | `ClippyJobs.FairnessAudit` | Builds counterfactual pairs, has the agent assess them, computes statistics and stores the report. | Console (non-core) |
 | `ClippyJobs.DbMigrator` | Executes the DbUp scripts for the Core schema and the `idp` schema, then (when `SEED_SYNTHETIC_DATA=true`) runs the seeder from `ClippyJobs.SyntheticData`. | Console (non-core) |
 | `ClippyJobs.SyntheticData` | CV and posting templates, protected-attribute dictionaries, rendering CVs to PDF, counterfactual variant generator and demo-data seeder ([8.10](08-crosscutting-concepts.md#810-synthetic-data)). | Library (non-core) |
@@ -192,12 +192,14 @@ flowchart BT
 
 | Element | Responsibility |
 |---------|----------------|
-| `IdentityProvider.Api` | OpenIddict server: `/connect/token` (`password` and `client_credentials` grants), discovery, JWKS. Rate limit on the token endpoint. |
+| `IdentityProvider.Api` | OpenIddict server: `/connect/token` (`password` and `client_credentials` grants), discovery, JWKS. The token request is handled by a minimal API endpoint (OpenIddict passthrough). Rate limit (`Token` policy) on the token endpoint. Console helpers: `hash <password>` prints a password hash, `generate-key` prints an RSA signing key. |
 | `IdentityProvider.Domain` | `User` (login, password hash, roles) with credential verification. `IUserRepository`. |
 | `IdentityProvider.Application` | Validates credentials and builds the claims principal (`sub`, `role` claims). |
-| `IdentityProvider.Infrastructure` | `IdpDbContext` (schema `idp`) with OpenIddict EF Core stores and `Users`/`UserRoles`. Provisions the users, clients and roles from configuration at start-up. |
+| `IdentityProvider.Infrastructure` | `IdpDbContext` (schema `idp`) with OpenIddict EF Core stores and `Users`/`UserRoles`. Verifies passwords with the ASP.NET Core Identity `PasswordHasher` (PBKDF2). Provisions the users, clients and roles from configuration at start-up (idempotent upsert, entries removed from the configuration are not deleted). |
 
 Domain and Application projects are added only when they carry real logic. A minimal start is Api + Infrastructure.
+
+Access tokens are unencrypted RS256 JWTs, so OpenIddict token and authorisation storage are disabled (no row per issued token) and only an ephemeral encryption key is registered, because the server requires one for token types the IdP never issues. The signing key comes from configuration, so tokens stay valid across restarts. The `password` grant accepts anonymous clients (the SPA has no client id). For an unknown login the IdP still verifies against a dummy hash, so the response time does not reveal whether a login exists.
 
 ## 5.5 Level 2 – ClippyJobsApp
 
@@ -205,12 +207,13 @@ The SPA has two lazy-loaded areas, each with its own layout, and a shared core:
 
 | Folder (`src/app/`) | Content |
 |---------------------|---------|
-| `core/` | Singletons: HTTP interceptors (`correlationIdInterceptor`, `errorInterceptor`), `ApiError` and `ProblemDetails`, `NotificationService`, language handling (`LanguageService`, Transloco loader). |
+| `core/` | Singletons: HTTP interceptors (`correlationIdInterceptor`, `authInterceptor`, `errorInterceptor`, applied in this order), `ApiError` and `ProblemDetails`, `NotificationService`, sign-in (`AuthService`, `recruiterGuard`), language handling (`LanguageService`, Transloco loader). |
 | `shared/` | Reusable presentational components: brand (paperclip mark and name), sheet (content on a clipped sheet of paper), language switcher, notification host, placeholder page. |
 | `features/careers/` | Public area under `/careers` in `PublicLayoutComponent` (no sign-in). |
-| `features/recruiter/` | Recruiter area under `/recruiter` in `RecruiterLayoutComponent` (side navigation: job postings, pipeline, screening, fairness audits). Protected by a guard from [8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation). |
+| `features/recruiter/` | Recruiter area under `/recruiter`. The login page `/recruiter/login` is public. All other routes are in `RecruiterLayoutComponent` (side navigation: job postings, pipeline, screening, fairness audits, sign-out button) and protected by `recruiterGuard` ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)). |
 | `features/not-found/` | Page for unknown routes (`**`). |
 
 - **Translations:** Transloco loads `public/i18n/en.json` and `pl.json` at runtime. The initial language is the stored choice (`localStorage`) or Polish when the browser language starts with `pl`, otherwise English. Every visible text is a translation key. Error texts live under `errors.<code>` ([8.7](08-crosscutting-concepts.md#87-error-handling)).
-- **Backend URLs:** the SPA calls the relative paths `/api` and `/idp` ([3.2](03-context-and-scope.md#32-technical-context)). `ng serve` forwards them with `proxy.conf.json` (`/api` to `localhost:5000` with the prefix stripped, `/idp` to `localhost:5001`).
+- **Sign-in:** `AuthService.login` posts the form-encoded `password` grant to `/idp/connect/token`. The access token is kept in memory and in `sessionStorage` (never `localStorage`) and restored on reload unless it is expired. A timer on the `exp` claim signs the user out when the token expires. `authInterceptor` adds `Authorization: Bearer` to `/api/` calls except `/api/public/`, and a `401` from the API signs the user out and opens the login page. `recruiterGuard` (a `CanMatchFn`) lets only tokens with the `Recruiter` role into the recruiter area. A failed login shows one generic message on the login page (no hint which field is wrong) and no error toast.
+- **Backend URLs:** the SPA calls the relative paths `/api` and `/idp` ([3.2](03-context-and-scope.md#32-technical-context)). `ng serve` forwards them with `proxy.conf.json` (`/api` to `localhost:5000` and `/idp` to `localhost:5001`, both with the prefix stripped, like nginx).
 - **Styling:** SCSS variables in `src/styles.scss`, exposed as CSS custom properties so component styles do not import them. The look comes from the product's subject, paper CVs and office stationery: a grey desk, white sheets held by a paperclip and a highlighter mark for the current navigation item and language. The only typeface is Atkinson Hyperlegible Next (OFL-1.1, self-hosted through `@fontsource-variable`), chosen for legibility. Text and background pairs meet WCAG AA contrast.
