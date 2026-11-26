@@ -292,13 +292,13 @@ flowchart LR
 
 - **Serilog** in all .NET hosts: console sink and file sink (`logs/<host>-.log`, `rollingInterval: Day`, `retainedFileCountLimit: 30`), configured in `appsettings.json` (`Serilog` section).
 - **Structured logs** with `CorrelationId`, `RunId`, `ApplicationId`, `UserRole`, plus request logging (`UseSerilogRequestLogging`).
-- **CorrelationId** is propagated in a header between the SPA, the API and the agent. The agent writes it to its own logs (Python, JSON on stdout).
+- **CorrelationId** is propagated in the `X-Correlation-Id` header between the SPA, the API and the agent. The API takes a valid incoming value (at most 64 characters of letters, digits, `-`, `_`, `.`) or generates one, returns it in every response and prints it in every log line. `ICorrelationIdAccessor` (in `ClippyJobs.Hosting`) exposes it for outgoing HTTP calls and auditing. The agent writes it to its own logs (Python, JSON on stdout).
 - **Forbidden in logs:** CV content, prompts, model responses, tokens, passwords and hashes.
 - **Run metrics** stored in `ScreeningRun`: number of turns, cost, duration, status.
 
 ## 8.7 Error Handling
 
-**Backend.** Expected errors are thrown as `FriendlyException` (in `Core.Domain`). It carries a stable, translatable **code** (e.g. `job_posting.no_mandatory_requirement`, `screening.daily_budget_exceeded`) and an HTTP status (default `422`, `409` for conflicts, `404` for missing resources). Domain, application and validation code throw only `FriendlyException`s or subclasses. `ErrorHandlingMiddleware` (first in the API pipeline, also used in the IdP) converts every exception into a ProblemDetails response:
+**Backend.** Expected errors are thrown as `FriendlyException` (in `Core.Domain`). It carries a stable, translatable **code** (e.g. `job_posting.no_mandatory_requirement`, `screening.daily_budget_exceeded`) and an HTTP status (default `422`, `409` for conflicts, `404` for missing resources). Domain, application and validation code throw only `FriendlyException`s or subclasses. `ErrorHandlingMiddleware` (in `ClippyJobs.Hosting`, right after the correlation id and request logging middleware at the start of the pipeline, also used in the IdP) converts every exception into a ProblemDetails response. `ClippyJobs.Hosting` does not reference `Core.Domain` (the IdP must not), so each host registers the exception types it throws: the API maps `FriendlyException` and its subclasses (`NotFoundException`, `ConflictException`, `ValidationFailedException`). Empty `401`/`403`/`429` responses from authentication, authorisation and the rate limiter are converted by `UseStatusCodePages`.
 
 | Source | HTTP response | Body (`code`) |
 |--------|---------------|---------------|

@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ClippyJobs.Core.Infrastructure\ClippyJobs.Core.Infrastructure.csproj" />
+    <ProjectReference Include="..\ClippyJobs.Hosting\ClippyJobs.Hosting.csproj" />
   </ItemGroup>
 
 </Project>
