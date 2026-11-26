@@ -4,11 +4,13 @@
     <Project Path="src/ClippyJobs.Core.Application/ClippyJobs.Core.Application.csproj" />
     <Project Path="src/ClippyJobs.Core.Domain/ClippyJobs.Core.Domain.csproj" />
     <Project Path="src/ClippyJobs.Core.Infrastructure/ClippyJobs.Core.Infrastructure.csproj" />
+    <Project Path="src/ClippyJobs.DbMigrator/ClippyJobs.DbMigrator.csproj" />
     <Project Path="src/ClippyJobs.Hosting/ClippyJobs.Hosting.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ClippyJobs.Api.IntegrationTests/ClippyJobs.Api.IntegrationTests.csproj" />
     <Project Path="tests/ClippyJobs.Core.Application.Tests/ClippyJobs.Core.Application.Tests.csproj" />
+    <Project Path="tests/ClippyJobs.Core.Infrastructure.Tests/ClippyJobs.Core.Infrastructure.Tests.csproj" />
     <Project Path="tests/ClippyJobs.Core.Domain.Tests/ClippyJobs.Core.Domain.Tests.csproj" />
   </Folder>
 </Solution>

@@ -10,13 +10,20 @@ using Serilog.Events;
 
 namespace ClippyJobs.Api.IntegrationTests;
 
-public sealed class TestEndpointsFactory : WebApplicationFactory<AssemblyMarker>
+public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLifetime
 {
+    public SqlServerFixture Database { get; } = new();
+
     public CapturingSink LogSink { get; } = new();
+
+    Task IAsyncLifetime.InitializeAsync() => Database.InitializeAsync();
+
+    Task IAsyncLifetime.DisposeAsync() => Database.DisposeAsync();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseSetting("ConnectionStrings:ClippyJobs", Database.ConnectionString);
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "api-.log"));
 
         builder.ConfigureServices(services =>

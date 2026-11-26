@@ -20,8 +20,8 @@ MS SQL runs in Docker. The schema is created by a DbUp console app with separate
 
 ### API
 1. **Domain ports** (`Core.Domain`):
-   - `IAggregateRoot` marker, `Entity<TId>` base with identity equality.
-   - `IRepository<T> where T : IAggregateRoot` with `GetByIdAsync`, `AddAsync`, `Remove`.
+   - `IAggregateRoot` marker, `Entity<TId>` base with identity equality (aggregates use client-generated `Guid` ids).
+   - `IRepository<T> where T : IAggregateRoot` with `GetByIdAsync(Guid)`, `AddAsync`, `Remove`.
    - `IUnitOfWork` with `SaveChangesAsync`.
    - `IClock` with `UtcNow`.
    - `Auditing/AuditLogEntry`, the `Actor` value (`Candidate`/`Recruiter`/`Agent`/`System`), `IHasAuditReason` (`string? AuditReason`) and `ICurrentActorAccessor` (`Actor Current`).
@@ -29,7 +29,7 @@ MS SQL runs in Docker. The schema is created by a DbUp console app with separate
    - packages: `dbup-sqlserver`, Serilog (via the extension from task 03),
    - `EnsureDatabase.For.SqlDatabase(connectionString)`, then `DeployChanges.To.SqlDatabase(...).WithScriptsEmbeddedInAssembly(...)` for `Scripts/Core/*.sql` and `Scripts/Idp/*.sql` (name order, folder as a prefix), journal table `SchemaVersions`,
    - exit code 0 on success, 1 on failure with the failing script logged,
-   - first scripts: `Scripts/Core/0001_create_audit_log.sql` (`AuditLogEntries`: `Id`, `Actor`, `Action`, `EntityType`, `EntityId`, `Reason`, `CorrelationId`, `OccurredAt`) and `Scripts/Idp/0001_create_idp_schema.sql` (`CREATE SCHEMA idp` and a login/user with rights only on that schema).
+   - first scripts: `Scripts/Core/0001_create_audit_log.sql` (`AuditLogEntries`: `Id`, `Actor`, `Action`, `EntityType`, `EntityId`, `Reason`, `CorrelationId`, `OccurredAt`) and `Scripts/Idp/0001_create_idp_schema.sql` (`CREATE SCHEMA idp` and a login/user with rights only on that schema; the login password is injected from `IDP_DB_PASSWORD` through a DbUp variable).
 3. **Infrastructure** (`Core.Infrastructure`):
    - packages: `Microsoft.EntityFrameworkCore.SqlServer`,
    - `ClippyJobsDbContext` applying all `IEntityTypeConfiguration<T>` from the assembly, implementing `IUnitOfWork`,
@@ -41,23 +41,24 @@ MS SQL runs in Docker. The schema is created by a DbUp console app with separate
 4. `ClippyJobs.Api` calls `AddClippyJobsInfrastructure`. Add a `/health` endpoint with a DB check (`AddDbContextCheck`), anonymous.
 5. **Compose and config**:
    - `mssql` service (`mcr.microsoft.com/mssql/server:2022-latest` pinned to a specific tag), `MSSQL_SA_PASSWORD` from `.env`, volume `mssql-data`, health check with `sqlcmd`,
-   - `migrator` service built from `ClippyJobsApi/` with a separate Dockerfile target or `Dockerfile.migrator`, `depends_on: mssql: service_healthy`,
+   - `migrator` service built from `ClippyJobsApi/Dockerfile.migrator`, `depends_on: mssql: service_healthy`,
    - `api` gets `ConnectionStrings__ClippyJobs` and `depends_on: migrator: service_completed_successfully`,
    - `.env.example` with all variables (no values for secrets), `.env` in `.gitignore`.
 6. **Integration test base** (`ClippyJobs.Api.IntegrationTests`):
-   - `Testcontainers.MsSql` fixture: start the container, run the DbMigrator's DbUp upgrade in-process, expose the connection string,
-   - `ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>` using the fixture.
+   - `SqlServerFixture` (`Testcontainers.MsSql`): start the container, run the DbMigrator's DbUp upgrade in-process, expose the connection string,
+   - `ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>` owning the fixture (it also adds the test endpoints of task 03). All integration tests share one factory through the `Api` collection.
+   - Docker daemons older than API 1.44 (e.g. Docker 24) need `DOCKER_API_VERSION=1.43` when running the tests locally.
 7. **Schema consistency test:** after migrations, for each entity type in the EF model, query `INFORMATION_SCHEMA.COLUMNS` and assert that mapped tables and columns exist. It is trivial now and protects every later task.
 8. **Interceptor test:** a test-only entity (in the test project with its own table created in the test) is changed and saved, and the test asserts the `AuditLogEntry` contents for each actor.
 
 ## Acceptance Criteria
-- [ ] `docker compose up --build` starts `mssql`, runs `migrator` to completion and then starts `api`. `GET /health` returns Healthy.
-- [ ] The `idp` schema exists after migration.
-- [ ] Running the migrator twice is a no-op the second time.
-- [ ] Saving a changed aggregate writes an `AuditLogEntry` in the same transaction, with the correct actor and correlation id.
+- [x] `docker compose up --build` starts `mssql`, runs `migrator` to completion and then starts `api`. `GET /health` returns Healthy.
+- [x] The `idp` schema exists after migration.
+- [x] Running the migrator twice is a no-op the second time.
+- [x] Saving a changed aggregate writes an `AuditLogEntry` in the same transaction, with the correct actor and correlation id.
 - [ ] Integration tests run against a Testcontainers SQL Server and pass in CI.
-- [ ] No connection strings or passwords committed.
+- [x] No connection strings or passwords committed.
 
 ## Tests
 - Integration: migrations apply on an empty database, health check, schema consistency test, interceptor test.
-- Unit: `CurrentActorAccessor` role mapping.
+- Unit: `CurrentActorAccessor` role mapping (`ClippyJobs.Core.Infrastructure.Tests`), `Entity` equality and `AuditLogEntry` (`Core.Domain.Tests`).

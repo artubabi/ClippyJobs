@@ -1,4 +1,36 @@
 services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04
+    container_name: clippyjobs-mssql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    volumes:
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  migrator:
+    build:
+      context: ./ClippyJobsApi
+      dockerfile: Dockerfile.migrator
+    image: clippyjobs-dbmigrator
+    container_name: clippyjobs-dbmigrator
+    environment:
+      ConnectionStrings__ClippyJobs: Server=mssql;Database=ClippyJobs;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+      IDP_DB_PASSWORD: ${IDP_DB_PASSWORD:?Set IDP_DB_PASSWORD in .env}
+    volumes:
+      - logs:/app/logs
+    depends_on:
+      mssql:
+        condition: service_healthy
+    restart: "no"
+
   api:
     build:
       context: ./ClippyJobsApi
@@ -8,10 +40,14 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__ClippyJobs: Server=mssql;Database=ClippyJobs;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
     ports:
       - "5000:8080"
     volumes:
       - logs:/app/logs
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   app:
@@ -28,3 +64,4 @@ services:
 
 volumes:
   logs:
+  mssql-data:

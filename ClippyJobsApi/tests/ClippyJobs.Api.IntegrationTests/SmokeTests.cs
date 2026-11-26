@@ -3,7 +3,7 @@ using System.Net;
 namespace ClippyJobs.Api.IntegrationTests;
 
 [Collection(ApiHostDefinition.Name)]
-public class SmokeTests(TestEndpointsFactory factory)
+public class SmokeTests(ClippyJobsApiFactory factory)
 {
     [Fact]
     public async Task Get_root_returns_200()

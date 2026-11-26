@@ -1,0 +1,30 @@
+using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Core.Domain.Auditing;
+using ClippyJobs.Core.Infrastructure.Auditing;
+using ClippyJobs.Core.Infrastructure.Persistence;
+using ClippyJobs.Core.Infrastructure.Time;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ClippyJobs.Core.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddClippyJobsInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddHttpContextAccessor();
+        services.AddSingleton<IClock, SystemClock>();
+        services.AddScoped<ICurrentActorAccessor, CurrentActorAccessor>();
+        services.AddScoped<AuditSaveChangesInterceptor>();
+
+        services.AddDbContext<ClippyJobsDbContext>((serviceProvider, options) => options
+            .UseSqlServer(configuration.GetConnectionString("ClippyJobs"))
+            .AddInterceptors(serviceProvider.GetRequiredService<AuditSaveChangesInterceptor>()));
+
+        services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<ClippyJobsDbContext>());
+        services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
+
+        return services;
+    }
+}
