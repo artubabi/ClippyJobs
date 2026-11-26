@@ -3,9 +3,6 @@ using Serilog.Context;
 
 namespace ClippyJobs.Hosting.Correlation;
 
-/// <summary>
-/// Reads <c>X-Correlation-Id</c> (or generates one), exposes it to the request, the log context and the response.
-/// </summary>
 internal sealed class CorrelationIdMiddleware(RequestDelegate next)
 {
     public const string HeaderName = "X-Correlation-Id";
@@ -31,7 +28,6 @@ internal sealed class CorrelationIdMiddleware(RequestDelegate next)
         }
     }
 
-    // The value ends up in logs and headers: accept only a short, harmless token.
     private static string? ReadIncoming(HttpContext context)
     {
         var value = context.Request.Headers[HeaderName].ToString();

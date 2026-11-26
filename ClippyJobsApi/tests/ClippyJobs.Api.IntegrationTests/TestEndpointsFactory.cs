@@ -10,10 +10,6 @@ using Serilog.Events;
 
 namespace ClippyJobs.Api.IntegrationTests;
 
-/// <summary>
-/// Hosts the API with test-only endpoints (<c>/test/...</c>) appended to the pipeline, so they run inside the shared
-/// error handling, and with an in-memory log sink instead of files.
-/// </summary>
 public sealed class TestEndpointsFactory : WebApplicationFactory<AssemblyMarker>
 {
     public CapturingSink LogSink { get; } = new();

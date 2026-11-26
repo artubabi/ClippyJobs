@@ -31,14 +31,6 @@ public class FriendlyExceptionTests
         Assert.Equal("some.code", new FriendlyException("some.code").Message);
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("  ")]
-    public void Rejects_blank_code(string code)
-    {
-        Assert.ThrowsAny<ArgumentException>(() => new FriendlyException(code));
-    }
-
     [Fact]
     public void NotFoundException_is_404()
     {

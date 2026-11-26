@@ -4,10 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace ClippyJobs.Hosting.ErrorHandling;
 
-/// <summary>
-/// Converts every exception into a ProblemDetails response (arc42 8.7). Never exposes exception messages or stack traces.
-/// </summary>
-internal sealed partial class ErrorHandlingMiddleware(
+internal sealed class ErrorHandlingMiddleware(
     RequestDelegate next,
     IOptions<ErrorMappingOptions> options,
     ILogger<ErrorHandlingMiddleware> logger)
@@ -32,27 +29,22 @@ internal sealed partial class ErrorHandlingMiddleware(
 
     private async Task HandleAsync(HttpContext context, Exception exception)
     {
-        var mapped = options.Value.Resolve(exception);
-        if (mapped is not null)
+        var error = options.Value.Resolve(exception) ?? exception switch
         {
-            LogExpectedError(mapped.Code, mapped.StatusCode);
-            await ProblemResponseWriter.WriteAsync(context, mapped);
-        }
-        else if (exception is BadHttpRequestException)
+            BadHttpRequestException => new ErrorInfo(ValidationFailedCode, StatusCodes.Status400BadRequest),
+            _ => null,
+        };
+
+        if (error is null)
         {
-            LogExpectedError(ValidationFailedCode, StatusCodes.Status400BadRequest);
-            await ProblemResponseWriter.WriteAsync(context, new ErrorInfo(ValidationFailedCode, StatusCodes.Status400BadRequest));
+            logger.LogError(exception, "Unhandled exception while processing the request");
+            error = new ErrorInfo(UnexpectedErrorCode, StatusCodes.Status500InternalServerError);
         }
         else
         {
-            LogUnexpectedError(exception);
-            await ProblemResponseWriter.WriteAsync(context, new ErrorInfo(UnexpectedErrorCode, StatusCodes.Status500InternalServerError));
+            logger.LogInformation("Request failed with expected error {ErrorCode} ({StatusCode})", error.Code, error.StatusCode);
         }
+
+        await ProblemResponseWriter.WriteAsync(context, error);
     }
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Request failed with expected error {ErrorCode} ({StatusCode})")]
-    private partial void LogExpectedError(string errorCode, int statusCode);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception while processing the request")]
-    private partial void LogUnexpectedError(Exception exception);
 }
