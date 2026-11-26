@@ -22,8 +22,8 @@ The recruiter manages job postings and their requirements: create, edit, publish
 1. **Domain (test-first)** in `Core.Domain/Jobs`:
    - `JobPosting` (aggregate root): `Id`, `Title`, `Description`, `Status` (`Draft`/`Published`/`Closed`), `CreatedAt`, `PublishedAt`, private `List<JobRequirement>`.
    - Behaviour: `Create(title, description, clock)`, `Edit(title, description)` (not when `Closed`), `AddRequirement(description, kind, weight)`, `RemoveRequirement(id)`, `Publish(clock)` (requires at least one `Mandatory` requirement, only from `Draft`), `Close(clock)` (only from `Published`).
-   - `JobRequirement`: `Id`, `Description` (non-empty, max length), `Kind` (`Mandatory`/`NiceToHave`), `Weight` (1–5).
-   - Requirements of a `Closed` posting cannot change.
+   - `JobRequirement`: `Id`, `Description` (non-empty, max length), `Kind` (`Mandatory`/`NiceToHave`), `Weight` (1–5), `Position` (insertion order, so the list keeps its order).
+   - Requirements of a `Closed` posting cannot change. The last mandatory requirement of a `Published` posting cannot be removed.
    - Invariant violations throw `FriendlyException` (or `ConflictException`) with stable codes (e.g. `job_posting.no_mandatory_requirement`, `job_posting.closed`).
 2. **Schema:** `Scripts/Core/0002_create_job_postings.sql` (`JobPostings`, `JobRequirements` with FK and cascade).
 3. **Infrastructure:** `JobPostingConfiguration` (backing field for requirements, enums as strings), `IJobPostingRepository` (Domain) and `JobPostingRepository` (Infrastructure, `GetByIdAsync` includes requirements, `ListAsync(status filter)`).
@@ -33,7 +33,7 @@ The recruiter manages job postings and their requirements: create, edit, publish
    - `POST /job-postings`, `PUT /job-postings/{id}`,
    - `POST /job-postings/{id}/requirements`, `DELETE /job-postings/{id}/requirements/{requirementId}`,
    - `POST /job-postings/{id}/publish`, `POST /job-postings/{id}/close`.
-   Request validation (lengths, required fields) returns 400 `validation_failed` with field errors.
+   Request validation (lengths, required fields) returns 400 `validation_failed` with field errors. The endpoint list, result shapes and error codes are in [arc42 5.2.4](../../arc42/05-building-block-view.md#524-recruiter-api). `JobRequirement` is marked `IAggregateMember`, so the audit interceptor records requirement changes under the posting ([arc42 8.11](../../arc42/08-crosscutting-concepts.md#811-auditing)).
 
 ### App
 6. `features/recruiter/job-postings/`:
@@ -44,11 +44,11 @@ The recruiter manages job postings and their requirements: create, edit, publish
 8. Add "Job postings" to the recruiter navigation.
 
 ## Acceptance Criteria
-- [ ] A posting without a mandatory requirement cannot be published (422 with code).
-- [ ] A closed posting cannot be edited (409).
-- [ ] Every state change creates an `AuditLogEntry` with actor `Recruiter`.
-- [ ] The recruiter can do the full flow in the UI, in both languages: create → add requirements → publish → close.
-- [ ] Endpoints are unreachable for anonymous users and agent tokens.
+- [x] A posting without a mandatory requirement cannot be published (422 with code).
+- [x] A closed posting cannot be edited (409).
+- [x] Every state change creates an `AuditLogEntry` with actor `Recruiter`.
+- [x] The recruiter can do the full flow in the UI, in both languages: create → add requirements → publish → close.
+- [x] Endpoints are unreachable for anonymous users and agent tokens.
 
 ## Tests
 - Domain unit tests (written first) for all invariants and transitions.

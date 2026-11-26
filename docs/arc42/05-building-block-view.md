@@ -100,7 +100,7 @@ flowchart LR
 
 | Module | Key entities and behaviour |
 |--------|----------------------------|
-| Jobs | `JobPosting`: `AddRequirement()`, `Publish()`, `Close()`. A posting cannot be published without mandatory requirements, and requirements of a closed posting cannot be edited. Only `Published` postings accept applications. `JobRequirement`: description, kind (`Mandatory`/`NiceToHave`), weight. |
+| Jobs | `JobPosting`: `Create()`, `Edit()`, `AddRequirement()`, `RemoveRequirement()`, `Publish()`, `Close()`. A posting cannot be published without a mandatory requirement, the last mandatory requirement of a published posting cannot be removed, and a closed posting cannot change at all. Only `Published` postings accept applications. Limits: title 200, description 4000 and requirement description 500 characters, weight 1 to 5. Violations throw `FriendlyException`s ([codes](#524-recruiter-api)). `JobRequirement`: description, kind (`Mandatory`/`NiceToHave`), weight, position (insertion order). |
 | Candidates | `Candidate`: unique `CvName`, `IsSynthetic` always `true`, created by `Register()` when a CV is seeded. `CvDocument`: `OriginalPdf`, `ExtractedText` (visible text), `SanitizedText`, `Flags`, `AttachSanitized()`. The PDF file and unsanitised text never reach the agent. |
 | Pipeline | `Application` (candidate × posting, one per pair): `Stage`, `Purpose` (`Recruitment`/`FairnessAudit`), `SubmittedAt`, `ReferenceNumber`, `MarkAssessed()`, `Shortlist()`, `MoveTo()`, `Reject(actor, reason)`. Enforces the allowed transitions ([8.1](08-crosscutting-concepts.md#candidate-pipeline)). |
 | Screening | `ScreeningRun`: job posting, requested number of CVs, the selected applications, limits, cost; `Start()`, `RecordAssessment()`, `Complete(turns, cost)`, `Fail()`, `TimeOut()`. `Assessment`: score 0–100, recommendation (`Shortlist`/`Hold`/`NotRecommended`), rationale, list of `RequirementEvidence`. `ShortlistProposal`: the agent's proposal; `Accept()`/`Dismiss()` by the recruiter. |
@@ -113,7 +113,7 @@ Services are small and map to use cases. Examples:
 
 | Service | Use case |
 |---------|----------|
-| `JobPostingService` | Create a posting, edit requirements, publish, close |
+| `JobPostingService` | Create a posting, edit it, add and remove requirements, publish, close, read and list (returns DTOs, saves through `IUnitOfWork`) |
 | `PublicJobBoardQueryService` | Read published postings and the names of the available CVs for the careers portal (no internal data) |
 | `CvRegistrationService` | Register a PDF CV under a unique name (seeder, fairness audit): extract text (`ICvTextExtractor`), sanitise (`ICvSanitizer`), create `Candidate` and `CvDocument` |
 | `ApplicationSubmissionService` | Apply with a registered CV (`cvName`) to a published posting and create an `Application` |
@@ -131,11 +131,35 @@ Services are small and map to use cases. Examples:
 | `ClippyJobsDbContext` + `IEntityTypeConfiguration<T>` | Maps Domain entities onto the schema created by DbUp, backing fields for rich entities |
 | `AuditSaveChangesInterceptor` | Writes `AuditLogEntry` rows for changed aggregates ([8.11](08-crosscutting-concepts.md#811-auditing)) |
 | `CurrentActorAccessor : ICurrentActorAccessor` | Resolves the actor from the authenticated user's roles, `Candidate` for anonymous requests and `System` outside HTTP requests |
-| Repositories (`JobPostingRepository`, `ApplicationRepository`, …) | Implement the repository interfaces from Domain |
+| Repositories (`JobPostingRepository`, `ApplicationRepository`, …) | Implement the repository interfaces from Domain. `JobPostingRepository` loads postings with their requirements. |
 | `HttpAgentClient : IAgentClient` | Sends run requests to `clippyjobs-agent` (`POST /runs`) with the service key, timeouts, retries |
 | `PdfCvTextExtractor : ICvTextExtractor` | Safe extraction of visible text, with hidden content flagged ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence), layer 1) |
 | `RuleBasedCvSanitizer : ICvSanitizer` | Deterministic sanitisation and flagging ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence), layer 2) |
 | `SystemClock : IClock` | System time (replaceable in tests) |
+
+### 5.2.4 Recruiter API
+
+Mapped without the `/api` prefix ([nginx strips it](03-context-and-scope.md#32-technical-context)) in the `Recruiter` endpoint group ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)). Enums are JSON strings and bodies are camelCase. Every successful call that changes a posting returns the whole posting, so the UI replaces its state from the response.
+
+| Endpoint | Result |
+|----------|--------|
+| `GET /job-postings?status=` | `200` list of summaries (title, status, dates, requirement count), newest first |
+| `GET /job-postings/{id}` | `200` posting with its ordered requirements |
+| `POST /job-postings` `{ title, description }` | `201` posting (status `Draft`) |
+| `PUT /job-postings/{id}` `{ title, description }` | `200` posting |
+| `POST /job-postings/{id}/requirements` `{ description, kind, weight }` | `200` posting |
+| `DELETE /job-postings/{id}/requirements/{requirementId}` | `200` posting |
+| `POST /job-postings/{id}/publish`, `POST /job-postings/{id}/close` | `200` posting |
+
+Errors of this group ([8.7](08-crosscutting-concepts.md#87-error-handling)):
+
+| Code | Status | When |
+|------|--------|------|
+| `job_posting.not_found`, `job_posting.requirement_not_found` | 404 | Unknown posting or requirement |
+| `job_posting.closed` | 409 | Any change to a closed posting |
+| `job_posting.not_draft` / `job_posting.not_published` | 409 | Publish of a posting that is not a draft / close of a posting that is not published |
+| `job_posting.no_mandatory_requirement` | 422 | Publish without a mandatory requirement, or removing the last mandatory requirement of a published posting |
+| `validation_failed` | 400 | Invalid input. `errors` maps `title`, `description`, `kind` or `weight` to the codes `required`, `too_long` or `out_of_range`. Unknown enum values and malformed bodies give `validation_failed` without field errors. |
 
 ## 5.3 Level 2 – clippyjobs-agent
 
@@ -210,10 +234,11 @@ The SPA has two lazy-loaded areas, each with its own layout, and a shared core:
 | `core/` | Singletons: HTTP interceptors (`correlationIdInterceptor`, `authInterceptor`, `errorInterceptor`, applied in this order), `ApiError` and `ProblemDetails`, `NotificationService`, sign-in (`AuthService`, `recruiterGuard`), language handling (`LanguageService`, Transloco loader). |
 | `shared/` | Reusable presentational components: brand (paperclip mark and name), sheet (content on a clipped sheet of paper), language switcher, notification host, placeholder page. |
 | `features/careers/` | Public area under `/careers` in `PublicLayoutComponent` (no sign-in). |
-| `features/recruiter/` | Recruiter area under `/recruiter`. The login page `/recruiter/login` is public. All other routes are in `RecruiterLayoutComponent` (side navigation: job postings, pipeline, screening, fairness audits, sign-out button) and protected by `recruiterGuard` ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)). |
+| `features/recruiter/` | Recruiter area under `/recruiter`. The login page `/recruiter/login` is public. All other routes are in `RecruiterLayoutComponent` (side navigation: job postings, pipeline, screening, fairness audits, sign-out button) and protected by `recruiterGuard` ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)). `job-postings/` holds the list (`/recruiter/job-postings`, status filter) and the editor (`/new` and `/:id`) of [5.2.4](#524-recruiter-api). |
 | `features/not-found/` | Page for unknown routes (`**`). |
 
 - **Translations:** Transloco loads `public/i18n/en.json` and `pl.json` at runtime. The initial language is the stored choice (`localStorage`) or Polish when the browser language starts with `pl`, otherwise English. Every visible text is a translation key. Error texts live under `errors.<code>` ([8.7](08-crosscutting-concepts.md#87-error-handling)).
 - **Sign-in:** `AuthService.login` posts the form-encoded `password` grant to `/idp/connect/token`. The access token is kept in memory and in `sessionStorage` (never `localStorage`) and restored on reload unless it is expired. A timer on the `exp` claim signs the user out when the token expires. `authInterceptor` adds `Authorization: Bearer` to `/api/` calls except `/api/public/`, and a `401` from the API signs the user out and opens the login page. `recruiterGuard` (a `CanMatchFn`) lets only tokens with the `Recruiter` role into the recruiter area. A failed login shows one generic message on the login page (no hint which field is wrong) and no error toast.
+- **Job posting editor:** Save and Publish are offered for a draft, Save and Close for a published posting, and a closed posting is read-only. Publish is disabled without a mandatory requirement, and Publish and Close are disabled while the form has unsaved changes, because the server acts on the saved posting. Creating a posting saves it and then opens its editor so requirements can be added. Success messages are shown inline (`role="status"`), errors by the `NotificationService` ([8.7](08-crosscutting-concepts.md#87-error-handling)) and, for validation errors, next to the fields. The form validates the same limits as the domain.
 - **Backend URLs:** the SPA calls the relative paths `/api` and `/idp` ([3.2](03-context-and-scope.md#32-technical-context)). `ng serve` forwards them with `proxy.conf.json` (`/api` to `localhost:5000` and `/idp` to `localhost:5001`, both with the prefix stripped, like nginx).
 - **Styling:** SCSS variables in `src/styles.scss`, exposed as CSS custom properties so component styles do not import them. The look comes from the product's subject, paper CVs and office stationery: a grey desk, white sheets held by a paperclip and a highlighter mark for the current navigation item and language. The only typeface is Atkinson Hyperlegible Next (OFL-1.1, self-hosted through `@fontsource-variable`), chosen for legibility. Text and background pairs meet WCAG AA contrast.

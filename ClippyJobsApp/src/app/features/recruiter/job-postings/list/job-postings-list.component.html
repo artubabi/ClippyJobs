@@ -1,0 +1,86 @@
+<app-sheet>
+  <div class="heading">
+    <h1>{{ 'jobPostings.list.title' | transloco }}</h1>
+    <a class="button" [routerLink]="newPostingUrl">{{ 'jobPostings.list.new' | transloco }}</a>
+  </div>
+
+  <div class="filter" role="group" [attr.aria-label]="'jobPostings.list.filterLabel' | transloco">
+    <button
+      type="button"
+      [class.active]="filter() === undefined"
+      [attr.aria-pressed]="filter() === undefined"
+      (click)="select(undefined)"
+    >
+      {{ 'jobPostings.list.filterAll' | transloco }}
+    </button>
+    @for (status of statuses; track status) {
+      <button
+        type="button"
+        [class.active]="filter() === status"
+        [attr.aria-pressed]="filter() === status"
+        (click)="select(status)"
+      >
+        {{ 'jobPostings.status.' + status | transloco }}
+      </button>
+    }
+  </div>
+
+  <div class="results" aria-live="polite">
+    @if (postings(); as items) {
+      @if (items.length > 0) {
+        <table>
+          <caption class="visually-hidden">
+            {{
+              'jobPostings.list.title' | transloco
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'jobPostings.list.columnTitle' | transloco }}</th>
+              <th scope="col">{{ 'jobPostings.list.columnStatus' | transloco }}</th>
+              <th scope="col" class="number">
+                {{ 'jobPostings.list.columnRequirements' | transloco }}
+              </th>
+              <th scope="col" class="created">
+                {{ 'jobPostings.list.columnCreated' | transloco }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (posting of items; track posting.id) {
+              <tr>
+                <th scope="row">
+                  <a [routerLink]="postingUrl(posting.id)">{{ posting.title }}</a>
+                </th>
+                <td [class]="'status status-' + posting.status.toLowerCase()">
+                  {{ 'jobPostings.status.' + posting.status | transloco }}
+                </td>
+                <td class="number">{{ posting.requirementCount }}</td>
+                <td class="created">{{ created(posting) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else if (filter() === undefined) {
+        <div class="empty">
+          <p class="empty-title">{{ 'jobPostings.list.emptyTitle' | transloco }}</p>
+          <p>{{ 'jobPostings.list.emptyInvitation' | transloco }}</p>
+          <a class="button secondary" [routerLink]="newPostingUrl">
+            {{ 'jobPostings.list.createFirst' | transloco }}
+          </a>
+        </div>
+      } @else {
+        <p class="empty">{{ 'jobPostings.list.emptyFiltered' | transloco }}</p>
+      }
+    } @else if (loadFailed()) {
+      <div class="empty">
+        <p>{{ 'jobPostings.list.loadFailed' | transloco }}</p>
+        <button type="button" class="button secondary" (click)="retry()">
+          {{ 'jobPostings.list.retry' | transloco }}
+        </button>
+      </div>
+    } @else {
+      <p class="loading">{{ 'jobPostings.list.loading' | transloco }}</p>
+    }
+  </div>
+</app-sheet>

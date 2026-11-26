@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -56,7 +56,6 @@ describe('routes', () => {
   });
 
   it.each([
-    ['/recruiter/job-postings', 'Job postings'],
     ['/recruiter/pipeline', 'Pipeline'],
     ['/recruiter/screening', 'Screening'],
     ['/recruiter/fairness-audits', 'Fairness audits'],
@@ -64,6 +63,34 @@ describe('routes', () => {
     await harness.navigateByUrl(url);
 
     expect(text('app-recruiter-layout h1')).toBe(title);
+  });
+
+  it('renders the job postings list under /recruiter/job-postings', async () => {
+    await harness.navigateByUrl('/recruiter/job-postings');
+
+    expect(text('app-recruiter-layout app-job-postings-list h1')).toBe('Job postings');
+    TestBed.inject(HttpTestingController).expectOne('/api/job-postings');
+  });
+
+  it('renders the editor for a new posting under /recruiter/job-postings/new', async () => {
+    await harness.navigateByUrl('/recruiter/job-postings/new');
+
+    expect(text('app-job-posting-editor h1')).toBe('New posting');
+  });
+
+  it('opens the editor of an existing posting and loads it', async () => {
+    await harness.navigateByUrl('/recruiter/job-postings/abc-123');
+
+    TestBed.inject(HttpTestingController).expectOne('/api/job-postings/abc-123');
+    expect(
+      (harness.routeNativeElement as HTMLElement).querySelector('app-job-posting-editor'),
+    ).not.toBeNull();
+  });
+
+  it('keeps the job postings navigation entry active in the editor', async () => {
+    await harness.navigateByUrl('/recruiter/job-postings/new');
+
+    expect(text('app-recruiter-layout nav a.active')).toBe('Job postings');
   });
 
   it.each(['/unknown', '/careers/unknown', '/recruiter/unknown'])(

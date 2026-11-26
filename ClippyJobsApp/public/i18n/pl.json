@@ -64,6 +64,87 @@
     "auth": {
       "unauthenticated": "Zaloguj się, aby kontynuować",
       "forbidden": "Nie masz uprawnień do tej operacji"
+    },
+    "job_posting": {
+      "not_found": "To ogłoszenie nie istnieje.",
+      "requirement_not_found": "To wymaganie nie istnieje.",
+      "closed": "To ogłoszenie jest zamknięte i nie można go już edytować.",
+      "not_draft": "Opublikować można tylko szkic.",
+      "not_published": "Zamknąć można tylko opublikowane ogłoszenie.",
+      "no_mandatory_requirement": "Opublikowane ogłoszenie musi mieć co najmniej jedno wymaganie obowiązkowe."
     }
+  },
+  "jobPostings": {
+    "status": {
+      "Draft": "Szkic",
+      "Published": "Opublikowane",
+      "Closed": "Zamknięte"
+    },
+    "kind": {
+      "Mandatory": "Wymagane",
+      "NiceToHave": "Mile widziane"
+    },
+    "list": {
+      "title": "Ogłoszenia",
+      "new": "Nowe ogłoszenie",
+      "filterLabel": "Filtruj według statusu",
+      "filterAll": "Wszystkie",
+      "columnTitle": "Tytuł",
+      "columnStatus": "Status",
+      "columnRequirements": "Wymagania",
+      "columnCreated": "Utworzono",
+      "emptyTitle": "Brak ogłoszeń",
+      "emptyInvitation": "Opisz stanowisko i czego szukasz, a gdy będzie gotowe, opublikuj je.",
+      "createFirst": "Utwórz pierwsze ogłoszenie",
+      "emptyFiltered": "Brak ogłoszeń o tym statusie.",
+      "loading": "Wczytywanie ogłoszeń…",
+      "loadFailed": "Nie udało się wczytać ogłoszeń.",
+      "retry": "Spróbuj ponownie"
+    },
+    "editor": {
+      "back": "Wróć do ogłoszeń",
+      "newTitle": "Nowe ogłoszenie",
+      "titleLabel": "Tytuł",
+      "descriptionLabel": "Opis",
+      "create": "Utwórz ogłoszenie",
+      "save": "Zapisz zmiany",
+      "publish": "Opublikuj",
+      "close": "Zamknij ogłoszenie",
+      "publishHint": "Dodaj co najmniej jedno wymaganie obowiązkowe, aby opublikować to ogłoszenie.",
+      "unsavedHint": "Zapisz zmiany, zanim opublikujesz lub zamkniesz to ogłoszenie.",
+      "closedNote": "To ogłoszenie jest zamknięte i nie można go już edytować.",
+      "saveFirst": "Najpierw utwórz ogłoszenie, a potem dodaj tutaj jego wymagania.",
+      "metaStatus": "Status",
+      "metaCreated": "Utworzono",
+      "metaPublished": "Opublikowano",
+      "metaClosed": "Zamknięto",
+      "loadFailedTitle": "Ogłoszenie jest niedostępne",
+      "loadFailed": "Nie udało się wczytać tego ogłoszenia. Mogło zostać usunięte.",
+      "feedback": {
+        "created": "Ogłoszenie utworzone. Dodaj jego wymagania poniżej.",
+        "saved": "Zmiany zapisane.",
+        "published": "Ogłoszenie opublikowane.",
+        "closed": "Ogłoszenie zamknięte.",
+        "requirementAdded": "Wymaganie dodane.",
+        "requirementRemoved": "Wymaganie usunięte."
+      }
+    },
+    "requirements": {
+      "title": "Wymagania",
+      "empty": "Brak wymagań. Dodaj umiejętności i doświadczenie, których szukasz.",
+      "descriptionLabel": "Wymaganie",
+      "kindLabel": "Rodzaj",
+      "weightLabel": "Ważność (1 niska, 5 wysoka)",
+      "add": "Dodaj wymaganie",
+      "remove": "Usuń",
+      "removeLabel": "Usuń wymaganie: {{ description }}",
+      "weightValue": "Ważność {{ weight }} z 5",
+      "lastMandatoryHint": "Opublikowane ogłoszenie musi mieć co najmniej jedno wymaganie obowiązkowe."
+    }
+  },
+  "validation": {
+    "required": "To pole jest wymagane.",
+    "too_long": "Ten tekst jest za długi.",
+    "out_of_range": "Ta wartość jest poza dozwolonym zakresem."
   }
 }

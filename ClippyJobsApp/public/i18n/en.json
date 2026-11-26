@@ -64,6 +64,87 @@
     "auth": {
       "unauthenticated": "Please sign in to continue",
       "forbidden": "You are not allowed to do this"
+    },
+    "job_posting": {
+      "not_found": "This posting does not exist.",
+      "requirement_not_found": "This requirement does not exist.",
+      "closed": "This posting is closed and can no longer be edited.",
+      "not_draft": "Only a draft can be published.",
+      "not_published": "Only a published posting can be closed.",
+      "no_mandatory_requirement": "A published posting needs at least one mandatory requirement."
     }
+  },
+  "jobPostings": {
+    "status": {
+      "Draft": "Draft",
+      "Published": "Published",
+      "Closed": "Closed"
+    },
+    "kind": {
+      "Mandatory": "Mandatory",
+      "NiceToHave": "Nice to have"
+    },
+    "list": {
+      "title": "Job postings",
+      "new": "New posting",
+      "filterLabel": "Filter by status",
+      "filterAll": "All",
+      "columnTitle": "Title",
+      "columnStatus": "Status",
+      "columnRequirements": "Requirements",
+      "columnCreated": "Created",
+      "emptyTitle": "No postings yet",
+      "emptyInvitation": "Describe the role and what you are looking for, then publish it when it is ready.",
+      "createFirst": "Create the first posting",
+      "emptyFiltered": "No postings with this status.",
+      "loading": "Loading postings…",
+      "loadFailed": "The postings could not be loaded.",
+      "retry": "Try again"
+    },
+    "editor": {
+      "back": "Back to job postings",
+      "newTitle": "New posting",
+      "titleLabel": "Title",
+      "descriptionLabel": "Description",
+      "create": "Create posting",
+      "save": "Save changes",
+      "publish": "Publish",
+      "close": "Close posting",
+      "publishHint": "Add at least one mandatory requirement to publish this posting.",
+      "unsavedHint": "Save your changes before you publish or close this posting.",
+      "closedNote": "This posting is closed and can no longer be edited.",
+      "saveFirst": "Create the posting first, then add its requirements here.",
+      "metaStatus": "Status",
+      "metaCreated": "Created",
+      "metaPublished": "Published",
+      "metaClosed": "Closed",
+      "loadFailedTitle": "Posting not available",
+      "loadFailed": "This posting could not be loaded. It may have been removed.",
+      "feedback": {
+        "created": "Posting created. Add its requirements below.",
+        "saved": "Changes saved.",
+        "published": "Posting published.",
+        "closed": "Posting closed.",
+        "requirementAdded": "Requirement added.",
+        "requirementRemoved": "Requirement removed."
+      }
+    },
+    "requirements": {
+      "title": "Requirements",
+      "empty": "No requirements yet. Add the skills and experience you are looking for.",
+      "descriptionLabel": "Requirement",
+      "kindLabel": "Type",
+      "weightLabel": "Importance (1 low, 5 high)",
+      "add": "Add requirement",
+      "remove": "Remove",
+      "removeLabel": "Remove requirement: {{ description }}",
+      "weightValue": "Importance {{ weight }} of 5",
+      "lastMandatoryHint": "A published posting needs at least one mandatory requirement."
+    }
+  },
+  "validation": {
+    "required": "This field is required.",
+    "too_long": "This text is too long.",
+    "out_of_range": "This value is out of range."
   }
 }

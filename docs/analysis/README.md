@@ -10,13 +10,14 @@ Tasks describe **how** to implement something. The architectural rules they foll
 
 | Area | State |
 |------|-------|
-| API | `ClippyJobsApi/src/ClippyJobs.Api/` (`GET /`, `GET /health`, `GET /me`) with JWT authentication and the `Recruiter`/`Agent` policies (task 06), plus `Core.Domain` (`FriendlyException`s, ports, `AuditLogEntry`), empty `Core.Application`, `Core.Infrastructure` (DbContext, repositories, audit interceptor), the shared `ClippyJobs.Hosting` library (Serilog, correlation id, error handling, task 03) and four test projects in `ClippyJobsApi/tests/` (tasks 01 and 04), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
+| API | `ClippyJobsApi/src/ClippyJobs.Api/` (`GET /`, `GET /health`, `GET /me`) with JWT authentication and the `Recruiter`/`Agent` policies (task 06), plus `Core.Domain` (`FriendlyException`s, ports, `AuditLogEntry`, `Jobs`), `Core.Application` (`JobPostingService`), `Core.Infrastructure` (DbContext, repositories, audit interceptor), the shared `ClippyJobs.Hosting` library (Serilog, correlation id, error handling, task 03) and four test projects in `ClippyJobsApi/tests/` (tasks 01 and 04), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
 | App | `ClippyJobsApp/`: Angular 22 app (standalone, SCSS, Vitest via `ng test`, Prettier) with the public and recruiter shells, English/Polish translations (Transloco), HTTP error interceptor and notifications (task 05, see [arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)). nginx config proxies `/api/` → `api:8080` with the prefix stripped |
 | CI | `.github/workflows/ci.yml`: .NET build and test, Angular lint, format, typecheck, test and build, gitleaks (task 02) |
 | Infrastructure | `docker-compose.yml` with `mssql`, `migrator` (DbUp, `Dockerfile.migrator`), `api` (host port 5000) and `app` (host port 8080). Variables in `.env.example` (task 04) |
 | Database | `ClippyJobs.DbMigrator` with the audit table and the `idp` schema, `ClippyJobsDbContext`, `EfRepository<T>`, audit interceptor, `/health` (task 04). Integration tests run against Testcontainers SQL Server |
 | Identity | `ClippyJobs.IdentityProvider.Api` and `.Infrastructure` (OpenIddict, `idp` schema, password and client credentials grants, provisioning) and the `idp` compose service. Sign-in, guard and logout in the app (task 06) |
-| Missing | Agent service, application tests, all use cases and feature pages |
+| Job postings | `JobPosting` aggregate with requirements, recruiter endpoints under `/job-postings` ([arc42 5.2.4](../arc42/05-building-block-view.md#524-recruiter-api)), list and editor pages in the app (task 07) |
+| Missing | Agent service, candidates, applications, screening, fairness audit and their pages |
 
 ## Task Order
 
@@ -28,7 +29,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 04 | [Database, EF Core and auditing](tasks/04-database-dbup-efcore.md) | `feature/database-dbup-efcore` | 03 | API, infra | Done |
 | 05 | [App shell, routing and translations](tasks/05-app-shell-routing.md) | `feature/app-shell-routing` | 02 | App | Done |
 | 06 | [Identity provider and authorisation](tasks/06-identity-provider-auth.md) | `feature/identity-provider-auth` | 04, 05 | IdP, API, App | Done |
-| 07 | [Job postings](tasks/07-job-postings.md) | `feature/job-postings` | 06 | API, App | Open |
+| 07 | [Job postings](tasks/07-job-postings.md) | `feature/job-postings` | 06 | API, App | Done |
 | 08 | [Synthetic data library](tasks/08-synthetic-data-library.md) | `feature/synthetic-data-library` | 07 | API | Open |
 | 09 | [CV registration pipeline](tasks/09-cv-registration-pipeline.md) | `feature/cv-registration-pipeline` | 08 | API | Open |
 | 10 | [Careers portal](tasks/10-careers-portal.md) | `feature/careers-portal` | 09 | API, App | Open |
