@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { AuthService } from '../../../core/auth/auth.service';
 import { translocoTesting } from '../../../../testing/transloco-testing';
 import { RecruiterLayoutComponent } from './recruiter-layout.component';
 
@@ -7,7 +10,7 @@ describe('RecruiterLayoutComponent', () => {
   async function render() {
     await TestBed.configureTestingModule({
       imports: [RecruiterLayoutComponent, translocoTesting()],
-      providers: [provideRouter([])],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
     const fixture = TestBed.createComponent(RecruiterLayoutComponent);
     await fixture.whenStable();
@@ -36,5 +39,26 @@ describe('RecruiterLayoutComponent', () => {
 
     const links = Array.from(element.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
     expect(links).toEqual(['Ogłoszenia', 'Proces rekrutacji', 'Selekcja', 'Audyty uczciwości']);
+  });
+
+  it('signs the recruiter out with the translated sign out button', async () => {
+    const { fixture, element } = await render();
+    const logout = vi.spyOn(TestBed.inject(AuthService), 'logout');
+    const button = element.querySelector<HTMLButtonElement>('.sign-out')!;
+    expect(button.textContent?.trim()).toBe('Sign out');
+
+    button.click();
+    await fixture.whenStable();
+
+    expect(logout).toHaveBeenCalledOnce();
+  });
+
+  it('translates the sign out button', async () => {
+    const { fixture, element } = await render();
+
+    (element.querySelectorAll('app-language-switcher button')[1] as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('.sign-out')?.textContent?.trim()).toBe('Wyloguj się');
   });
 });

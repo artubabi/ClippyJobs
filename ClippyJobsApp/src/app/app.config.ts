@@ -9,6 +9,7 @@ import {
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideTransloco } from '@jsverse/transloco';
 import { routes } from './app.routes';
+import { authInterceptor } from './core/auth/auth.interceptor';
 import { correlationIdInterceptor } from './core/http/correlation-id.interceptor';
 import { errorInterceptor } from './core/http/error.interceptor';
 import { LanguageService } from './core/i18n/language.service';
@@ -19,7 +20,9 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
-    provideHttpClient(withInterceptors([correlationIdInterceptor, errorInterceptor])),
+    provideHttpClient(
+      withInterceptors([correlationIdInterceptor, authInterceptor, errorInterceptor]),
+    ),
     provideTransloco({
       config: {
         availableLangs: [...SUPPORTED_LANGUAGES],

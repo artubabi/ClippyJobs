@@ -1,4 +1,5 @@
 import { Route, Routes } from '@angular/router';
+import { recruiterGuard } from '../../core/auth/recruiter.guard';
 import { RecruiterLayoutComponent } from './recruiter-layout/recruiter-layout.component';
 
 function placeholderRoute(path: string, titleKey: string, descriptionKey: string): Route {
@@ -14,7 +15,12 @@ function placeholderRoute(path: string, titleKey: string, descriptionKey: string
 
 export const RECRUITER_ROUTES: Routes = [
   {
+    path: 'login',
+    loadComponent: () => import('./login/login.component').then((m) => m.LoginComponent),
+  },
+  {
     path: '',
+    canMatch: [recruiterGuard],
     component: RecruiterLayoutComponent,
     children: [
       placeholderRoute('', 'recruiter.title', 'placeholders.dashboard'),

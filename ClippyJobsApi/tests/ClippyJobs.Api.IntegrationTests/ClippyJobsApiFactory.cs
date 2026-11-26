@@ -1,9 +1,15 @@
+using ClippyJobs.TestSupport;
 using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Api.Endpoints;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.IdentityModel.Protocols;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;
@@ -16,6 +22,13 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
 
     public CapturingSink LogSink { get; } = new();
 
+    public HttpClient CreateAuthenticatedClient(params string[] roles)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestTokens.Create(roles));
+        return client;
+    }
+
     Task IAsyncLifetime.InitializeAsync() => Database.InitializeAsync();
 
     Task IAsyncLifetime.DisposeAsync() => Database.DisposeAsync();
@@ -24,12 +37,20 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:ClippyJobs", Database.ConnectionString);
+        builder.UseSetting("Jwt:Authority", TestTokens.Issuer);
+        builder.UseSetting("Jwt:Audience", TestTokens.Audience);
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "api-.log"));
 
         builder.ConfigureServices(services =>
         {
             services.AddSerilog(logger => logger.Enrich.FromLogContext().WriteTo.Sink(LogSink));
             services.AddTransient<IStartupFilter, TestEndpointsStartupFilter>();
+            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+            {
+                var configuration = new OpenIdConnectConfiguration { Issuer = TestTokens.Issuer };
+                configuration.SigningKeys.Add(TestTokens.SigningKey);
+                options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+            });
         });
     }
 
@@ -37,6 +58,13 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
+            app.UseRouting();
+            var endpoints = (IEndpointRouteBuilder)app.Properties["__EndpointRouteBuilder"]!;
+            endpoints.MapAgentGroup().MapGet("/test", () => "agent");
+            endpoints.MapRecruiterGroup("/test-recruiter").MapGet("/", () => "recruiter");
+            endpoints.MapPublicGroup().MapGet("/test", () => "public");
+            endpoints.MapGet("/test-fallback", () => "fallback");
+
             next(app);
 
             app.Map("/test/friendly", b => b.Run(_ => throw new FriendlyException("test.friendly")));

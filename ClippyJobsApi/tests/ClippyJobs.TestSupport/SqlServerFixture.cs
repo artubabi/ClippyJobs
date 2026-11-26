@@ -3,7 +3,7 @@ using DbUp.Engine.Output;
 using Microsoft.Data.SqlClient;
 using Testcontainers.MsSql;
 
-namespace ClippyJobs.Api.IntegrationTests;
+namespace ClippyJobs.TestSupport;
 
 public sealed class SqlServerFixture : IAsyncLifetime
 {

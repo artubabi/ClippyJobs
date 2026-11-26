@@ -26,7 +26,18 @@
       "pipeline": "Proces rekrutacji",
       "screening": "Selekcja",
       "fairnessAudits": "Audyty uczciwości"
-    }
+    },
+    "signOut": "Wyloguj się"
+  },
+  "login": {
+    "title": "Zaloguj się",
+    "description": "Zarządzaj ogłoszeniami, aplikacjami i wynikami selekcji.",
+    "loginLabel": "Login",
+    "passwordLabel": "Hasło",
+    "submit": "Zaloguj się",
+    "submitting": "Logowanie…",
+    "invalidCredentials": "Login lub hasło są nieprawidłowe. Sprawdź oba pola i spróbuj ponownie.",
+    "missingFields": "Wpisz login i hasło."
   },
   "notFound": {
     "title": "Nie znaleziono strony",

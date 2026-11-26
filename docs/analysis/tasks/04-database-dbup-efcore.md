@@ -45,7 +45,7 @@ MS SQL runs in Docker. The schema is created by a DbUp console app with separate
    - `api` gets `ConnectionStrings__ClippyJobs` and `depends_on: migrator: service_completed_successfully`,
    - `.env.example` with all variables (no values for secrets), `.env` in `.gitignore`.
 6. **Integration test base** (`ClippyJobs.Api.IntegrationTests`):
-   - `SqlServerFixture` (`Testcontainers.MsSql`): start the container, run the DbMigrator's DbUp upgrade in-process, expose the connection string,
+   - `SqlServerFixture` (`Testcontainers.MsSql`, in the shared `ClippyJobs.TestSupport` project): start the container, run the DbMigrator's DbUp upgrade in-process, expose the connection string,
    - `ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>` owning the fixture (it also adds the test endpoints of task 03). All integration tests share one factory through the `Api` collection.
    - Docker daemons older than API 1.44 (e.g. Docker 24) need `DOCKER_API_VERSION=1.43` when running the tests locally.
 7. **Schema consistency test:** after migrations, for each entity type in the EF model, query `INFORMATION_SCHEMA.COLUMNS` and assert that mapped tables and columns exist. It is trivial now and protects every later task.

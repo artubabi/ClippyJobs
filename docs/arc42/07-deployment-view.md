@@ -42,9 +42,9 @@ flowchart TB
 
 | Service | Image / project | Host port | Notes |
 |---------|-----------------|-----------|-------|
-| `app` | `ClippyJobsApp` (Angular build, nginx) | 8080 | Proxies `/api/` → `api` and `/idp/` → `idp` |
+| `app` | `ClippyJobsApp` (Angular build, nginx) | 8080 | Proxies `/api/` → `api` and `/idp/` → `idp` (prefixes stripped) |
 | `api` | `ClippyJobs.Api` | 5000 | Starts after `migrator` completes (`depends_on: service_completed_successfully`). Anonymous `GET /health` includes a database check. Also runs the run-timeout background service. Writes Serilog files to the `logs` volume (mounted at `/app/logs`). |
-| `idp` | `ClippyJobs.IdentityProvider.Api` | 5001 | Separate container. Starts after `migrator`. Uses the `idp` schema. |
+| `idp` | `ClippyJobs.IdentityProvider.Api` (`Dockerfile.idp`) | 5001 | Separate container. Starts after `migrator`. Uses the `idp` schema through the `clippyjobs_idp` login. Provisions the configured users and clients at start-up. Writes Serilog files to the `logs` volume. |
 | `agent` | `clippyjobs-agent` (Python) | – | Reachable only on the internal network. The only container with the Anthropic API key and the only one with outbound Internet access. |
 | `mssql` | MS SQL Server 2022 (container, image pinned to a specific tag) | 1433 (dev only) | Data in the `mssql-data` volume, `sqlcmd` health check |
 | `migrator` | `ClippyJobs.DbMigrator` (`Dockerfile.migrator`) | – | Starts after `mssql` is healthy. Runs the DbUp scripts (Core and `idp` schemas), then the seeder (when `SEED_SYNTHETIC_DATA=true`), and exits. Writes Serilog files to the `logs` volume. |
@@ -62,14 +62,15 @@ All secrets are passed as environment variables (an `.env` file outside version 
 | `ConnectionStrings__Idp` | idp | Connection string of the IdP login (limited to the `idp` schema) |
 | `Idp__Users__<n>__Login`, `Idp__Users__<n>__PasswordHash`, `Idp__Users__<n>__Roles__<m>` | idp | Users provisioned at start-up, with their roles (e.g. one user with role `Recruiter`) |
 | `Idp__Clients__<n>__ClientId`, `Idp__Clients__<n>__ClientSecret`, `Idp__Clients__<n>__Roles__<m>` | idp | Clients provisioned at start-up, with their roles (e.g. the agent client with role `Agent`) |
-| `Idp__SigningKeyPem` | idp | RS256 private key |
-| `Jwt__Authority`, `Jwt__Audience` | api | IdP address (discovery/JWKS) and expected audience |
+| `Idp__SigningKeyPem`, `Idp__Issuer` | idp | RS256 private key (PEM, `\n` accepted for line breaks) and the issuer written into tokens and discovery (`http://idp:8080/` in compose, so the API can validate it) |
+| `Jwt__Authority`, `Jwt__Audience`, `Jwt__RequireHttpsMetadata` | api | IdP address (discovery/JWKS), expected audience and whether discovery needs HTTPS (`false` in compose) |
+| `IDP_SIGNING_KEY_PEM`, `RECRUITER_LOGIN`, `RECRUITER_PASSWORD_HASH`, `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET` | compose | `.env` values that compose maps to `Idp__SigningKeyPem`, `Idp__Users__0__Login`, `Idp__Users__0__PasswordHash` (role `Recruiter`) and `Idp__Clients__0__ClientId`, `Idp__Clients__0__ClientSecret` (role `Agent`). Roles are set in `docker-compose.yml`, so adding a role is a configuration change. `.env.example` shows how to generate the key and the password hash. |
 | `AgentService__BaseUrl`, `AgentService__ApiKey` | api, fairness-audit | Agent service address and shared service key |
 | `Screening__DailyBudgetUsd`, `Screening__MaxApplicationsPerRun`, `Screening__RunTimeoutMinutes`, `Screening__TimeoutCheckIntervalSeconds` | api | Screening limits and the timeout check interval |
 | `RateLimiting__<Policy>__TokenLimit`, `RateLimiting__<Policy>__TokensPerPeriod`, `RateLimiting__<Policy>__ReplenishmentPeriodSeconds` | api, idp | Token bucket parameters per policy (`PublicSubmissions`, `AgentTools`, `Token`) |
 | `CvLimits__MaxSizeMb`, `CvLimits__MaxPages` | migrator, fairness-audit | PDF limits applied when CVs are registered |
 | `ANTHROPIC_API_KEY` | agent | Model API key |
-| `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET` | agent | Client credentials for obtaining a token from the IdP |
+| `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET` | agent | Client credentials for obtaining a token from the IdP (the same values the IdP provisions) |
 | `AGENT_SERVICE_API_KEY` | agent | Key used by the API to authenticate run requests |
 | `AGENT_MAX_TURNS`, `AGENT_MAX_BUDGET_USD` | agent | Run limits |
 | `AGENT_MODEL` | agent | Model used for runs, default Claude Sonnet (`claude-sonnet-5-5`) |

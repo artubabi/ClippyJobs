@@ -1,0 +1,29 @@
+# ---- build ----
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
+WORKDIR /src
+
+# Same SDK as local builds (pinned in global.json; keep the image tag in sync)
+COPY global.json ./
+COPY Directory.Build.props ./
+
+COPY src/ClippyJobs.IdentityProvider.Api/ClippyJobs.IdentityProvider.Api.csproj src/ClippyJobs.IdentityProvider.Api/
+COPY src/ClippyJobs.IdentityProvider.Infrastructure/ClippyJobs.IdentityProvider.Infrastructure.csproj src/ClippyJobs.IdentityProvider.Infrastructure/
+COPY src/ClippyJobs.Hosting/ClippyJobs.Hosting.csproj src/ClippyJobs.Hosting/
+RUN dotnet restore src/ClippyJobs.IdentityProvider.Api/ClippyJobs.IdentityProvider.Api.csproj
+
+COPY .editorconfig ./
+COPY src/ClippyJobs.IdentityProvider.Api/ src/ClippyJobs.IdentityProvider.Api/
+COPY src/ClippyJobs.IdentityProvider.Infrastructure/ src/ClippyJobs.IdentityProvider.Infrastructure/
+COPY src/ClippyJobs.Hosting/ src/ClippyJobs.Hosting/
+RUN dotnet publish src/ClippyJobs.IdentityProvider.Api/ClippyJobs.IdentityProvider.Api.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
+
+# ---- runtime ----
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+
+RUN mkdir logs && chown $APP_UID logs
+
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "ClippyJobs.IdentityProvider.Api.dll"]

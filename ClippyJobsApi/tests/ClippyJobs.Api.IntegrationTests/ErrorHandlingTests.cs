@@ -19,7 +19,7 @@ public class ErrorHandlingTests(ClippyJobsApiFactory factory)
     [InlineData("/test/too-many-requests", HttpStatusCode.TooManyRequests, "rate_limit.exceeded")]
     public async Task Maps_exception_to_status_and_problem_details(string path, HttpStatusCode status, string code)
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAuthenticatedClient();
 
         using var response = await client.GetAsync(path, CancellationToken.None);
 
@@ -34,7 +34,7 @@ public class ErrorHandlingTests(ClippyJobsApiFactory factory)
     [Fact]
     public async Task Includes_field_errors()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAuthenticatedClient();
 
         using var response = await client.GetAsync("/test/friendly-fields", CancellationToken.None);
 
@@ -47,7 +47,7 @@ public class ErrorHandlingTests(ClippyJobsApiFactory factory)
     [InlineData("/test/bad-request")]
     public async Task Does_not_leak_exception_details(string path)
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAuthenticatedClient();
 
         using var response = await client.GetAsync(path, CancellationToken.None);
 
@@ -60,7 +60,7 @@ public class ErrorHandlingTests(ClippyJobsApiFactory factory)
     [Fact]
     public async Task Logs_unexpected_exception_at_error_level_with_correlation_id()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAuthenticatedClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, "/test/unexpected");
         request.Headers.Add("X-Correlation-Id", "log-check-1");
 
