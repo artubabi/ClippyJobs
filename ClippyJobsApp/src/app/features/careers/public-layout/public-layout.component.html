@@ -1,5 +1,5 @@
 <header class="header">
-  <a class="brand" routerLink="/careers">{{ 'app.name' | transloco }}</a>
+  <app-brand link="/careers" />
   <nav [attr.aria-label]="'careers.nav.label' | transloco">
     <a routerLink="/careers" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
       {{ 'careers.nav.openPositions' | transloco }}

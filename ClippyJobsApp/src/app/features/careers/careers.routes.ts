@@ -12,7 +12,10 @@ export const CAREERS_ROUTES: Routes = [
           import('../../shared/placeholder-page/placeholder-page.component').then(
             (m) => m.PlaceholderPageComponent,
           ),
-        data: { titleKey: 'careers.nav.openPositions' },
+        data: {
+          titleKey: 'careers.nav.openPositions',
+          descriptionKey: 'placeholders.openPositions',
+        },
       },
     ],
   },

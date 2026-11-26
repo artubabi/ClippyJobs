@@ -3,7 +3,7 @@
     "name": "ClippyJobs"
   },
   "common": {
-    "comingSoon": "This page is coming soon.",
+    "comingSoon": "Coming soon.",
     "dismiss": "Dismiss",
     "correlationId": "Reference: {{ id }}"
   },
@@ -30,8 +30,16 @@
   },
   "notFound": {
     "title": "Page not found",
-    "message": "The page you are looking for does not exist.",
+    "message": "This address doesn't lead to a page. Check the link and try again.",
     "backToCareers": "Back to open positions"
+  },
+  "placeholders": {
+    "openPositions": "Jobs that accept applications will be listed here.",
+    "dashboard": "Postings, candidates and screening results will come together here.",
+    "jobPostings": "Write, edit and publish job postings.",
+    "pipeline": "Follow every application from first contact to decision.",
+    "screening": "Let the assistant assess CVs, then review its shortlist.",
+    "fairnessAudits": "Check whether screening treats candidates equally."
   },
   "notifications": {
     "label": "Notifications"

@@ -1,12 +1,13 @@
-$color-primary: #1a5fb4;
-$color-primary-soft: #e3edfa;
-$color-on-primary: #ffffff;
-$color-background: #f6f7f9;
-$color-surface: #ffffff;
-$color-text: #1f2328;
-$color-text-muted: #57606a;
-$color-border: #d0d7de;
-$color-danger: #c62828;
+$color-desk: #e9edef;
+$color-sheet: #ffffff;
+$color-ink: #1e2630;
+$color-ink-muted: #4a5663;
+$color-line: #c5ced6;
+$color-brand: #0a6b73;
+$color-on-brand: #ffffff;
+$color-highlight: #ffe27a;
+$color-steel: #6b7886;
+$color-alert: #b3261e;
 
 $space-1: 0.25rem;
 $space-2: 0.5rem;
@@ -14,28 +15,54 @@ $space-3: 0.75rem;
 $space-4: 1rem;
 $space-6: 1.5rem;
 $space-8: 2rem;
+$space-12: 3rem;
 
-$radius: 0.375rem;
-$shadow: 0 2px 8px rgb(0 0 0 / 15%);
+$font-family: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+
+$text-sm: 0.875rem;
+$text-base: 1rem;
+$text-lg: 1.25rem;
+$text-xl: 1.563rem;
+$text-2xl: 1.953rem;
+$text-3xl: 2.441rem;
+
+$radius: 2px;
+$sheet-shadow:
+  0 1px 1px rgb(30 38 48 / 10%),
+  0 10px 18px -12px rgb(30 38 48 / 35%);
 
 :root {
-  --color-primary: #{$color-primary};
-  --color-primary-soft: #{$color-primary-soft};
-  --color-on-primary: #{$color-on-primary};
-  --color-background: #{$color-background};
-  --color-surface: #{$color-surface};
-  --color-text: #{$color-text};
-  --color-text-muted: #{$color-text-muted};
-  --color-border: #{$color-border};
-  --color-danger: #{$color-danger};
+  --color-desk: #{$color-desk};
+  --color-sheet: #{$color-sheet};
+  --color-ink: #{$color-ink};
+  --color-ink-muted: #{$color-ink-muted};
+  --color-line: #{$color-line};
+  --color-brand: #{$color-brand};
+  --color-on-brand: #{$color-on-brand};
+  --color-highlight: #{$color-highlight};
+  --color-steel: #{$color-steel};
+  --color-alert: #{$color-alert};
   --space-1: #{$space-1};
   --space-2: #{$space-2};
   --space-3: #{$space-3};
   --space-4: #{$space-4};
   --space-6: #{$space-6};
   --space-8: #{$space-8};
+  --space-12: #{$space-12};
+  --text-sm: #{$text-sm};
+  --text-base: #{$text-base};
+  --text-lg: #{$text-lg};
+  --text-xl: #{$text-xl};
+  --text-2xl: #{$text-2xl};
+  --text-3xl: #{$text-3xl};
   --radius: #{$radius};
-  --shadow: #{$shadow};
+  --sheet-shadow: #{$sheet-shadow};
+  --highlighter: linear-gradient(
+    transparent 30%,
+    var(--color-highlight) 30%,
+    var(--color-highlight) 86%,
+    transparent 86%
+  );
 }
 
 * {
@@ -44,22 +71,38 @@ $shadow: 0 2px 8px rgb(0 0 0 / 15%);
 
 body {
   margin: 0;
-  background: var(--color-background);
-  color: var(--color-text);
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
-  line-height: 1.5;
+  background: var(--color-desk);
+  color: var(--color-ink);
+  font-family: #{$font-family};
+  font-size: var(--text-base);
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+h1 {
+  font-size: var(--text-3xl);
+  font-weight: 700;
+}
+
+p {
+  margin: 0;
+  max-width: 62ch;
 }
 
 a {
-  color: var(--color-primary);
+  color: var(--color-brand);
+  text-underline-offset: 0.2em;
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-primary);
-  outline-offset: 2px;
+  outline: 3px solid var(--color-brand);
+  outline-offset: 3px;
+  border-radius: var(--radius);
 }
