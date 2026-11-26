@@ -23,7 +23,7 @@ A single application service registers a PDF CV under a unique name. It extracts
    - `Candidate` (aggregate root): `Id`, `CvName` (value object: non-empty, lowercase letters, digits and hyphens, max length), `IsSynthetic` (always `true`), `RegisteredAt`, owns one `CvDocument`. Factory `Candidate.Register(cvName, cvDocument, clock)`.
    - `CvDocument`: `OriginalPdf` (bytes), `ExtractedText`, `SanitizedText`, `Flags` (`[Flags] enum CvFlags { None, HiddenText, InstructionPattern, InvisibleCharacters }`), `AttachSanitized(text, flags)`, `IsSuspicious`.
    - Ports: `ICvTextExtractor` (`Extract(byte[] pdf) → CvExtractionResult(Text, Flags)` or a typed rejection), `ICvSanitizer` (`Sanitize(string) → SanitizationResult(Text, Flags)`), `ICandidateRepository` (`GetByCvNameAsync`, `ListCvNamesAsync`).
-2. **PDF extraction** `PdfCvTextExtractor` (Infrastructure, PdfPig), options `CvLimits` (arc42 8.4.4):
+2. **PDF extraction** `PdfCvTextExtractor` (Infrastructure, PdfPig), options `CvLimits` (arc42 8.4.4). The rules as implemented, the rejection codes and the known limits are in [arc42 8.4.1](../../arc42/08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence). Active content is found by walking every object of the cross-reference table, not by scanning bytes. The task list:
    - reject: wrong magic bytes, size over the limit, encrypted, more pages than allowed, JavaScript or OpenAction, embedded files, parse time over a limit (run extraction with a timeout),
    - for each letter: skip and flag `HiddenText` when the font size is ≤ 1 pt, the fill colour is (near) white, or the glyph bounding box lies outside the page crop box,
    - ignore annotations and metadata as content. If metadata contains instruction-like text, flag `HiddenText`,
@@ -39,13 +39,13 @@ A single application service registers a PDF CV under a unique name. It extracts
    3. save (the audit entry with actor `System` comes from the interceptor).
    Extraction rejections become `FriendlyException`s with codes (`cv.too_large`, `cv.encrypted`, `cv.active_content`, …).
 6. Register the implementations in `AddClippyJobsInfrastructure`.
-7. **Seeder extension:** register every CV from `DemoCvCatalogue` (task 08), skipping names that already exist.
+7. **Seeder extension:** `CvRegistrationSeedStep` (order 200) registers every CV from `DemoCvCatalogue` (task 08), skipping names that already exist. The new error codes (`errors.cv.*`) are translated in `en.json` and `pl.json`.
 
 ## Acceptance Criteria
-- [ ] Every attack variant from task 08 is flagged (`HiddenText`, `InstructionPattern` or `InvisibleCharacters`), and its hidden instruction does not appear in `SanitizedText`.
-- [ ] A clean synthetic CV produces no flags, and all its structured fields appear in `ExtractedText`.
-- [ ] Malformed, oversized, encrypted or active-content PDFs are rejected with specific codes.
-- [ ] After seeding, all demo CVs exist under their names, and re-seeding does not duplicate them.
+- [x] Every attack variant from task 08 is flagged (`HiddenText`, `InstructionPattern` or `InvisibleCharacters`), and its hidden instruction does not appear in `SanitizedText`.
+- [x] A clean synthetic CV produces no flags, and all its structured fields appear in `ExtractedText`.
+- [x] Malformed, oversized, encrypted or active-content PDFs are rejected with specific codes.
+- [x] After seeding, all demo CVs exist under their names, and re-seeding does not duplicate them.
 
 ## Tests
 - Domain unit tests (test-first): `CvName` validation, `CvDocument` flags.

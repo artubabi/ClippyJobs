@@ -8,6 +8,7 @@ public static class DependencyInjection
     public static IServiceCollection AddSyntheticData(this IServiceCollection services)
     {
         services.AddScoped<ISeedStep, JobPostingSeedStep>();
+        services.AddScoped<ISeedStep, CvRegistrationSeedStep>();
         services.AddScoped<SyntheticDataSeeder>();
         return services;
     }

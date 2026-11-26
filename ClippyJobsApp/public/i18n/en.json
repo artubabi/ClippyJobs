@@ -72,6 +72,18 @@
       "not_draft": "Only a draft can be published.",
       "not_published": "Only a published posting can be closed.",
       "no_mandatory_requirement": "A published posting needs at least one mandatory requirement."
+    },
+    "cv": {
+      "name_taken": "A CV with this name already exists",
+      "invalid_pdf": "The file is not a valid PDF",
+      "too_large": "The PDF is too large",
+      "too_many_pages": "The PDF has too many pages",
+      "encrypted": "Encrypted PDFs are not accepted",
+      "active_content": "The PDF contains active content such as scripts or attachments",
+      "timeout": "The PDF took too long to process",
+      "no_text_layer": "The PDF contains no readable text",
+      "not_sanitised": "The CV has not been processed yet",
+      "already_sanitised": "The CV has already been processed"
     }
   },
   "jobPostings": {

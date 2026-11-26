@@ -68,7 +68,7 @@ All secrets are passed as environment variables (an `.env` file outside version 
 | `AgentService__BaseUrl`, `AgentService__ApiKey` | api, fairness-audit | Agent service address and shared service key |
 | `Screening__DailyBudgetUsd`, `Screening__MaxApplicationsPerRun`, `Screening__RunTimeoutMinutes`, `Screening__TimeoutCheckIntervalSeconds` | api | Screening limits and the timeout check interval |
 | `RateLimiting__<Policy>__TokenLimit`, `RateLimiting__<Policy>__TokensPerPeriod`, `RateLimiting__<Policy>__ReplenishmentPeriodSeconds` | api, idp | Token bucket parameters per policy (`PublicSubmissions`, `AgentTools`, `Token`) |
-| `CvLimits__MaxSizeMb`, `CvLimits__MaxPages` | migrator, fairness-audit | PDF limits applied when CVs are registered |
+| `CvLimits__MaxSizeMb`, `CvLimits__MaxPages`, `CvLimits__ParseTimeoutSeconds` | migrator, fairness-audit | PDF limits applied when CVs are registered (defaults 5, 10, 10) |
 | `ANTHROPIC_API_KEY` | agent | Model API key |
 | `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET` | agent | Client credentials for obtaining a token from the IdP (the same values the IdP provisions) |
 | `AGENT_SERVICE_API_KEY` | agent | Key used by the API to authenticate run requests |
