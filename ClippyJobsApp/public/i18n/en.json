@@ -1,0 +1,50 @@
+{
+  "app": {
+    "name": "ClippyJobs"
+  },
+  "common": {
+    "comingSoon": "This page is coming soon.",
+    "dismiss": "Dismiss",
+    "correlationId": "Reference: {{ id }}"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "pl": "Polski"
+  },
+  "careers": {
+    "nav": {
+      "label": "Careers",
+      "openPositions": "Open positions"
+    }
+  },
+  "recruiter": {
+    "title": "Recruiter panel",
+    "nav": {
+      "label": "Recruiter navigation",
+      "jobPostings": "Job postings",
+      "pipeline": "Pipeline",
+      "screening": "Screening",
+      "fairnessAudits": "Fairness audits"
+    }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "message": "The page you are looking for does not exist.",
+    "backToCareers": "Back to open positions"
+  },
+  "notifications": {
+    "label": "Notifications"
+  },
+  "errors": {
+    "unexpected_error": "Something went wrong",
+    "validation_failed": "Some of the entered data is invalid",
+    "rate_limit": {
+      "exceeded": "Too many requests. Please try again later."
+    },
+    "auth": {
+      "unauthenticated": "Please sign in to continue",
+      "forbidden": "You are not allowed to do this"
+    }
+  }
+}

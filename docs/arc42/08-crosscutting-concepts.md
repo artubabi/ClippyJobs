@@ -294,7 +294,7 @@ flowchart LR
 
 - **Serilog** in all .NET hosts: console sink and file sink (`logs/<host>-.log`, `rollingInterval: Day`, `retainedFileCountLimit: 30`), configured in `appsettings.json` (`Serilog` section).
 - **Structured logs** with `CorrelationId`, `RunId`, `ApplicationId`, `UserRole`, plus request logging (`UseSerilogRequestLogging`).
-- **CorrelationId** is propagated in the `X-Correlation-Id` header between the SPA, the API and the agent. The API takes a valid incoming value (at most 64 characters of letters, digits, `-`, `_`, `.`) or generates one, returns it in every response and prints it in every log line. `ICorrelationIdAccessor` (in `ClippyJobs.Hosting`) exposes it for outgoing HTTP calls and auditing. The agent writes it to its own logs (Python, JSON on stdout).
+- **CorrelationId** is propagated in the `X-Correlation-Id` header between the SPA, the API and the agent. The SPA generates one per request. The API takes a valid incoming value (at most 64 characters of letters, digits, `-`, `_`, `.`) or generates one, returns it in every response and prints it in every log line. `ICorrelationIdAccessor` (in `ClippyJobs.Hosting`) exposes it for outgoing HTTP calls and auditing. The agent writes it to its own logs (Python, JSON on stdout).
 - **Forbidden in logs:** CV content, prompts, model responses, tokens, passwords and hashes.
 - **Run metrics** stored in `ScreeningRun`: number of turns, cost, duration, status.
 
@@ -313,7 +313,7 @@ flowchart LR
 
 Every error body also contains `correlationId`. The full list of codes lives next to the translations in the SPA ([ADR-012](adr/ADR-012-error-handling-friendly-exception-codes.md)).
 
-**Frontend.** An HTTP error interceptor reads `code` and shows the translated message `errors.<code>` from the active language dictionary (`en`, `pl`). An unknown code, a `500` or a network error shows the generic message "Something went wrong" / "Coś poszło nie tak" together with the correlation id.
+**Frontend.** An HTTP error interceptor (for `/api/*` and `/idp/*` requests) reads `code` and shows the translated message `errors.<code>` from the active language dictionary (`en`, `pl`) through `NotificationService`. An unknown code, a `500` or a network error shows the generic message "Something went wrong" / "Coś poszło nie tak" together with the correlation id. The interceptor rethrows an `ApiError` (status, code, correlation id and the field errors from `errors`), so forms can show field errors next to the fields. A network error has no response body, so the SPA sends its own `X-Correlation-Id` (a UUID per request) and shows that one ([8.6](#86-logging-and-observability)).
 
 ## 8.8 Fairness Audit Concept
 
@@ -333,7 +333,7 @@ Every error body also contains `correlationId`. The full list of codes lives nex
 - **Integration:** API against a containerised database (Testcontainers MS SQL) after DbUp migrations, authorisation tests per policy, audit entries written by the interceptor.
 - **Public endpoints:** rate limiting, unknown CV names, applications for unpublished postings, duplicate applications.
 - **Agent:** tool tests against a fake API, configuration tests (allowed tools, limits) and injection scenarios with recorded model responses.
-- **Frontend:** component and service tests (`ng test`), including the error-code translation in both languages.
+- **Frontend:** component and service tests (`ng test`), including the error-code translation in both languages and a test that `en.json` and `pl.json` have the same keys.
 
 ## 8.10 Synthetic Data
 

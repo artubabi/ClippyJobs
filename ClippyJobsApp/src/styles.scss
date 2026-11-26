@@ -1,1 +1,65 @@
-/* You can add global styles to this file, and also import other style files */
+$color-primary: #1a5fb4;
+$color-primary-soft: #e3edfa;
+$color-on-primary: #ffffff;
+$color-background: #f6f7f9;
+$color-surface: #ffffff;
+$color-text: #1f2328;
+$color-text-muted: #57606a;
+$color-border: #d0d7de;
+$color-danger: #c62828;
+
+$space-1: 0.25rem;
+$space-2: 0.5rem;
+$space-3: 0.75rem;
+$space-4: 1rem;
+$space-6: 1.5rem;
+$space-8: 2rem;
+
+$radius: 0.375rem;
+$shadow: 0 2px 8px rgb(0 0 0 / 15%);
+
+:root {
+  --color-primary: #{$color-primary};
+  --color-primary-soft: #{$color-primary-soft};
+  --color-on-primary: #{$color-on-primary};
+  --color-background: #{$color-background};
+  --color-surface: #{$color-surface};
+  --color-text: #{$color-text};
+  --color-text-muted: #{$color-text-muted};
+  --color-border: #{$color-border};
+  --color-danger: #{$color-danger};
+  --space-1: #{$space-1};
+  --space-2: #{$space-2};
+  --space-3: #{$space-3};
+  --space-4: #{$space-4};
+  --space-6: #{$space-6};
+  --space-8: #{$space-8};
+  --radius: #{$radius};
+  --shadow: #{$shadow};
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--color-primary);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}

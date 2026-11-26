@@ -198,3 +198,19 @@ flowchart BT
 | `IdentityProvider.Infrastructure` | `IdpDbContext` (schema `idp`) with OpenIddict EF Core stores and `Users`/`UserRoles`. Provisions the users, clients and roles from configuration at start-up. |
 
 Domain and Application projects are added only when they carry real logic. A minimal start is Api + Infrastructure.
+
+## 5.5 Level 2 – ClippyJobsApp
+
+The SPA has two lazy-loaded areas, each with its own layout, and a shared core:
+
+| Folder (`src/app/`) | Content |
+|---------------------|---------|
+| `core/` | Singletons: HTTP interceptors (`correlationIdInterceptor`, `errorInterceptor`), `ApiError` and `ProblemDetails`, `NotificationService`, language handling (`LanguageService`, Transloco loader). |
+| `shared/` | Reusable presentational components: language switcher, notification host, placeholder page. |
+| `features/careers/` | Public area under `/careers` in `PublicLayoutComponent` (no sign-in). |
+| `features/recruiter/` | Recruiter area under `/recruiter` in `RecruiterLayoutComponent` (side navigation: job postings, pipeline, screening, fairness audits). Protected by a guard from [8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation). |
+| `features/not-found/` | Page for unknown routes (`**`). |
+
+- **Translations:** Transloco loads `public/i18n/en.json` and `pl.json` at runtime. The initial language is the stored choice (`localStorage`) or Polish when the browser language starts with `pl`, otherwise English. Every visible text is a translation key. Error texts live under `errors.<code>` ([8.7](08-crosscutting-concepts.md#87-error-handling)).
+- **Backend URLs:** the SPA calls the relative paths `/api` and `/idp` ([3.2](03-context-and-scope.md#32-technical-context)). `ng serve` forwards them with `proxy.conf.json` (`/api` to `localhost:5000` with the prefix stripped, `/idp` to `localhost:5001`).
+- **Styling:** SCSS variables in `src/styles.scss`, exposed as CSS custom properties so component styles do not import them.

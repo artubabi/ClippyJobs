@@ -11,11 +11,11 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Area | State |
 |------|-------|
 | API | `ClippyJobsApi/src/ClippyJobs.Api/` (`GET /` and `GET /health`) plus `Core.Domain` (`FriendlyException`s, ports, `AuditLogEntry`), empty `Core.Application`, `Core.Infrastructure` (DbContext, repositories, audit interceptor), the shared `ClippyJobs.Hosting` library (Serilog, correlation id, error handling, task 03) and four test projects in `ClippyJobsApi/tests/` (tasks 01 and 04), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
-| App | `ClippyJobsApp/`: empty Angular 22 app (standalone, routing, SCSS, Vitest via `ng test`, Prettier), nginx config proxying `/api/` → `api:8080` with the prefix stripped |
+| App | `ClippyJobsApp/`: Angular 22 app (standalone, SCSS, Vitest via `ng test`, Prettier) with the public and recruiter shells, English/Polish translations (Transloco), HTTP error interceptor and notifications (task 05, see [arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)). nginx config proxies `/api/` → `api:8080` with the prefix stripped |
 | CI | `.github/workflows/ci.yml`: .NET build and test, Angular lint, format, typecheck, test and build, gitleaks (task 02) |
 | Infrastructure | `docker-compose.yml` with `mssql`, `migrator` (DbUp, `Dockerfile.migrator`), `api` (host port 5000) and `app` (host port 8080). Variables in `.env.example` (task 04) |
 | Database | `ClippyJobs.DbMigrator` with the audit table and the `idp` schema, `ClippyJobsDbContext`, `EfRepository<T>`, audit interceptor, `/health` (task 04). Integration tests run against Testcontainers SQL Server |
-| Missing | IdP, agent service, application tests, all use cases |
+| Missing | IdP and sign-in, agent service, application tests, all use cases and feature pages |
 
 ## Task Order
 
@@ -25,7 +25,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 02 | [CI pipeline](tasks/02-ci-pipeline.md) | `feature/ci-pipeline` | 01 | API, App | Done |
 | 03 | [Logging and error handling](tasks/03-logging-error-handling.md) | `feature/logging-error-handling` | 01 | API | Done |
 | 04 | [Database, EF Core and auditing](tasks/04-database-dbup-efcore.md) | `feature/database-dbup-efcore` | 03 | API, infra | Done |
-| 05 | [App shell, routing and translations](tasks/05-app-shell-routing.md) | `feature/app-shell-routing` | 02 | App | Open |
+| 05 | [App shell, routing and translations](tasks/05-app-shell-routing.md) | `feature/app-shell-routing` | 02 | App | Done |
 | 06 | [Identity provider and authorisation](tasks/06-identity-provider-auth.md) | `feature/identity-provider-auth` | 04, 05 | IdP, API, App | Open |
 | 07 | [Job postings](tasks/07-job-postings.md) | `feature/job-postings` | 06 | API, App | Open |
 | 08 | [Synthetic data library](tasks/08-synthetic-data-library.md) | `feature/synthetic-data-library` | 07 | API | Open |
