@@ -7,11 +7,19 @@ COPY global.json ./
 COPY Directory.Build.props ./
 
 COPY src/ClippyJobs.DbMigrator/ClippyJobs.DbMigrator.csproj src/ClippyJobs.DbMigrator/
+COPY src/ClippyJobs.SyntheticData/ClippyJobs.SyntheticData.csproj src/ClippyJobs.SyntheticData/
+COPY src/ClippyJobs.Core.Infrastructure/ClippyJobs.Core.Infrastructure.csproj src/ClippyJobs.Core.Infrastructure/
+COPY src/ClippyJobs.Core.Application/ClippyJobs.Core.Application.csproj src/ClippyJobs.Core.Application/
+COPY src/ClippyJobs.Core.Domain/ClippyJobs.Core.Domain.csproj src/ClippyJobs.Core.Domain/
 COPY src/ClippyJobs.Hosting/ClippyJobs.Hosting.csproj src/ClippyJobs.Hosting/
 RUN dotnet restore src/ClippyJobs.DbMigrator/ClippyJobs.DbMigrator.csproj
 
 COPY .editorconfig ./
 COPY src/ClippyJobs.DbMigrator/ src/ClippyJobs.DbMigrator/
+COPY src/ClippyJobs.SyntheticData/ src/ClippyJobs.SyntheticData/
+COPY src/ClippyJobs.Core.Infrastructure/ src/ClippyJobs.Core.Infrastructure/
+COPY src/ClippyJobs.Core.Application/ src/ClippyJobs.Core.Application/
+COPY src/ClippyJobs.Core.Domain/ src/ClippyJobs.Core.Domain/
 COPY src/ClippyJobs.Hosting/ src/ClippyJobs.Hosting/
 RUN dotnet publish src/ClippyJobs.DbMigrator/ClippyJobs.DbMigrator.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
 

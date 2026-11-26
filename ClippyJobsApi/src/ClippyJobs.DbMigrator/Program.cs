@@ -1,5 +1,9 @@
+using ClippyJobs.Core.Application;
+using ClippyJobs.Core.Infrastructure;
 using ClippyJobs.DbMigrator;
 using ClippyJobs.Hosting;
+using ClippyJobs.SyntheticData;
+using ClippyJobs.SyntheticData.Seeding;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -7,6 +11,15 @@ using Microsoft.Extensions.Logging;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.AddClippyJobsSerilog();
+
+var seedSyntheticData = builder.Configuration.GetValue<bool>("SEED_SYNTHETIC_DATA");
+if (seedSyntheticData)
+{
+    builder.Services.AddClippyJobsHosting();
+    builder.Services.AddClippyJobsApplication();
+    builder.Services.AddClippyJobsInfrastructure(builder.Configuration);
+    builder.Services.AddSyntheticData();
+}
 
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DbMigrator");
@@ -27,4 +40,20 @@ if (!result.Successful)
 }
 
 logger.LogInformation("Database is up to date ({Count} scripts executed)", result.Scripts.Count());
+
+if (seedSyntheticData)
+{
+    try
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<SyntheticDataSeeder>().SeedAsync(CancellationToken.None);
+        logger.LogInformation("Synthetic data is seeded");
+    }
+    catch (Exception exception)
+    {
+        logger.LogError(exception, "Seeding the synthetic data failed");
+        return 1;
+    }
+}
+
 return 0;
