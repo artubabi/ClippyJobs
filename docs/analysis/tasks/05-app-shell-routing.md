@@ -47,7 +47,7 @@ The Angular app has two shells, a public careers area and a recruiter area. It h
 - [x] `/careers` and `/recruiter` render their layouts, and unknown routes show the not-found page.
 - [x] Switching the language changes all visible texts, and the choice survives a reload.
 - [x] A failed HTTP call shows the translated message for its code. An unknown code or a 500 shows "Something went wrong" / "Coś poszło nie tak" with the correlation id.
-- [x] Lint, type checking and tests pass in CI.
+- [ ] Lint, type checking and tests pass in CI.
 
 ## Tests
 - Component tests for both layouts, the language switcher and the not-found page.
