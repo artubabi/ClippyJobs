@@ -1,6 +1,6 @@
 @if (referenceNumber) {
   <app-sheet>
-    <h1>{{ 'careers.done.title' | transloco }}</h1>
+    <h1 #heading tabindex="-1">{{ 'careers.done.title' | transloco }}</h1>
     <p class="lead">
       @if (postingTitle) {
         {{ 'careers.done.lead' | transloco: { title: postingTitle } }}

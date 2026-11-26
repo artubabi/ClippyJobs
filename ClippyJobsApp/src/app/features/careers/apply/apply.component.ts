@@ -31,6 +31,7 @@ export class ApplyComponent {
   protected readonly posting = signal<PublicPosting | undefined>(undefined);
   protected readonly cvs = signal<CvOption[]>([]);
   protected readonly loadFailed = signal(false);
+  protected readonly notAvailable = signal(false);
   protected readonly submitting = signal(false);
   protected readonly submitted = signal(false);
   protected readonly error = signal<ErrorKey | undefined>(undefined);
@@ -39,7 +40,7 @@ export class ApplyComponent {
     toObservable(this.id)
       .pipe(
         filter((id) => id.length > 0),
-        tap(() => this.loadFailed.set(false)),
+        tap(() => this.startLoading()),
         switchMap((id) => this.load(id)),
         takeUntilDestroyed(),
       )
@@ -55,7 +56,7 @@ export class ApplyComponent {
   }
 
   protected retry() {
-    this.loadFailed.set(false);
+    this.startLoading();
     this.load(this.id()).subscribe(([posting, cvs]) => {
       this.posting.set(posting);
       this.cvs.set(cvs);
@@ -83,10 +84,20 @@ export class ApplyComponent {
       });
   }
 
+  private startLoading() {
+    this.posting.set(undefined);
+    this.loadFailed.set(false);
+    this.notAvailable.set(false);
+  }
+
   private load(id: string) {
     return forkJoin([this.api.getPosting(id), this.api.listCvs()]).pipe(
-      catchError(() => {
-        this.loadFailed.set(true);
+      catchError((error: unknown) => {
+        if (error instanceof ApiError && error.status === 404) {
+          this.notAvailable.set(true);
+        } else {
+          this.loadFailed.set(true);
+        }
         return EMPTY;
       }),
     );

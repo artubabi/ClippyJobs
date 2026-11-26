@@ -39,7 +39,7 @@ public class ApplicationServicesTests
 
         public void Remove(JobPosting aggregate) => Postings.Remove(aggregate);
 
-        public Task<IReadOnlyList<JobPosting>> ListAsync(JobStatus? status, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyList<JobPosting>> ListAsync(JobStatus? status, bool includeRequirements, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<JobPosting>>([.. Postings.Where(posting => status is null || posting.Status == status).OrderByDescending(posting => posting.CreatedAt)]);
     }
 

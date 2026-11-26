@@ -1,4 +1,12 @@
-import { Component, OnInit, inject, input } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnInit,
+  afterNextRender,
+  inject,
+  input,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { SheetComponent } from '../../../shared/sheet/sheet.component';
@@ -18,11 +26,13 @@ export class ApplicationDoneComponent implements OnInit {
   protected readonly listUrl = CAREERS_URL;
   protected readonly referenceNumber: string | undefined;
   protected readonly postingTitle: string | undefined;
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   constructor() {
     const state = this.router.currentNavigation()?.extras.state;
     this.referenceNumber = state?.['referenceNumber'];
     this.postingTitle = state?.['postingTitle'];
+    afterNextRender(() => this.heading()?.nativeElement.focus());
   }
 
   ngOnInit() {

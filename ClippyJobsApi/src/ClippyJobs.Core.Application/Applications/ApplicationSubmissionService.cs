@@ -33,7 +33,14 @@ public class ApplicationSubmissionService(
 
         var application = JobApplication.Submit(posting, candidate, purpose, clock);
         await applications.AddAsync(application, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (UniqueConstraintViolationException exception) when (exception.ConstraintName.Contains("Candidate_Posting", StringComparison.Ordinal))
+        {
+            throw new ConflictException(ApplicationErrorCodes.AlreadySubmitted);
+        }
 
         return new ApplicationSubmissionResult(application.ReferenceNumber.Value);
     }

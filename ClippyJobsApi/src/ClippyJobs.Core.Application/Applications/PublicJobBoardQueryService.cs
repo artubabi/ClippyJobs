@@ -7,7 +7,7 @@ namespace ClippyJobs.Core.Application.Applications;
 public class PublicJobBoardQueryService(IJobPostingRepository postings, ICandidateRepository candidates)
 {
     public async Task<IReadOnlyList<PublicJobPostingSummaryDto>> ListPostingsAsync(CancellationToken cancellationToken) =>
-        [.. (await postings.ListAsync(JobStatus.Published, cancellationToken)).Select(posting => new PublicJobPostingSummaryDto(posting.Id, posting.Title, posting.Description))];
+        [.. (await postings.ListAsync(JobStatus.Published, includeRequirements: false, cancellationToken)).Select(posting => new PublicJobPostingSummaryDto(posting.Id, posting.Title, posting.Description))];
 
     public async Task<PublicJobPostingDto> GetPostingAsync(Guid id, CancellationToken cancellationToken)
     {

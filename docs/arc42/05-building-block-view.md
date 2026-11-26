@@ -172,7 +172,7 @@ The `/public` endpoint group (browser path `/api/public/*`) is anonymous ([8.3](
 | `GET /public/cvs` | `200` list of the available CV names (`cvName`) |
 | `POST /public/job-postings/{id}/applications` `{ cvName }` | `201 { referenceNumber }`, rate limited per client IP (`PublicSubmissions`, [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)) |
 
-Errors of the submission: `404 job_posting.not_found`, `404 cv.not_found`, `409 application.already_submitted` (one application per CV and posting), `400 validation_failed` with `errors.cvName` (`required`, `invalid`, `too_long`) and `429 rate_limit.exceeded`. The domain additionally refuses a recruitment application to a posting that is not published (`422 application.posting_not_published`, not reachable through the public flow). The application is stored in stage `New`, and the audit entry has the actor `Candidate` ([8.11](08-crosscutting-concepts.md#811-auditing)).
+Errors of the submission: `404 job_posting.not_found`, `404 cv.not_found`, `409 application.already_submitted` (one application per CV and posting), `400 validation_failed` with `errors.cvName` (`required`, `invalid`, `too_long`) and `429 rate_limit.exceeded`. Two requests for the same CV and posting at the same time give one `201` and `409` for the rest. The domain additionally refuses a recruitment application to a posting that is not published (`422 application.posting_not_published`). The public flow answers `404` before it gets there, so the text exists for other callers of the domain, such as the fairness audit. The application is stored in stage `New`, and the audit entry has the actor `Candidate` ([8.11](08-crosscutting-concepts.md#811-auditing)).
 
 ## 5.3 Level 2 – clippyjobs-agent
 

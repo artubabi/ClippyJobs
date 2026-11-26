@@ -44,6 +44,9 @@
         {{ (submitting() ? 'careers.apply.submitting' : 'careers.apply.submit') | transloco }}
       </button>
     </form>
+  } @else if (notAvailable()) {
+    <h1>{{ 'careers.detail.notAvailableTitle' | transloco }}</h1>
+    <p>{{ 'careers.detail.notAvailableText' | transloco }}</p>
   } @else if (loadFailed()) {
     <div class="load-failed">
       <p>{{ 'careers.apply.loadFailed' | transloco }}</p>

@@ -39,7 +39,7 @@ public class JobPostingService(IJobPostingRepository repository, IUnitOfWork uni
         JobPostingDto.From(await LoadAsync(id, cancellationToken));
 
     public async Task<IReadOnlyList<JobPostingSummaryDto>> ListAsync(JobStatus? status, CancellationToken cancellationToken) =>
-        [.. (await repository.ListAsync(status, cancellationToken)).Select(JobPostingSummaryDto.From)];
+        [.. (await repository.ListAsync(status, includeRequirements: true, cancellationToken)).Select(JobPostingSummaryDto.From)];
 
     private async Task<JobPosting> LoadAsync(Guid id, CancellationToken cancellationToken) =>
         await repository.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException(JobPostingErrorCodes.NotFound);

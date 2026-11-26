@@ -48,6 +48,14 @@ describe('ApplicationDoneComponent', () => {
     expect(text('.note')).toContain('Quote this number');
   });
 
+  it('moves the focus to the heading so screen readers announce the confirmation', async () => {
+    await open({ referenceNumber: '7K3M9XQ2PD' });
+
+    expect(document.activeElement).toBe(
+      (harness.routeNativeElement as HTMLElement).querySelector('h1'),
+    );
+  });
+
   it('works without a posting title', async () => {
     await open({ referenceNumber: '7K3M9XQ2PD' });
 

@@ -29,7 +29,14 @@ public class CvRegistrationService(
         var candidate = Candidate.Register(name, document, clock);
 
         await repository.AddAsync(candidate, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (UniqueConstraintViolationException exception) when (exception.ConstraintName.Contains("CvName", StringComparison.Ordinal))
+        {
+            throw new ConflictException(CvErrorCodes.NameTaken);
+        }
 
         return new CvRegistrationResult(candidate.Id, name.Value, document.Flags);
     }

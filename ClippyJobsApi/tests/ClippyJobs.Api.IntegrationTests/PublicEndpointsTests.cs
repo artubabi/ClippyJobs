@@ -56,6 +56,30 @@ public class PublicEndpointsTests
     private static Task<HttpResponseMessage> ApplyAsync(HttpClient client, string postingId, object? body) =>
         client.PostAsJsonAsync($"/public/job-postings/{postingId}/applications", body, CancellationToken.None);
 
+    private int Count(string sql, params (string Name, object Value)[] parameters)
+    {
+        using var connection = Factory.Database.OpenConnection();
+        using var command = new SqlCommand(sql, connection);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        return (int)command.ExecuteScalar()!;
+    }
+
+    private string Query(string sql, params (string Name, object Value)[] parameters)
+    {
+        using var connection = Factory.Database.OpenConnection();
+        using var command = new SqlCommand(sql, connection);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        return (string)command.ExecuteScalar()!;
+    }
+
     private List<(string Actor, string Action)> Audit(string entityType, string where)
     {
         using var connection = Factory.Database.OpenConnection();
@@ -148,7 +172,7 @@ public class PublicEndpointsTests
         }
 
         [Fact]
-        public void No_public_endpoint_touches_screening()
+        public void No_public_route_mentions_screening()
         {
             var routes = Factory.Services.GetServices<EndpointDataSource>().SelectMany(source => source.Endpoints)
                 .OfType<RouteEndpoint>()
@@ -243,6 +267,8 @@ public class PublicEndpointsTests
             using var response = await ApplyAsync(client, id, new { cvName = "backend-strong-01" });
 
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.Equal("job_posting.not_found", (await ReadAsync(response)).GetProperty("code").GetString());
+            Assert.Equal(0, Count("SELECT COUNT(*) FROM dbo.Applications WHERE JobPostingId = @posting", ("@posting", Guid.Parse(id))));
         }
 
         [Fact]
@@ -280,20 +306,44 @@ public class PublicEndpointsTests
 
             using var response = await client.PostAsync($"/public/job-postings/{id}/applications", form, CancellationToken.None);
 
-            Assert.False(response.IsSuccessStatusCode, response.StatusCode.ToString());
-            Assert.NotEqual(HttpStatusCode.Created, response.StatusCode);
+            Assert.InRange((int)response.StatusCode, 400, 499);
+            Assert.Equal(0, Count("SELECT COUNT(*) FROM dbo.Applications WHERE JobPostingId = @posting", ("@posting", Guid.Parse(id))));
+        }
+
+        [Theory]
+        [InlineData(PolicyNames.Agent)]
+        [InlineData(PolicyNames.Recruiter)]
+        public async Task A_token_sent_to_the_public_endpoint_does_not_change_the_audited_actor(string role)
+        {
+            var cvName = role == PolicyNames.Agent ? "backend-weak-hidden-white-text" : "backend-weak-hidden-tiny-font";
+            await EnsureCvAsync(cvName);
+            var id = await CreatePostingAsync($"Apply token posting {role}", publish: true);
+            using var client = Factory.CreateAuthenticatedClient(role);
+
+            using var response = await ApplyAsync(client, id, new { cvName });
+
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var applicationId = Query("SELECT CONVERT(nvarchar(100), Id) FROM dbo.Applications WHERE JobPostingId = @posting", ("@posting", Guid.Parse(id)));
+            Assert.Equal(("Candidate", "JobApplication created"), Assert.Single(Audit("JobApplication", $"EntityId = '{applicationId}'")));
         }
 
         [Fact]
-        public async Task Applying_needs_no_token_and_a_token_makes_no_difference()
+        public async Task Concurrent_duplicate_applications_give_one_201_and_conflicts_never_a_server_error()
         {
-            await EnsureCvAsync("backend-weak-hidden-white-text");
-            var id = await CreatePostingAsync("Apply token posting", publish: true);
-            using var client = Factory.CreateAuthenticatedClient(PolicyNames.Agent);
+            await EnsureCvAsync("data-strong-01");
+            var id = await CreatePostingAsync("Apply race posting", publish: true);
+            using var client = Factory.CreateClient();
 
-            using var response = await ApplyAsync(client, id, new { cvName = "backend-weak-hidden-white-text" });
+            var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => ApplyAsync(client, id, new { cvName = "data-strong-01" })));
 
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var statuses = responses.Select(response => response.StatusCode).ToList();
+            Assert.Single(statuses, HttpStatusCode.Created);
+            Assert.Equal(7, statuses.Count(status => status == HttpStatusCode.Conflict));
+            Assert.Equal(1, Count("SELECT COUNT(*) FROM dbo.Applications WHERE JobPostingId = @posting", ("@posting", Guid.Parse(id))));
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
         }
 
         [Fact]

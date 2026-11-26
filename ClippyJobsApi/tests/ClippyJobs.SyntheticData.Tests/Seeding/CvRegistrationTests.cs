@@ -188,11 +188,39 @@ public class CvRegistrationTests : IClassFixture<SqlServerFixture>
         document.AttachSanitized("text", CvFlags.None);
         await candidates.AddAsync(Candidate.Register(CvName.Create("race-cv"), document, second.ServiceProvider.GetRequiredService<IClock>()), CancellationToken.None);
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => second.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None));
+        var violation = await Assert.ThrowsAsync<UniqueConstraintViolationException>(() => second.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None));
+        Assert.Contains("CvName", violation.ConstraintName, StringComparison.Ordinal);
 
         Assert.Equal(1, Query("SELECT COUNT(*) FROM dbo.Candidates WHERE CvName = 'race-cv'", reader => reader.GetInt32(0)).Single());
         Assert.Equal(1, Query("SELECT COUNT(*) FROM dbo.CvDocuments d JOIN dbo.Candidates c ON c.Id = d.CandidateId WHERE c.CvName = 'race-cv'", reader => reader.GetInt32(0)).Single());
         Assert.Equal(Query("SELECT COUNT(*) FROM dbo.Candidates", reader => reader.GetInt32(0)).Single(), Query("SELECT COUNT(*) FROM dbo.CvDocuments", reader => reader.GetInt32(0)).Single());
+    }
+
+    [Fact]
+    public async Task Concurrent_registrations_of_the_same_name_give_one_success_and_one_conflict()
+    {
+        var pdf = DemoCvCatalogue.Find("backend-strong-01").Render();
+        await using var provider = BuildProvider();
+
+        async Task<Exception?> RegisterAsync()
+        {
+            await using var scope = provider.CreateAsyncScope();
+            try
+            {
+                await scope.ServiceProvider.GetRequiredService<CvRegistrationService>().RegisterAsync("concurrent-cv", pdf, CancellationToken.None);
+                return null;
+            }
+            catch (Exception exception)
+            {
+                return exception;
+            }
+        }
+
+        var outcomes = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => RegisterAsync()));
+
+        Assert.Single(outcomes, outcome => outcome is null);
+        Assert.All(outcomes.OfType<Exception>(), outcome => Assert.Equal("cv.name_taken", Assert.IsType<Core.Domain.Exceptions.ConflictException>(outcome).Code));
+        Assert.Equal(1, Query("SELECT COUNT(*) FROM dbo.Candidates WHERE CvName = 'concurrent-cv'", reader => reader.GetInt32(0)).Single());
     }
 
     [Fact]

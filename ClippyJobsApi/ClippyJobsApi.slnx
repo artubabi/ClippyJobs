@@ -13,6 +13,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/ClippyJobs.Api.IntegrationTests/ClippyJobs.Api.IntegrationTests.csproj" />
     <Project Path="tests/ClippyJobs.Core.Application.Tests/ClippyJobs.Core.Application.Tests.csproj" />
+    <Project Path="tests/ClippyJobs.Hosting.Tests/ClippyJobs.Hosting.Tests.csproj" />
     <Project Path="tests/ClippyJobs.IdentityProvider.Tests/ClippyJobs.IdentityProvider.Tests.csproj" />
     <Project Path="tests/ClippyJobs.SyntheticData.Tests/ClippyJobs.SyntheticData.Tests.csproj" />
     <Project Path="tests/ClippyJobs.TestSupport/ClippyJobs.TestSupport.csproj" />

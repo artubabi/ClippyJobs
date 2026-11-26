@@ -43,6 +43,7 @@ services:
       ASPNETCORE_HTTP_PORTS: "8080"
       ConnectionStrings__Idp: Server=mssql;Database=ClippyJobs;User Id=clippyjobs_idp;Password=${IDP_DB_PASSWORD};TrustServerCertificate=True
       Idp__Issuer: http://idp:8080/
+      ForwardedHeaders__KnownProxies__0: 172.29.250.10
       Idp__SigningKeyPem: ${IDP_SIGNING_KEY_PEM:?Set IDP_SIGNING_KEY_PEM in .env}
       Idp__Users__0__Login: ${RECRUITER_LOGIN:?Set RECRUITER_LOGIN in .env}
       Idp__Users__0__PasswordHash: ${RECRUITER_PASSWORD_HASH:?Set RECRUITER_PASSWORD_HASH in .env}
@@ -72,6 +73,7 @@ services:
       Jwt__Authority: http://idp:8080
       Jwt__Audience: clippyjobs-api
       Jwt__RequireHttpsMetadata: "false"
+      ForwardedHeaders__KnownProxies__0: 172.29.250.10
     ports:
       - "5000:8080"
     volumes:
@@ -92,6 +94,9 @@ services:
     depends_on:
       - api
       - idp
+    networks:
+      default:
+        ipv4_address: 172.29.250.10
     ports:
       - "8080:80"
     restart: unless-stopped
@@ -99,3 +104,9 @@ services:
 volumes:
   logs:
   mssql-data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.250.0/24

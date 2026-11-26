@@ -67,6 +67,18 @@ describe('ApplyComponent', () => {
     controller.expectOne('/api/public/cvs').flush([]);
   });
 
+  it('says the position is not available when it does not exist, without a retry', async () => {
+    controller
+      .expectOne('/api/public/job-postings/p-1')
+      .flush({ code: 'job_posting.not_found' }, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+    controller.match('/api/public/cvs');
+
+    expect(element.querySelector('h1')?.textContent).toContain('not available');
+    expect(element.querySelector('.load-failed')).toBeNull();
+    expect(element.querySelector('form')).toBeNull();
+  });
+
   it('names the position in the heading and explains that the CVs are demo CVs', async () => {
     await loadPage();
 
@@ -206,7 +218,7 @@ describe('ApplyComponent', () => {
   it('shows an error with retry when the page data cannot be loaded', async () => {
     controller
       .expectOne('/api/public/job-postings/p-1')
-      .flush({}, { status: 404, statusText: 'Not Found' });
+      .flush({}, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 
     controller.match('/api/public/cvs');

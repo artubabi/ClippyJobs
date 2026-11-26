@@ -131,6 +131,40 @@ public class ApplicationSeedingTests : IClassFixture<SqlServerFixture>
     }
 
     [Fact]
+    public async Task Seeding_after_a_partial_failure_adds_only_the_missing_applications()
+    {
+        await SeedAsync();
+        var before = Applications();
+        using (var connection = _database.OpenConnection())
+        {
+            using var command = new SqlCommand(
+                "DELETE TOP (3) FROM dbo.Applications WHERE JobPostingId = (SELECT Id FROM dbo.JobPostings WHERE Title = 'Backend .NET Developer')",
+                connection);
+            Assert.Equal(3, command.ExecuteNonQuery());
+        }
+
+        await SeedAsync();
+
+        Assert.Equal(before, Applications());
+    }
+
+    [Fact]
+    public async Task A_posting_that_is_no_longer_published_is_skipped_instead_of_failing_the_seeding()
+    {
+        await SeedAsync();
+        var before = Applications();
+        using (var connection = _database.OpenConnection())
+        {
+            using var command = new SqlCommand("UPDATE dbo.JobPostings SET Status = 'Closed', ClosedAt = SYSDATETIMEOFFSET() WHERE Title = 'Data Analyst'", connection);
+            command.ExecuteNonQuery();
+        }
+
+        await SeedAsync();
+
+        Assert.Equal(before, Applications());
+    }
+
+    [Fact]
     public async Task The_seeded_applications_are_audited_as_the_system()
     {
         await SeedAsync();
