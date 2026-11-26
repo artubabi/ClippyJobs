@@ -1,0 +1,226 @@
+<a class="back" [routerLink]="backUrl">{{ 'jobPostings.editor.back' | transloco }}</a>
+
+@if (loadFailed()) {
+  <app-sheet>
+    <h1>{{ 'jobPostings.editor.loadFailedTitle' | transloco }}</h1>
+    <p>{{ 'jobPostings.editor.loadFailed' | transloco }}</p>
+  </app-sheet>
+} @else if (isNew() || posting()) {
+  @let current = posting();
+  <app-sheet>
+    <h1>{{ current?.title ?? ('jobPostings.editor.newTitle' | transloco) }}</h1>
+
+    @if (current) {
+      <dl class="meta">
+        <div>
+          <dt>{{ 'jobPostings.editor.metaStatus' | transloco }}</dt>
+          <dd [class]="'status status-' + current.status.toLowerCase()">
+            {{ 'jobPostings.status.' + current.status | transloco }}
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'jobPostings.editor.metaCreated' | transloco }}</dt>
+          <dd>{{ date(current.createdAt) }}</dd>
+        </div>
+        @if (current.publishedAt) {
+          <div>
+            <dt>{{ 'jobPostings.editor.metaPublished' | transloco }}</dt>
+            <dd>{{ date(current.publishedAt) }}</dd>
+          </div>
+        }
+        @if (current.closedAt) {
+          <div>
+            <dt>{{ 'jobPostings.editor.metaClosed' | transloco }}</dt>
+            <dd>{{ date(current.closedAt) }}</dd>
+          </div>
+        }
+      </dl>
+    }
+
+    <p class="feedback" role="status">
+      @if (feedbackKey(); as key) {
+        {{ key | transloco }}
+      }
+    </p>
+
+    @if (readOnly()) {
+      <p class="note">{{ 'jobPostings.editor.closedNote' | transloco }}</p>
+    }
+
+    <form [formGroup]="postingForm" (ngSubmit)="save()" novalidate>
+      <div class="field" [class.invalid]="postingError('title')">
+        <label for="title">{{ 'jobPostings.editor.titleLabel' | transloco }}</label>
+        <input
+          id="title"
+          type="text"
+          formControlName="title"
+          [attr.maxlength]="limits.title"
+          [attr.aria-invalid]="postingError('title') ? 'true' : null"
+          [attr.aria-describedby]="postingError('title') ? 'title-error' : null"
+        />
+        @if (postingError('title'); as key) {
+          <p class="field-error" id="title-error">{{ key | transloco }}</p>
+        }
+      </div>
+
+      <div class="field" [class.invalid]="postingError('description')">
+        <label for="description">{{ 'jobPostings.editor.descriptionLabel' | transloco }}</label>
+        <textarea
+          id="description"
+          formControlName="description"
+          [attr.maxlength]="limits.description"
+          [attr.aria-invalid]="postingError('description') ? 'true' : null"
+          [attr.aria-describedby]="postingError('description') ? 'description-error' : null"
+        ></textarea>
+        @if (postingError('description'); as key) {
+          <p class="field-error" id="description-error">{{ key | transloco }}</p>
+        }
+      </div>
+
+      @if (!readOnly()) {
+        <div class="actions">
+          <button type="submit" class="button" [disabled]="busy()">
+            {{ (isNew() ? 'jobPostings.editor.create' : 'jobPostings.editor.save') | transloco }}
+          </button>
+          @if (showPublish()) {
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="busy() || !canPublish()"
+              [attr.aria-describedby]="actionHintKey() ? 'action-hint' : null"
+              (click)="publish()"
+            >
+              {{ 'jobPostings.editor.publish' | transloco }}
+            </button>
+          }
+          @if (showClose()) {
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="busy() || !canClose()"
+              [attr.aria-describedby]="actionHintKey() ? 'action-hint' : null"
+              (click)="close()"
+            >
+              {{ 'jobPostings.editor.close' | transloco }}
+            </button>
+          }
+        </div>
+        @if (actionHintKey(); as key) {
+          <p class="hint" id="action-hint">{{ key | transloco }}</p>
+        }
+      }
+    </form>
+
+    <section class="requirements" aria-labelledby="requirements-title">
+      <h2 id="requirements-title">{{ 'jobPostings.requirements.title' | transloco }}</h2>
+
+      @if (current) {
+        @if (current.requirements.length > 0) {
+          <ul class="requirement-list">
+            @for (requirement of current.requirements; track requirement.id) {
+              <li>
+                <div class="requirement-text">
+                  <p>{{ requirement.description }}</p>
+                  <p class="requirement-meta">
+                    <span [class]="'kind kind-' + requirement.kind.toLowerCase()">{{
+                      'jobPostings.kind.' + requirement.kind | transloco
+                    }}</span>
+                    <span>{{
+                      'jobPostings.requirements.weightValue'
+                        | transloco: { weight: requirement.weight }
+                    }}</span>
+                  </p>
+                </div>
+                @if (!readOnly()) {
+                  <button
+                    type="button"
+                    class="link"
+                    [disabled]="busy() || !canRemove(requirement)"
+                    [attr.aria-label]="
+                      'jobPostings.requirements.removeLabel'
+                        | transloco: { description: requirement.description }
+                    "
+                    (click)="removeRequirement(requirement)"
+                  >
+                    {{ 'jobPostings.requirements.remove' | transloco }}
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+          @if (onlyMandatoryIsLast()) {
+            <p class="hint">{{ 'jobPostings.requirements.lastMandatoryHint' | transloco }}</p>
+          }
+        } @else {
+          <p class="hint">{{ 'jobPostings.requirements.empty' | transloco }}</p>
+        }
+
+        @if (!readOnly()) {
+          <form
+            class="add-requirement"
+            [formGroup]="requirementForm"
+            (ngSubmit)="addRequirement()"
+            novalidate
+          >
+            <div class="field" [class.invalid]="requirementError('description')">
+              <label for="requirement-description">{{
+                'jobPostings.requirements.descriptionLabel' | transloco
+              }}</label>
+              <input
+                id="requirement-description"
+                type="text"
+                formControlName="description"
+                [attr.maxlength]="limits.requirementDescription"
+                [attr.aria-invalid]="requirementError('description') ? 'true' : null"
+                [attr.aria-describedby]="
+                  requirementError('description') ? 'requirement-description-error' : null
+                "
+              />
+              @if (requirementError('description'); as key) {
+                <p class="field-error" id="requirement-description-error">
+                  {{ key | transloco }}
+                </p>
+              }
+            </div>
+
+            <div class="row">
+              <div class="field" [class.invalid]="requirementError('kind')">
+                <label for="requirement-kind">{{
+                  'jobPostings.requirements.kindLabel' | transloco
+                }}</label>
+                <select id="requirement-kind" formControlName="kind">
+                  @for (kind of kinds; track kind) {
+                    <option [value]="kind">{{ 'jobPostings.kind.' + kind | transloco }}</option>
+                  }
+                </select>
+                @if (requirementError('kind'); as key) {
+                  <p class="field-error">{{ key | transloco }}</p>
+                }
+              </div>
+
+              <div class="field" [class.invalid]="requirementError('weight')">
+                <label for="requirement-weight">{{
+                  'jobPostings.requirements.weightLabel' | transloco
+                }}</label>
+                <select id="requirement-weight" formControlName="weight">
+                  @for (weight of weights; track weight) {
+                    <option [ngValue]="weight">{{ weight }}</option>
+                  }
+                </select>
+                @if (requirementError('weight'); as key) {
+                  <p class="field-error">{{ key | transloco }}</p>
+                }
+              </div>
+            </div>
+
+            <button type="submit" class="button secondary" [disabled]="busy()">
+              {{ 'jobPostings.requirements.add' | transloco }}
+            </button>
+          </form>
+        }
+      } @else {
+        <p class="hint">{{ 'jobPostings.editor.saveFirst' | transloco }}</p>
+      }
+    </section>
+  </app-sheet>
+}

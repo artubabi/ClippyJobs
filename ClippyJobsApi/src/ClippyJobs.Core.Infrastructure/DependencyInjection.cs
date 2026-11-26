@@ -1,5 +1,6 @@
 using ClippyJobs.Core.Domain.Abstractions;
 using ClippyJobs.Core.Domain.Auditing;
+using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Infrastructure.Auditing;
 using ClippyJobs.Core.Infrastructure.Persistence;
 using ClippyJobs.Core.Infrastructure.Time;
@@ -24,6 +25,7 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<ClippyJobsDbContext>());
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
+        services.AddScoped<IJobPostingRepository, JobPostingRepository>();
 
         return services;
     }

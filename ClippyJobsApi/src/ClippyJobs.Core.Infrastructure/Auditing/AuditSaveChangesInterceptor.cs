@@ -5,6 +5,7 @@ using ClippyJobs.Hosting.Correlation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace ClippyJobs.Core.Infrastructure.Auditing;
 
@@ -14,6 +15,15 @@ public sealed class AuditSaveChangesInterceptor(
     IClock clock) : SaveChangesInterceptor
 {
     private const int MaxValueLength = 100;
+
+    private sealed record AggregateKey(Type Type, string Id);
+
+    private sealed class AggregateChange(string? reason)
+    {
+        public string? Reason { get; set; } = reason;
+
+        public List<string> Descriptions { get; } = [];
+    }
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -33,25 +43,63 @@ public sealed class AuditSaveChangesInterceptor(
     private static string Truncate(string text, int maxLength) =>
         text.Length <= maxLength ? text : text[..(maxLength - 1)] + "…";
 
-    private static string DescribeChange(EntityEntry entry) => entry.State switch
-    {
-        EntityState.Added => $"{entry.Metadata.ClrType.Name} created",
-        EntityState.Deleted => $"{entry.Metadata.ClrType.Name} deleted",
-        _ => string.Join("; ", entry.Properties.Where(p => p.IsModified).Select(p =>
-            $"{entry.Metadata.ClrType.Name}.{p.Metadata.Name}: {FormatValue(p.OriginalValue)} → {FormatValue(p.CurrentValue)}")),
-    };
-
     private static string FormatValue(object? value) => value switch
     {
         null => "null",
         byte[] bytes => $"<{bytes.Length} bytes>",
         string text => Truncate(text, MaxValueLength),
+        DateTimeOffset timestamp => timestamp.ToString("O", CultureInfo.InvariantCulture),
         IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
         _ => Truncate(value.ToString() ?? string.Empty, MaxValueLength),
     };
 
-    private static string EntityIdOf(EntityEntry entry) =>
-        string.Join(",", entry.Metadata.FindPrimaryKey()!.Properties.Select(p => entry.Property(p.Name).CurrentValue));
+    private static string KeyOf(EntityEntry entry, IKey key) =>
+        string.Join(",", key.Properties.Select(property => entry.Property(property.Name).CurrentValue));
+
+    private static string DescribeRoot(EntityEntry entry) => entry.State switch
+    {
+        EntityState.Added => $"{entry.Metadata.ClrType.Name} created",
+        EntityState.Deleted => $"{entry.Metadata.ClrType.Name} deleted",
+        _ => DescribeModifiedProperties(entry, $"{entry.Metadata.ClrType.Name}."),
+    };
+
+    private static string DescribeMember(EntityEntry entry)
+    {
+        var typeName = entry.Metadata.ClrType.Name;
+        return entry.State switch
+        {
+            EntityState.Added => $"{typeName} added: {DescribeValues(entry)}",
+            EntityState.Deleted => $"{typeName} removed: {DescribeValues(entry)}",
+            _ => DescribeModifiedProperties(entry, $"{typeName}."),
+        };
+    }
+
+    private static string DescribeModifiedProperties(EntityEntry entry, string prefix) =>
+        string.Join("; ", entry.Properties.Where(property => property.IsModified).Select(property =>
+            $"{prefix}{property.Metadata.Name}: {FormatValue(property.OriginalValue)} → {FormatValue(property.CurrentValue)}"));
+
+    private static string DescribeValues(EntityEntry entry) =>
+        string.Join(", ", entry.Properties
+            .Where(property => !property.Metadata.IsPrimaryKey() && !property.Metadata.IsForeignKey())
+            .Select(property => $"{property.Metadata.Name}={FormatValue(property.CurrentValue)}"));
+
+    private static (AggregateKey Key, EntityEntry? Root)? FindRoot(DbContext context, EntityEntry member)
+    {
+        foreach (var foreignKey in member.Metadata.GetForeignKeys())
+        {
+            if (!typeof(IAggregateRoot).IsAssignableFrom(foreignKey.PrincipalEntityType.ClrType))
+            {
+                continue;
+            }
+
+            var rootId = string.Join(",", foreignKey.Properties.Select(property => member.Property(property.Name).CurrentValue));
+            var root = context.ChangeTracker.Entries().FirstOrDefault(candidate =>
+                candidate.Metadata == foreignKey.PrincipalEntityType && KeyOf(candidate, foreignKey.PrincipalKey) == rootId);
+            return (new AggregateKey(foreignKey.PrincipalEntityType.ClrType, rootId), root);
+        }
+
+        return null;
+    }
 
     private void AddAuditEntries(DbContext? context)
     {
@@ -62,25 +110,56 @@ public sealed class AuditSaveChangesInterceptor(
 
         context.ChangeTracker.DetectChanges();
 
-        var changedAggregates = context.ChangeTracker.Entries()
-            .Where(e => e.Entity is IAggregateRoot && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+        var changed = context.ChangeTracker.Entries()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .ToList();
+
+        var changes = new Dictionary<AggregateKey, AggregateChange>();
+
+        foreach (var entry in changed.Where(entry => entry.Entity is IAggregateRoot))
+        {
+            var key = new AggregateKey(entry.Metadata.ClrType, KeyOf(entry, entry.Metadata.FindPrimaryKey()!));
+            Record(changes, key, entry, DescribeRoot(entry));
+        }
+
+        foreach (var entry in changed.Where(entry => entry.Entity is IAggregateMember))
+        {
+            if (FindRoot(context, entry) is var (key, root))
+            {
+                Record(changes, key, root, DescribeMember(entry));
+            }
+        }
 
         var actor = actorAccessor.Current;
         var correlationId = correlationIdAccessor.CorrelationId;
         var now = clock.UtcNow;
 
-        foreach (var entry in changedAggregates)
+        foreach (var (key, change) in changes.Where(pair => pair.Value.Descriptions.Count > 0))
         {
-            var reason = (entry.Entity as IHasAuditReason)?.AuditReason;
             context.Set<AuditLogEntry>().Add(AuditLogEntry.Create(
                 actor,
-                Truncate(DescribeChange(entry), AuditLimits.Action),
-                entry.Metadata.ClrType.Name,
-                EntityIdOf(entry),
-                reason is null ? null : Truncate(reason, AuditLimits.Reason),
+                Truncate(string.Join("; ", change.Descriptions), AuditLimits.Action),
+                key.Type.Name,
+                key.Id,
+                change.Reason is null ? null : Truncate(change.Reason, AuditLimits.Reason),
                 correlationId,
                 now));
+        }
+    }
+
+    private static void Record(Dictionary<AggregateKey, AggregateChange> changes, AggregateKey key, EntityEntry? root, string description)
+    {
+        var reason = (root?.Entity as IHasAuditReason)?.AuditReason;
+        if (!changes.TryGetValue(key, out var change))
+        {
+            change = new AggregateChange(reason);
+            changes[key] = change;
+        }
+
+        change.Reason ??= reason;
+        if (description.Length > 0)
+        {
+            change.Descriptions.Add(description);
         }
     }
 }

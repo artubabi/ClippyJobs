@@ -34,6 +34,13 @@ public class AuditInterceptorTests : IAsyncLifetime
                     Name NVARCHAR(200) NOT NULL,
                     AuditReason NVARCHAR(200) NULL
                 );
+            IF OBJECT_ID('dbo.TestChildren') IS NULL
+                CREATE TABLE dbo.TestChildren
+                (
+                    Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+                    TestAggregateId UNIQUEIDENTIFIER NOT NULL,
+                    Label NVARCHAR(200) NOT NULL
+                );
             """,
             connection);
         command.ExecuteNonQuery();
@@ -144,6 +151,92 @@ public class AuditInterceptorTests : IAsyncLifetime
         Assert.Empty(await LoadEntriesAsync(duplicate.Id));
     }
 
+    [Fact]
+    public async Task Adding_a_child_is_audited_under_its_unchanged_aggregate()
+    {
+        var aggregate = await SaveNewAggregateAsync("Parent");
+        _actor.Current = Actor.Recruiter;
+
+        await using (var context = CreateContext())
+        {
+            var loaded = await context.TestAggregates.Include(a => a.Children).SingleAsync(a => a.Id == aggregate.Id);
+            loaded.AddChild("first child");
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+
+        var entries = await LoadEntriesAsync(aggregate.Id);
+        var entry = Assert.Single(entries, e => e.Actor == Actor.Recruiter);
+        Assert.Equal(nameof(TestAggregate), entry.EntityType);
+        Assert.Equal("TestChild added: Label=first child", entry.Action);
+    }
+
+    [Fact]
+    public async Task Removing_a_child_is_audited_under_its_aggregate()
+    {
+        var aggregate = await SaveNewAggregateAsync("Parent");
+        await using (var context = CreateContext())
+        {
+            var loaded = await context.TestAggregates.Include(a => a.Children).SingleAsync(a => a.Id == aggregate.Id);
+            loaded.AddChild("to remove");
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+
+        _actor.Current = Actor.Agent;
+        await using (var context = CreateContext())
+        {
+            var loaded = await context.TestAggregates.Include(a => a.Children).SingleAsync(a => a.Id == aggregate.Id);
+            loaded.RemoveChild(loaded.Children.Single().Id);
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+
+        var entry = Assert.Single(await LoadEntriesAsync(aggregate.Id), e => e.Actor == Actor.Agent);
+        Assert.Equal("TestChild removed: Label=to remove", entry.Action);
+    }
+
+    [Fact]
+    public async Task Modifying_a_child_is_audited_with_the_changed_property()
+    {
+        _actor.Current = Actor.Candidate;
+        var aggregate = await SaveNewAggregateAsync("Parent");
+        await using (var context = CreateContext())
+        {
+            var loaded = await context.TestAggregates.Include(a => a.Children).SingleAsync(a => a.Id == aggregate.Id);
+            loaded.AddChild("old label");
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+
+        _actor.Current = Actor.System;
+        await using (var context = CreateContext())
+        {
+            var loaded = await context.TestAggregates.Include(a => a.Children).SingleAsync(a => a.Id == aggregate.Id);
+            loaded.Children.Single().Relabel("new label");
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+
+        var entry = Assert.Single(await LoadEntriesAsync(aggregate.Id), e => e.Actor == Actor.System);
+        Assert.Equal("TestChild.Label: old label → new label", entry.Action);
+    }
+
+    [Fact]
+    public async Task Changes_to_an_aggregate_and_its_children_in_one_save_produce_one_entry()
+    {
+        var aggregate = await SaveNewAggregateAsync("Parent");
+        _actor.Current = Actor.Recruiter;
+
+        await using (var context = CreateContext())
+        {
+            var loaded = await context.TestAggregates.Include(a => a.Children).SingleAsync(a => a.Id == aggregate.Id);
+            loaded.Rename("Renamed", "because");
+            loaded.AddChild("child");
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+
+        var entry = Assert.Single(await LoadEntriesAsync(aggregate.Id), e => e.Actor == Actor.Recruiter);
+        Assert.Contains("TestAggregate.Name: Parent → Renamed", entry.Action, StringComparison.Ordinal);
+        Assert.Contains("TestChild added: Label=child", entry.Action, StringComparison.Ordinal);
+        Assert.Equal("because", entry.Reason);
+    }
+
     private async Task<TestAggregate> SaveNewAggregateAsync(string name, string? code = null)
     {
         var aggregate = new TestAggregate(code ?? "code-" + Guid.NewGuid(), name);
@@ -185,8 +278,32 @@ public class AuditInterceptorTests : IAsyncLifetime
         public DateTimeOffset UtcNow { get; } = new(2026, 11, 26, 12, 0, 0, TimeSpan.Zero);
     }
 
+    private sealed class TestChild : Entity<Guid>, IAggregateMember
+    {
+        private TestChild()
+            : base(Guid.Empty)
+        {
+            Label = string.Empty;
+        }
+
+        public TestChild(Guid testAggregateId, string label)
+            : base(Guid.NewGuid())
+        {
+            TestAggregateId = testAggregateId;
+            Label = label;
+        }
+
+        public Guid TestAggregateId { get; private set; }
+
+        public string Label { get; private set; }
+
+        public void Relabel(string label) => Label = label;
+    }
+
     private sealed class TestAggregate : Entity<Guid>, IAggregateRoot, IHasAuditReason
     {
+        private readonly List<TestChild> _children = [];
+
         private TestAggregate()
             : base(Guid.Empty)
         {
@@ -207,6 +324,12 @@ public class AuditInterceptorTests : IAsyncLifetime
 
         public string? AuditReason { get; private set; }
 
+        public IReadOnlyCollection<TestChild> Children => _children;
+
+        public void AddChild(string label) => _children.Add(new TestChild(Id, label));
+
+        public void RemoveChild(Guid id) => _children.RemoveAll(child => child.Id == id);
+
         public void Rename(string name, string reason)
         {
             Name = name;
@@ -225,6 +348,13 @@ public class AuditInterceptorTests : IAsyncLifetime
             {
                 builder.ToTable("TestAggregates");
                 builder.Property(a => a.Id).ValueGeneratedNever();
+                builder.HasMany(a => a.Children).WithOne().HasForeignKey(c => c.TestAggregateId);
+                builder.Navigation(a => a.Children).UsePropertyAccessMode(PropertyAccessMode.Field);
+            });
+            modelBuilder.Entity<TestChild>(builder =>
+            {
+                builder.ToTable("TestChildren");
+                builder.Property(c => c.Id).ValueGeneratedNever();
             });
         }
     }

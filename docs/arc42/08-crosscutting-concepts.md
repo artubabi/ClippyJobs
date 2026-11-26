@@ -141,7 +141,7 @@ An application is created in stage `New` when a candidate applies. Every transit
 
 The general conventions are listed in [2.4](02-architecture-constraints.md#24-conventions). In addition:
 
-- **Aggregates:** `JobPosting` (with requirements), `Candidate` (with CV), `Application`, `ScreeningRun` (with assessments and proposal), `FairnessAuditRun`. One repository per aggregate. Collections are exposed as `IReadOnlyCollection`, and private fields are mapped with EF backing fields.
+- **Aggregates:** `JobPosting` (with requirements, marked `IAggregateMember`), `Candidate` (with CV), `Application`, `ScreeningRun` (with assessments and proposal), `FairnessAuditRun`. One repository per aggregate. Collections are exposed as `IReadOnlyCollection`, and private fields are mapped with EF backing fields.
 - **Errors:** invariant violations throw `FriendlyException` with a stable code ([8.7](#87-error-handling)).
 - **Time:** only through `IClock`.
 
@@ -357,7 +357,7 @@ The audit trail (F8) is written **automatically** by `AuditSaveChangesIntercepto
   - **actor**: from `ICurrentActorAccessor`, i.e. `Recruiter` or `Agent` from the token's role, `Candidate` for anonymous public requests, `System` for the seeder, the fairness audit and background services,
   - **reason**: from entities that implement `IHasAuditReason` (e.g. the rejection reason stored on `Application`),
   - **CorrelationId** and the timestamp from `IClock`.
-- Only entities implementing `IAggregateRoot` are audited. For a modified aggregate the action lists every changed property as `Type.Property: old → new`. Long strings are truncated and binary values are shown as their size, so CV content does not end up in the audit table.
+- Only aggregates are audited, and there is one entry per aggregate and save. Entities implementing `IAggregateRoot` are audited directly. Child entities that implement `IAggregateMember` (e.g. `JobRequirement`) are audited under their aggregate root through the foreign key, even when the root itself did not change (`JobRequirement added: Description=…, Kind=…`, `JobRequirement removed: …`). For a modified entity the action lists every changed property as `Type.Property: old → new`, and timestamps are written in ISO 8601. Long strings are truncated and binary values are shown as their size, so CV content does not end up in the audit table.
 - The actor is taken from the role claim (`Recruiter`, `Agent`), `Candidate` is used for requests without one and `System` when there is no HTTP request.
 - The entries are saved in the same transaction as the change.
 - `AuditLogEntry` itself is append-only and is never audited.

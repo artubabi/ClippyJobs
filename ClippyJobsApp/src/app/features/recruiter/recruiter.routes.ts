@@ -24,7 +24,11 @@ export const RECRUITER_ROUTES: Routes = [
     component: RecruiterLayoutComponent,
     children: [
       placeholderRoute('', 'recruiter.title', 'placeholders.dashboard'),
-      placeholderRoute('job-postings', 'recruiter.nav.jobPostings', 'placeholders.jobPostings'),
+      {
+        path: 'job-postings',
+        loadChildren: () =>
+          import('./job-postings/job-postings.routes').then((m) => m.JOB_POSTINGS_ROUTES),
+      },
       placeholderRoute('pipeline', 'recruiter.nav.pipeline', 'placeholders.pipeline'),
       placeholderRoute('screening', 'recruiter.nav.screening', 'placeholders.screening'),
       placeholderRoute(
