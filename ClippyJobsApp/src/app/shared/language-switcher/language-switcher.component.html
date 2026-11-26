@@ -1,0 +1,14 @@
+<div class="switcher" role="group" [attr.aria-label]="'language.label' | transloco">
+  @for (language of languageService.languages; track language) {
+    <button
+      type="button"
+      [class.active]="language === languageService.active()"
+      [attr.aria-pressed]="language === languageService.active()"
+      [attr.lang]="language"
+      [attr.title]="'language.' + language | transloco"
+      (click)="languageService.use(language)"
+    >
+      {{ language.toUpperCase() }}
+    </button>
+  }
+</div>

@@ -1,0 +1,23 @@
+.switcher {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+button {
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-ink);
+  }
+
+  &.active {
+    background: var(--highlighter);
+    color: var(--color-ink);
+  }
+}

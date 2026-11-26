@@ -1,0 +1,31 @@
+import { Route, Routes } from '@angular/router';
+import { RecruiterLayoutComponent } from './recruiter-layout/recruiter-layout.component';
+
+function placeholderRoute(path: string, titleKey: string, descriptionKey: string): Route {
+  return {
+    path,
+    loadComponent: () =>
+      import('../../shared/placeholder-page/placeholder-page.component').then(
+        (m) => m.PlaceholderPageComponent,
+      ),
+    data: { titleKey, descriptionKey },
+  };
+}
+
+export const RECRUITER_ROUTES: Routes = [
+  {
+    path: '',
+    component: RecruiterLayoutComponent,
+    children: [
+      placeholderRoute('', 'recruiter.title', 'placeholders.dashboard'),
+      placeholderRoute('job-postings', 'recruiter.nav.jobPostings', 'placeholders.jobPostings'),
+      placeholderRoute('pipeline', 'recruiter.nav.pipeline', 'placeholders.pipeline'),
+      placeholderRoute('screening', 'recruiter.nav.screening', 'placeholders.screening'),
+      placeholderRoute(
+        'fairness-audits',
+        'recruiter.nav.fairnessAudits',
+        'placeholders.fairnessAudits',
+      ),
+    ],
+  },
+];

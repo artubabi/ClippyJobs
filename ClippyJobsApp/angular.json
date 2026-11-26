@@ -30,7 +30,10 @@
                 "input": "public"
               }
             ],
-            "styles": ["src/styles.scss"]
+            "styles": [
+              "node_modules/@fontsource-variable/atkinson-hyperlegible-next/index.css",
+              "src/styles.scss"
+            ]
           },
           "configurations": {
             "production": {
@@ -66,7 +69,10 @@
               "buildTarget": "clippy-jobs-app:build:development"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test"

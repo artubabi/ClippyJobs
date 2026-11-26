@@ -26,7 +26,7 @@ The Angular app has two shells, a public careers area and a recruiter area. It h
 2. Routes (`app.routes.ts`):
    - `''` → redirect to `careers`,
    - `careers` → `PublicLayoutComponent` with lazy child routes (placeholder page),
-   - `recruiter` → `RecruiterLayoutComponent` with lazy child routes (placeholder dashboard), guarded in task 06,
+   - `recruiter` → `RecruiterLayoutComponent` with lazy child routes (placeholder dashboard and one placeholder page per navigation entry, so the side navigation has no dead links), guarded in task 06,
    - `**` → not-found page.
 3. **Translations** with Transloco (`@jsverse/transloco`, MIT):
    - `public/i18n/en.json` and `public/i18n/pl.json`. Every visible text is a key, with no hard-coded UI strings in templates.
@@ -38,15 +38,16 @@ The Angular app has two shells, a public careers area and a recruiter area. It h
 5. `core/http/`:
    - `ProblemDetails` interface (`title`, `status`, `code`, `correlationId`, `errors`),
    - `errorInterceptor` (functional `HttpInterceptorFn`): translates `errors.<code>` and passes the message to a `NotificationService` (toast or banner). A missing key, a `500` or a network error shows `errors.unexpected_error` with the `correlationId`. Field errors (`errors`) are exposed so forms can show them next to the fields.
+   - `correlationIdInterceptor` adds an `X-Correlation-Id` (UUID) to `/api` and `/idp` requests, so a network error without a response body can still show a reference ([arc42 8.7](../../arc42/08-crosscutting-concepts.md#87-error-handling)). The error interceptor only handles these backend URLs (so a failing translation file cannot loop),
    - `provideHttpClient(withInterceptors([...]))` in `app.config.ts`.
 6. API base URL: relative `/api` (nginx proxy). For `ng serve`, add `proxy.conf.json` mapping `/api` → `http://localhost:5000` with the prefix rewritten, and `/idp` → `http://localhost:5001`.
 7. Accessibility basics: semantic landmarks, focus-visible styles, `lang` attribute updated on language change.
 
 ## Acceptance Criteria
-- [ ] `/careers` and `/recruiter` render their layouts, and unknown routes show the not-found page.
-- [ ] Switching the language changes all visible texts, and the choice survives a reload.
-- [ ] A failed HTTP call shows the translated message for its code. An unknown code or a 500 shows "Something went wrong" / "Coś poszło nie tak" with the correlation id.
-- [ ] Lint, type checking and tests pass in CI.
+- [x] `/careers` and `/recruiter` render their layouts, and unknown routes show the not-found page.
+- [x] Switching the language changes all visible texts, and the choice survives a reload.
+- [x] A failed HTTP call shows the translated message for its code. An unknown code or a 500 shows "Something went wrong" / "Coś poszło nie tak" with the correlation id.
+- [x] Lint, type checking and tests pass in CI.
 
 ## Tests
 - Component tests for both layouts, the language switcher and the not-found page.

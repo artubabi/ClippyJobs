@@ -1,0 +1,13 @@
+<header class="bar">
+  <app-brand link="/careers" />
+  <app-language-switcher />
+</header>
+<main>
+  <app-sheet>
+    <h1>{{ 'notFound.title' | transloco }}</h1>
+    <p>{{ 'notFound.message' | transloco }}</p>
+    <p>
+      <a routerLink="/careers">{{ 'notFound.backToCareers' | transloco }}</a>
+    </p>
+  </app-sheet>
+</main>

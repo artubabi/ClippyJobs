@@ -1,0 +1,58 @@
+{
+  "app": {
+    "name": "ClippyJobs"
+  },
+  "common": {
+    "comingSoon": "Wkrótce.",
+    "dismiss": "Zamknij",
+    "correlationId": "Numer referencyjny: {{ id }}"
+  },
+  "language": {
+    "label": "Język",
+    "en": "English",
+    "pl": "Polski"
+  },
+  "careers": {
+    "nav": {
+      "label": "Kariera",
+      "openPositions": "Otwarte stanowiska"
+    }
+  },
+  "recruiter": {
+    "title": "Panel rekrutera",
+    "nav": {
+      "label": "Nawigacja rekrutera",
+      "jobPostings": "Ogłoszenia",
+      "pipeline": "Proces rekrutacji",
+      "screening": "Selekcja",
+      "fairnessAudits": "Audyty uczciwości"
+    }
+  },
+  "notFound": {
+    "title": "Nie znaleziono strony",
+    "message": "Ten adres nie prowadzi do żadnej strony. Sprawdź link i spróbuj ponownie.",
+    "backToCareers": "Wróć do otwartych stanowisk"
+  },
+  "placeholders": {
+    "openPositions": "Tutaj pojawią się ogłoszenia, na które można aplikować.",
+    "dashboard": "Ogłoszenia, kandydaci i wyniki selekcji będą dostępne w jednym miejscu.",
+    "jobPostings": "Twórz, edytuj i publikuj ogłoszenia o pracę.",
+    "pipeline": "Śledź każdą aplikację od pierwszego kontaktu do decyzji.",
+    "screening": "Pozwól asystentowi ocenić CV, a potem przejrzyj jego listę kandydatów.",
+    "fairnessAudits": "Sprawdź, czy selekcja traktuje kandydatów równo."
+  },
+  "notifications": {
+    "label": "Powiadomienia"
+  },
+  "errors": {
+    "unexpected_error": "Coś poszło nie tak",
+    "validation_failed": "Część wprowadzonych danych jest nieprawidłowa",
+    "rate_limit": {
+      "exceeded": "Zbyt wiele żądań. Spróbuj ponownie później."
+    },
+    "auth": {
+      "unauthenticated": "Zaloguj się, aby kontynuować",
+      "forbidden": "Nie masz uprawnień do tej operacji"
+    }
+  }
+}

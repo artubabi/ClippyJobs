@@ -1,0 +1,19 @@
+<header class="header">
+  <app-brand link="/recruiter" />
+  <span class="title">{{ 'recruiter.title' | transloco }}</span>
+  <app-language-switcher />
+</header>
+<div class="body">
+  <nav [attr.aria-label]="'recruiter.nav.label' | transloco">
+    <ul>
+      @for (item of navigation; track item.path) {
+        <li>
+          <a [routerLink]="item.path" routerLinkActive="active">{{ item.labelKey | transloco }}</a>
+        </li>
+      }
+    </ul>
+  </nav>
+  <main>
+    <router-outlet />
+  </main>
+</div>
