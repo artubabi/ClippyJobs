@@ -45,7 +45,41 @@ describe('routes', () => {
     await harness.navigateByUrl('/careers');
 
     expect(text('app-public-layout header')).toContain('ClippyJobs');
-    expect(text('app-public-layout h1')).toBe('Open positions');
+    expect(text('app-public-layout app-careers-list h1')).toBe('Open positions');
+    TestBed.inject(HttpTestingController).expectOne('/api/public/job-postings');
+  });
+
+  it('renders the posting page under /careers/:id and loads the posting', async () => {
+    await harness.navigateByUrl('/careers/abc-123');
+
+    TestBed.inject(HttpTestingController).expectOne('/api/public/job-postings/abc-123');
+    expect(
+      (harness.routeNativeElement as HTMLElement).querySelector('app-posting-detail'),
+    ).not.toBeNull();
+  });
+
+  it('renders the apply page under /careers/:id/apply and loads the posting and the CVs', async () => {
+    await harness.navigateByUrl('/careers/abc-123/apply');
+
+    const controller = TestBed.inject(HttpTestingController);
+    controller.expectOne('/api/public/job-postings/abc-123');
+    controller.expectOne('/api/public/cvs');
+    expect((harness.routeNativeElement as HTMLElement).querySelector('app-apply')).not.toBeNull();
+  });
+
+  it('sends a visitor who opens the success page directly back to the posting', async () => {
+    await harness.navigateByUrl('/careers/abc-123/apply/done');
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/careers/abc-123');
+    TestBed.inject(HttpTestingController).expectOne('/api/public/job-postings/abc-123');
+  });
+
+  it('keeps the open positions navigation entry active on the posting page', async () => {
+    await harness.navigateByUrl('/careers/abc-123');
+
+    expect(text('app-public-layout nav a.active')).toBe('Open positions');
+    TestBed.inject(HttpTestingController).expectOne('/api/public/job-postings/abc-123');
   });
 
   it('renders the recruiter layout with its dashboard under /recruiter', async () => {
@@ -93,7 +127,7 @@ describe('routes', () => {
     expect(text('app-recruiter-layout nav a.active')).toBe('Job postings');
   });
 
-  it.each(['/unknown', '/careers/unknown', '/recruiter/unknown'])(
+  it.each(['/unknown', '/careers/a/b/c/d', '/recruiter/unknown'])(
     'shows the not-found page for %s',
     async (url) => {
       await harness.navigateByUrl(url);

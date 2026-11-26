@@ -1,6 +1,6 @@
 namespace ClippyJobs.Api.IntegrationTests;
 
-// Serial on purpose: Serilog request logging writes to the static Log.Logger, which parallel hosts would overwrite
+// Serial on purpose: all tests share one database
 [CollectionDefinition(Name)]
 public sealed class ApiHostDefinition : ICollectionFixture<ClippyJobsApiFactory>
 {

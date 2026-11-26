@@ -16,6 +16,44 @@
     "nav": {
       "label": "Kariera",
       "openPositions": "Otwarte stanowiska"
+    },
+    "list": {
+      "title": "Otwarte stanowiska",
+      "intro": "Wybierz stanowisko, przeczytaj, kogo szukamy, i zaaplikuj z jednym z demonstracyjnych CV.",
+      "loading": "Wczytywanie stanowisk…",
+      "loadFailed": "Nie udało się wczytać otwartych stanowisk.",
+      "retry": "Spróbuj ponownie",
+      "emptyTitle": "Aktualnie brak otwartych stanowisk",
+      "emptyText": "Nowe oferty pojawiają się tutaj zaraz po publikacji. Zajrzyj wkrótce."
+    },
+    "detail": {
+      "back": "Wszystkie otwarte stanowiska",
+      "mustHave": "Wymagane",
+      "niceToHave": "Mile widziane",
+      "apply": "Aplikuj na to stanowisko",
+      "loading": "Wczytywanie stanowiska…",
+      "notAvailableTitle": "To stanowisko jest niedostępne",
+      "notAvailableText": "Być może zostało zamknięte. Zobacz stanowiska, które są teraz otwarte."
+    },
+    "apply": {
+      "back": "Wróć do stanowiska",
+      "title": "Aplikuj na stanowisko: {{ title }}",
+      "intro": "To demo, więc nie przesyłasz pliku ani danych osobowych. Wybierz jedno z przygotowanych CV, a aplikacja zostanie wysłana razem z nim.",
+      "cvLabel": "CV",
+      "cvPlaceholder": "Wybierz CV",
+      "cvHint": "Nazwa pokazuje stanowisko i to, jak dobrze profil do niego pasuje, na przykład backend-strong-01.",
+      "submit": "Wyślij aplikację",
+      "submitting": "Wysyłanie…",
+      "loadFailed": "Nie udało się wczytać listy CV.",
+      "retry": "Spróbuj ponownie"
+    },
+    "done": {
+      "title": "Aplikacja wysłana",
+      "lead": "Twoja aplikacja na stanowisko {{ title }} została przyjęta.",
+      "leadWithoutTitle": "Twoja aplikacja została przyjęta.",
+      "referenceLabel": "Numer referencyjny",
+      "note": "Podaj ten numer, jeśli będziesz mieć pytanie dotyczące swojej aplikacji.",
+      "back": "Wróć do otwartych stanowisk"
     }
   },
   "recruiter": {
@@ -45,7 +83,6 @@
     "backToCareers": "Wróć do otwartych stanowisk"
   },
   "placeholders": {
-    "openPositions": "Tutaj pojawią się ogłoszenia, na które można aplikować.",
     "dashboard": "Ogłoszenia, kandydaci i wyniki selekcji będą dostępne w jednym miejscu.",
     "jobPostings": "Twórz, edytuj i publikuj ogłoszenia o pracę.",
     "pipeline": "Śledź każdą aplikację od pierwszego kontaktu do decyzji.",
@@ -83,7 +120,12 @@
       "timeout": "Przetwarzanie pliku PDF trwało zbyt długo",
       "no_text_layer": "Plik PDF nie zawiera czytelnego tekstu",
       "not_sanitised": "CV nie zostało jeszcze przetworzone",
-      "already_sanitised": "CV zostało już przetworzone"
+      "already_sanitised": "CV zostało już przetworzone",
+      "not_found": "To CV nie jest dostępne. Wybierz inne."
+    },
+    "application": {
+      "already_submitted": "Aplikowano już na to stanowisko z tym CV. Wybierz inne CV albo inne stanowisko.",
+      "posting_not_published": "To stanowisko nie przyjmuje już aplikacji."
     }
   },
   "jobPostings": {

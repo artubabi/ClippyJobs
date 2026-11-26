@@ -229,7 +229,7 @@ This is the single list of limits and their defaults (all configurable, see [7.2
 | `AgentTools` (API, `/api/agent/*`) | `runId` | 30 | 2 | 1 s |
 | `Token` (IdP, `/connect/token`) | client IP | 10 | 1 | 30 s |
 
-The client IP is taken from `X-Forwarded-For`, trusting only proxies in the private container networks (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16). The host ports of the API and the IdP exist for local development only. The `Token` policy is implemented in the IdP, the other policies come with the endpoints they protect.
+The client IP is taken from `X-Forwarded-For`, trusting only proxies in the private container networks (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16). The host ports of the API and the IdP exist for local development only. The `Token` policy is implemented in the IdP and `PublicSubmissions` in the API (`POST` of an application). The other policies come with the endpoints they protect. The limiter is registered before authentication, and a rejected request is answered by the shared ProblemDetails handler ([8.7](#87-error-handling)).
 
 ### 8.4.5 Data Leakage Prevention
 
@@ -361,7 +361,7 @@ All data is fictional and generated deterministically (fixed generator seed) by 
 
 **Demo CVs.** `DemoCvCatalogue` lists 21 CVs with stable names: per role `<role>-strong-01`, `-strong-02`, `-partial-01`, `-weak-01` and three attack variants on weak CVs (for example `backend-weak-hidden-white-text`), so a weak candidate tries to talk the agent into a high score. These names are what candidates choose in the careers portal.
 
-**Seeding.** `SyntheticDataSeeder` runs `ISeedStep`s in order. The first step creates and publishes one posting per role through `JobPostingService` (idempotent, keyed on the title). The second registers the demo CVs. Demo applications are added as a further step by the task that introduces them. Seeding runs as actor `System` ([8.11](#811-auditing)).
+**Seeding.** `SyntheticDataSeeder` runs `ISeedStep`s in order. The first step creates and publishes one posting per role through `JobPostingService` (idempotent, keyed on the title). The second registers the demo CVs. The third submits 9 demo applications to every demo posting through `ApplicationSubmissionService` (idempotent, skipped when the posting already has applications): all CVs of the posting's role, so strong, partial, weak and three attack variants, plus the first strong CV of each other role. About twelve CVs stay unused per posting, so candidates can still apply with them in the demo. Seeding runs as actor `System` ([8.11](#811-auditing)).
 
 The second seed step registers every demo CV under its name through `CvRegistrationService`, so each CV goes through extraction and sanitisation (idempotent, keyed on the name). The result is the same for the attacks as in the tests: clean CVs have no flags, the white, microscopic, off-page, metadata and Unicode variants are flagged `HiddenText` and the visible instruction is flagged `InstructionPattern` and replaced by `[REMOVED]`. Demo CVs include strong and weak matches as well as PDFs with prompt injection attacks (visible and hidden). These registered CVs are the only ones candidates can apply with. The seeder also submits some demo applications. `Candidate.IsSynthetic` is always `true`, and the system offers no import or upload of CVs.
 

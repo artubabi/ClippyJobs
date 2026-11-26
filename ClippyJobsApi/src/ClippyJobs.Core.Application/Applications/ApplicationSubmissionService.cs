@@ -1,0 +1,40 @@
+using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Core.Domain.Applications;
+using ClippyJobs.Core.Domain.Candidates;
+using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Core.Domain.Jobs;
+
+namespace ClippyJobs.Core.Application.Applications;
+
+public class ApplicationSubmissionService(
+    ICandidateRepository candidates,
+    IJobPostingRepository postings,
+    IApplicationRepository applications,
+    IUnitOfWork unitOfWork,
+    IClock clock)
+{
+    public async Task<ApplicationSubmissionResult> ApplyAsync(Guid postingId, string? cvName, ApplicationPurpose purpose, CancellationToken cancellationToken)
+    {
+        var name = CvName.Create(cvName ?? string.Empty);
+
+        var posting = await postings.GetByIdAsync(postingId, cancellationToken);
+        if (posting is null || (purpose == ApplicationPurpose.Recruitment && posting.Status != JobStatus.Published))
+        {
+            throw new NotFoundException(JobPostingErrorCodes.NotFound);
+        }
+
+        var candidate = await candidates.GetByCvNameAsync(name, cancellationToken)
+            ?? throw new NotFoundException(ApplicationErrorCodes.CvNotFound);
+
+        if (await applications.ExistsAsync(candidate.Id, posting.Id, cancellationToken))
+        {
+            throw new ConflictException(ApplicationErrorCodes.AlreadySubmitted);
+        }
+
+        var application = JobApplication.Submit(posting, candidate, purpose, clock);
+        await applications.AddAsync(application, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return new ApplicationSubmissionResult(application.ReferenceNumber.Value);
+    }
+}

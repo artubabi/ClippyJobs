@@ -102,7 +102,7 @@ flowchart LR
 |--------|----------------------------|
 | Jobs | `JobPosting`: `Create()`, `Edit()`, `AddRequirement()`, `RemoveRequirement()`, `Publish()`, `Close()`. A posting cannot be published without a mandatory requirement, the last mandatory requirement of a published posting cannot be removed, and a closed posting cannot change at all. Only `Published` postings accept applications. Limits: title 200, description 4000 and requirement description 500 characters, weight 1 to 5. Violations throw `FriendlyException`s ([codes](#524-recruiter-api)). `JobRequirement`: description, kind (`Mandatory`/`NiceToHave`), weight, position (insertion order). |
 | Candidates | `Candidate`: unique `CvName` (value object: lowercase letters, digits and single hyphens, at most 100 characters), `IsSynthetic` always `true`, created by `Register()` when a CV is seeded. It cannot be registered before the CV is sanitised. `CvDocument`: `OriginalPdf`, `ExtractedText` (visible text), `SanitizedText`, `Flags` (`HiddenText`, `InstructionPattern`, `InvisibleCharacters`), `AttachSanitized()`, `IsSuspicious`. The PDF file and unsanitised text never reach the agent. Candidate changes are audited, the CV content is not copied into the audit trail. |
-| Pipeline | `Application` (candidate × posting, one per pair): `Stage`, `Purpose` (`Recruitment`/`FairnessAudit`), `SubmittedAt`, `ReferenceNumber`, `MarkAssessed()`, `Shortlist()`, `MoveTo()`, `Reject(actor, reason)`. Enforces the allowed transitions ([8.1](08-crosscutting-concepts.md#candidate-pipeline)). |
+| Pipeline | `Application` (candidate × posting, one per pair; the class is named `JobApplication` because `Application` clashes with the `Core.Application` namespace): `Stage`, `Purpose` (`Recruitment`/`FairnessAudit`), `SubmittedAt`, `ReferenceNumber` (10 random characters of the Crockford base32 alphabet, not sequential), `MarkAssessed()`, `Shortlist()`, `MoveTo()`, `Reject(actor, reason)`. `Submit()` creates an application in stage `New` and requires a published posting unless the purpose is `FairnessAudit`. Enforces the allowed transitions ([8.1](08-crosscutting-concepts.md#candidate-pipeline)). |
 | Screening | `ScreeningRun`: job posting, requested number of CVs, the selected applications, limits, cost; `Start()`, `RecordAssessment()`, `Complete(turns, cost)`, `Fail()`, `TimeOut()`. `Assessment`: score 0–100, recommendation (`Shortlist`/`Hold`/`NotRecommended`), rationale, list of `RequirementEvidence`. `ShortlistProposal`: the agent's proposal; `Accept()`/`Dismiss()` by the recruiter. |
 | Fairness | `FairnessAuditRun`: configuration (posting, attributes, number of pairs, repetitions), `RecordOutcome()`, `Conclude()`. `CounterfactualPair`: base CV, variant, changed attribute. `FairnessResult`: statistics and p-values per attribute, alarm flag. |
 | Auditing | `AuditLogEntry`, written automatically ([8.11](08-crosscutting-concepts.md#811-auditing)). |
@@ -114,9 +114,9 @@ Services are small and map to use cases. Examples:
 | Service | Use case |
 |---------|----------|
 | `JobPostingService` | Create a posting, edit it, add and remove requirements, publish, close, read and list (returns DTOs, saves through `IUnitOfWork`) |
-| `PublicJobBoardQueryService` | Read published postings and the names of the available CVs for the careers portal (no internal data) |
+| `PublicJobBoardQueryService` | Read published postings (title, description, requirement text and kind, no weights or counts) and the names of the available CVs for the careers portal |
 | `CvRegistrationService` | Register a PDF CV under a unique name (seeder, fairness audit): extract text (`ICvTextExtractor`), sanitise (`ICvSanitizer`), create `Candidate` and `CvDocument` |
-| `ApplicationSubmissionService` | Apply with a registered CV (`cvName`) to a published posting and create an `Application` |
+| `ApplicationSubmissionService` | Apply with a registered CV (`cvName`) to a posting and create an `Application`. A posting that is unknown or not published is `404` for candidates, so draft postings cannot be discovered. |
 | `ScreeningRunService` | Start a run for a posting and a requested number of CVs, send it to the agent (`IAgentClient`), handle completion and time out stale runs |
 | `AgentToolService` | Handle agent tool calls: run-scoped reads, accepting assessments and proposals |
 | `AssessmentValidator` | Validate the agent's output ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence), layer 5) |
@@ -160,6 +160,19 @@ Errors of this group ([8.7](08-crosscutting-concepts.md#87-error-handling)):
 | `job_posting.not_draft` / `job_posting.not_published` | 409 | Publish of a posting that is not a draft / close of a posting that is not published |
 | `job_posting.no_mandatory_requirement` | 422 | Publish without a mandatory requirement, or removing the last mandatory requirement of a published posting |
 | `validation_failed` | 400 | Invalid input. `errors` maps `title`, `description`, `kind` or `weight` to the codes `required`, `too_long` or `out_of_range`. Unknown enum values and malformed bodies give `validation_failed` without field errors. |
+
+### 5.2.5 Public API
+
+The `/public` endpoint group (browser path `/api/public/*`) is anonymous ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)). It never starts a screening run and accepts no file upload or contact data.
+
+| Endpoint | Result |
+|----------|--------|
+| `GET /public/job-postings` | `200` list of published postings (`id`, `title`, `description`), newest first |
+| `GET /public/job-postings/{id}` | `200` posting with requirements (`description`, `kind`), `404 job_posting.not_found` for unknown, draft and closed postings |
+| `GET /public/cvs` | `200` list of the available CV names (`cvName`) |
+| `POST /public/job-postings/{id}/applications` `{ cvName }` | `201 { referenceNumber }`, rate limited per client IP (`PublicSubmissions`, [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)) |
+
+Errors of the submission: `404 job_posting.not_found`, `404 cv.not_found`, `409 application.already_submitted` (one application per CV and posting), `400 validation_failed` with `errors.cvName` (`required`, `invalid`, `too_long`) and `429 rate_limit.exceeded`. The domain additionally refuses a recruitment application to a posting that is not published (`422 application.posting_not_published`, not reachable through the public flow). The application is stored in stage `New`, and the audit entry has the actor `Candidate` ([8.11](08-crosscutting-concepts.md#811-auditing)).
 
 ## 5.3 Level 2 – clippyjobs-agent
 
@@ -233,7 +246,7 @@ The SPA has two lazy-loaded areas, each with its own layout, and a shared core:
 |---------------------|---------|
 | `core/` | Singletons: HTTP interceptors (`correlationIdInterceptor`, `authInterceptor`, `errorInterceptor`, applied in this order), `ApiError` and `ProblemDetails`, `NotificationService`, sign-in (`AuthService`, `recruiterGuard`), language handling (`LanguageService`, Transloco loader). |
 | `shared/` | Reusable presentational components: brand (paperclip mark and name), sheet (content on a clipped sheet of paper), language switcher, notification host, placeholder page. |
-| `features/careers/` | Public area under `/careers` in `PublicLayoutComponent` (no sign-in). |
+| `features/careers/` | Public area in `PublicLayoutComponent` (no sign-in): the list of published postings (`/careers`), the posting with its requirements (`/careers/:id`), the apply form with a select of the demo CV names (`/careers/:id/apply`) and the confirmation with the reference number (`/careers/:id/apply/done`, the number is passed in the router state, without it the page returns to the posting). Calls go to the public API ([5.2.5](#525-public-api)) and never carry a token. Their errors are shown inline next to the form or the content instead of a toast, and are stored as translation keys so they follow the language. |
 | `features/recruiter/` | Recruiter area under `/recruiter`. The login page `/recruiter/login` is public. All other routes are in `RecruiterLayoutComponent` (side navigation: job postings, pipeline, screening, fairness audits, sign-out button) and protected by `recruiterGuard` ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)). `job-postings/` holds the list (`/recruiter/job-postings`, status filter) and the editor (`/new` and `/:id`) of [5.2.4](#524-recruiter-api). |
 | `features/not-found/` | Page for unknown routes (`**`). |
 

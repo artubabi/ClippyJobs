@@ -6,11 +6,9 @@ import { NotificationService } from '../notifications/notification.service';
 import { ApiError } from './api-error';
 import { isBackendRequest } from './backend-urls';
 import { CORRELATION_ID_HEADER } from './correlation-id.interceptor';
+import { describeError } from './error-message';
 import { NOTIFY_ON_ERROR } from './notify-on-error';
 import { ProblemDetails } from './problem-details';
-
-const UNEXPECTED_ERROR_CODE = 'unexpected_error';
-const SERVER_ERROR_STATUS = 500;
 
 export const errorInterceptor: HttpInterceptorFn = (request, next) => {
   if (!isBackendRequest(request.url)) {
@@ -29,17 +27,9 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
       const problem = (error.error ?? {}) as ProblemDetails;
       const correlationId =
         problem.correlationId ?? request.headers.get(CORRELATION_ID_HEADER) ?? undefined;
-      const message = findTranslation(transloco, error.status, problem.code);
-
       if (request.context.get(NOTIFY_ON_ERROR)) {
-        if (message) {
-          notifications.error(message);
-        } else {
-          notifications.error(
-            transloco.translate(`errors.${UNEXPECTED_ERROR_CODE}`),
-            correlationId,
-          );
-        }
+        const described = describeError(transloco, error.status, problem.code, correlationId);
+        notifications.error(described.message, described.correlationId);
       }
 
       return throwError(
@@ -48,12 +38,3 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
     }),
   );
 };
-
-function findTranslation(transloco: TranslocoService, status: number, code: string | undefined) {
-  if (!code || status === 0 || status >= SERVER_ERROR_STATUS) {
-    return undefined;
-  }
-  const key = `errors.${code}`;
-  const message = transloco.translate(key);
-  return message === key ? undefined : message;
-}

@@ -9,6 +9,7 @@ public static class DependencyInjection
     {
         services.AddScoped<ISeedStep, JobPostingSeedStep>();
         services.AddScoped<ISeedStep, CvRegistrationSeedStep>();
+        services.AddScoped<ISeedStep, ApplicationSeedStep>();
         services.AddScoped<SyntheticDataSeeder>();
         return services;
     }
