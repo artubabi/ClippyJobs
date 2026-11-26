@@ -152,6 +152,8 @@ The general conventions are listed in [2.4](02-architecture-constraints.md#24-co
 - **Synthetic seed:** after the migrations, `ClippyJobs.DbMigrator` runs the seeder from `ClippyJobs.SyntheticData` (only when `SEED_SYNTHETIC_DATA=true`). See [8.10](#810-synthetic-data).
 - **CV files:** the PDF is stored in the database (`varbinary(max)`) together with the extracted and sanitised text.
 - **Mapping:** EF Core (`IEntityTypeConfiguration<T>`) maps entities onto the schema created by DbUp. An integration test verifies that the EF model matches the migrated schema.
+- **Keys:** aggregates use client-generated `Guid` ids (`Entity<Guid>`), so the id is known before `SaveChanges` and the audit entry can reference it.
+- **IdP database access:** the first `Idp` script creates the `idp` schema and the `clippyjobs_idp` login/user with `CONTROL` on that schema only. The password is injected into the script from `IDP_DB_PASSWORD` ([7.2](07-deployment-view.md#72-configuration-and-secrets)).
 - **Transactions:** `IUnitOfWork` (implemented by the `DbContext`) commits aggregate changes and the audit entries written by the interceptor in one transaction ([8.11](#811-auditing)).
 
 ## 8.3 Authentication and Authorisation
@@ -354,6 +356,8 @@ The audit trail (F8) is written **automatically** by `AuditSaveChangesIntercepto
   - **actor**: from `ICurrentActorAccessor`, i.e. `Recruiter` or `Agent` from the token's role, `Candidate` for anonymous public requests, `System` for the seeder, the fairness audit and background services,
   - **reason**: from entities that implement `IHasAuditReason` (e.g. the rejection reason stored on `Application`),
   - **CorrelationId** and the timestamp from `IClock`.
+- Only entities implementing `IAggregateRoot` are audited. For a modified aggregate the action lists every changed property as `Type.Property: old → new`. Long strings are truncated and binary values are shown as their size, so CV content does not end up in the audit table.
+- The actor is taken from the role claim (`Recruiter`, `Agent`), `Candidate` is used for requests without one and `System` when there is no HTTP request.
 - The entries are saved in the same transaction as the change.
 - `AuditLogEntry` itself is append-only and is never audited.
 - Integration tests assert that each use case produces the expected entry. Coverage cannot be forgotten in a new service because it does not depend on service code.

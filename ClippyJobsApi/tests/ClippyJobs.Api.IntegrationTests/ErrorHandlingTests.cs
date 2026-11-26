@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace ClippyJobs.Api.IntegrationTests;
 
 [Collection(ApiHostDefinition.Name)]
-public class ErrorHandlingTests(TestEndpointsFactory factory)
+public class ErrorHandlingTests(ClippyJobsApiFactory factory)
 {
     [Theory]
     [InlineData("/test/friendly", HttpStatusCode.UnprocessableEntity, "test.friendly")]

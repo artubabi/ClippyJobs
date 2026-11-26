@@ -3,7 +3,7 @@ using System.Net;
 namespace ClippyJobs.Api.IntegrationTests;
 
 [Collection(ApiHostDefinition.Name)]
-public class CorrelationIdTests(TestEndpointsFactory factory)
+public class CorrelationIdTests(ClippyJobsApiFactory factory)
 {
     private const string Header = "X-Correlation-Id";
 

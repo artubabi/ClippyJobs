@@ -43,11 +43,11 @@ flowchart TB
 | Service | Image / project | Host port | Notes |
 |---------|-----------------|-----------|-------|
 | `app` | `ClippyJobsApp` (Angular build, nginx) | 8080 | Proxies `/api/` → `api` and `/idp/` → `idp` |
-| `api` | `ClippyJobs.Api` | 5000 | Starts after `migrator` completes (`depends_on: service_completed_successfully`). Also runs the run-timeout background service. Writes Serilog files to the `logs` volume (mounted at `/app/logs`). |
+| `api` | `ClippyJobs.Api` | 5000 | Starts after `migrator` completes (`depends_on: service_completed_successfully`). Anonymous `GET /health` includes a database check. Also runs the run-timeout background service. Writes Serilog files to the `logs` volume (mounted at `/app/logs`). |
 | `idp` | `ClippyJobs.IdentityProvider.Api` | 5001 | Separate container. Starts after `migrator`. Uses the `idp` schema. |
 | `agent` | `clippyjobs-agent` (Python) | – | Reachable only on the internal network. The only container with the Anthropic API key and the only one with outbound Internet access. |
-| `mssql` | MS SQL Server (container) | 1433 (dev only) | Data in the `mssql-data` volume, health check |
-| `migrator` | `ClippyJobs.DbMigrator` | – | Runs the DbUp scripts (Core and `idp` schemas), then the seeder (when `SEED_SYNTHETIC_DATA=true`), and exits |
+| `mssql` | MS SQL Server 2022 (container, image pinned to a specific tag) | 1433 (dev only) | Data in the `mssql-data` volume, `sqlcmd` health check |
+| `migrator` | `ClippyJobs.DbMigrator` (`Dockerfile.migrator`) | – | Starts after `mssql` is healthy. Runs the DbUp scripts (Core and `idp` schemas), then the seeder (when `SEED_SYNTHETIC_DATA=true`), and exits. Writes Serilog files to the `logs` volume. |
 | `fairness-audit` | `ClippyJobs.FairnessAudit` | – | `audit` profile: `docker compose run fairness-audit --posting <id> ...` |
 
 ## 7.2 Configuration and Secrets
@@ -56,7 +56,8 @@ All secrets are passed as environment variables (an `.env` file outside version 
 
 | Variable | Used by | Description |
 |----------|---------|-------------|
-| `MSSQL_SA_PASSWORD` | mssql, migrator | Database administrator password (local environment only) |
+| `MSSQL_SA_PASSWORD` | mssql, migrator, api | Database administrator password (local environment only). Compose builds `ConnectionStrings__ClippyJobs` from it. |
+| `IDP_DB_PASSWORD` | migrator, idp | Password of the `clippyjobs_idp` SQL login, which is limited to the `idp` schema. The migrator creates the login. The IdP uses it in `ConnectionStrings__Idp`. |
 | `ConnectionStrings__ClippyJobs` | api, fairness-audit, migrator | Core database connection string |
 | `ConnectionStrings__Idp` | idp | Connection string of the IdP login (limited to the `idp` schema) |
 | `Idp__Users__<n>__Login`, `Idp__Users__<n>__PasswordHash`, `Idp__Users__<n>__Roles__<m>` | idp | Users provisioned at start-up, with their roles (e.g. one user with role `Recruiter`) |
@@ -84,7 +85,7 @@ All secrets are passed as environment variables (an `.env` file outside version 
 ## 7.4 CI
 
 A GitHub Actions pipeline runs on every pull request:
-- .NET: `dotnet build` (analyzers as lint) and `dotnet test`,
+- .NET: `dotnet build` (analyzers as lint) and `dotnet test` (the integration tests start SQL Server in Testcontainers, so the runner needs Docker),
 - Angular: `ng lint`, `prettier --check`, `tsc --noEmit`, `ng test`, `ng build`,
 - secret scan: gitleaks over the pull request,
 - agent service: `ruff`, `mypy`, `pytest`.
