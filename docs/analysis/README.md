@@ -10,11 +10,11 @@ Tasks describe **how** to implement something. The architectural rules they foll
 
 | Area | State |
 |------|-------|
-| API | `ClippyJobsApi/src/ClippyJobs.Api/` (one `GET /` endpoint) plus empty `Core.Domain`, `Core.Application`, `Core.Infrastructure` and three test projects in `ClippyJobsApi/tests/` (task 01), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
+| API | `ClippyJobsApi/src/ClippyJobs.Api/` (one `GET /` endpoint) plus `Core.Domain` (`FriendlyException`s), empty `Core.Application` and `Core.Infrastructure`, the shared `ClippyJobs.Hosting` library (Serilog, correlation id, error handling, task 03) and three test projects in `ClippyJobsApi/tests/` (task 01), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
 | App | `ClippyJobsApp/`: empty Angular 22 app (standalone, routing, SCSS, Vitest via `ng test`, Prettier), nginx config proxying `/api/` → `api:8080` with the prefix stripped |
 | CI | `.github/workflows/ci.yml`: .NET build and test, Angular lint, format, typecheck, test and build, gitleaks (task 02) |
 | Infrastructure | `docker-compose.yml` with `api` (host port 5000) and `app` (host port 8080) |
-| Missing | Database, IdP, agent service, domain and application tests, logging, all use cases |
+| Missing | Database, IdP, agent service, application tests, all use cases |
 
 ## Task Order
 
@@ -22,7 +22,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 |---|------|--------|------------|------|--------|
 | 01 | [Solution structure](tasks/01-solution-structure.md) | `feature/solution-structure` | – | API | Done |
 | 02 | [CI pipeline](tasks/02-ci-pipeline.md) | `feature/ci-pipeline` | 01 | API, App | Done |
-| 03 | [Logging and error handling](tasks/03-logging-error-handling.md) | `feature/logging-error-handling` | 01 | API | Open |
+| 03 | [Logging and error handling](tasks/03-logging-error-handling.md) | `feature/logging-error-handling` | 01 | API | Done |
 | 04 | [Database, EF Core and auditing](tasks/04-database-dbup-efcore.md) | `feature/database-dbup-efcore` | 03 | API, infra | Open |
 | 05 | [App shell, routing and translations](tasks/05-app-shell-routing.md) | `feature/app-shell-routing` | 02 | App | Open |
 | 06 | [Identity provider and authorisation](tasks/06-identity-provider-auth.md) | `feature/identity-provider-auth` | 04, 05 | IdP, API, App | Open |

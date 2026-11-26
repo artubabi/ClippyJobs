@@ -43,7 +43,7 @@ flowchart TB
 | Service | Image / project | Host port | Notes |
 |---------|-----------------|-----------|-------|
 | `app` | `ClippyJobsApp` (Angular build, nginx) | 8080 | Proxies `/api/` → `api` and `/idp/` → `idp` |
-| `api` | `ClippyJobs.Api` | 5000 | Starts after `migrator` completes (`depends_on: service_completed_successfully`). Also runs the run-timeout background service. |
+| `api` | `ClippyJobs.Api` | 5000 | Starts after `migrator` completes (`depends_on: service_completed_successfully`). Also runs the run-timeout background service. Writes Serilog files to the `logs` volume (mounted at `/app/logs`). |
 | `idp` | `ClippyJobs.IdentityProvider.Api` | 5001 | Separate container. Starts after `migrator`. Uses the `idp` schema. |
 | `agent` | `clippyjobs-agent` (Python) | – | Reachable only on the internal network. The only container with the Anthropic API key and the only one with outbound Internet access. |
 | `mssql` | MS SQL Server (container) | 1433 (dev only) | Data in the `mssql-data` volume, health check |

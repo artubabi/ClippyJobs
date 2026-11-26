@@ -1,9 +1,9 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace ClippyJobs.Api.IntegrationTests;
 
-public class SmokeTests(WebApplicationFactory<AssemblyMarker> factory) : IClassFixture<WebApplicationFactory<AssemblyMarker>>
+[Collection(ApiHostDefinition.Name)]
+public class SmokeTests(TestEndpointsFactory factory)
 {
     [Fact]
     public async Task Get_root_returns_200()

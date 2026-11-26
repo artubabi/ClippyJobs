@@ -4,6 +4,7 @@
     <Project Path="src/ClippyJobs.Core.Application/ClippyJobs.Core.Application.csproj" />
     <Project Path="src/ClippyJobs.Core.Domain/ClippyJobs.Core.Domain.csproj" />
     <Project Path="src/ClippyJobs.Core.Infrastructure/ClippyJobs.Core.Infrastructure.csproj" />
+    <Project Path="src/ClippyJobs.Hosting/ClippyJobs.Hosting.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ClippyJobs.Api.IntegrationTests/ClippyJobs.Api.IntegrationTests.csproj" />

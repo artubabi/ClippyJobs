@@ -47,7 +47,7 @@ flowchart TB
 | `ClippyJobs.Core.Application` | Use-case services: orchestrating entity and port calls, transactions (Unit of Work), mapping to DTOs. | Library (core) |
 | `ClippyJobs.Core.Infrastructure` | `ClippyJobsDbContext` and EF Core mappings, audit interceptor, repository implementations, `HttpAgentClient`, `PdfCvTextExtractor`, `RuleBasedCvSanitizer`, `SystemClock`, DI registration. | Library (core) |
 | `ClippyJobs.IdentityProvider` | Separate host, independent of Core and of the business domain ([5.4](#54-level-2--clippyjobsidentityprovider)). Authenticates users and clients and issues JWTs with their roles. | Host (non-core) |
-| `ClippyJobs.Hosting` | Small shared library for all .NET hosts (including the IdP): Serilog setup, correlation id, `ErrorHandlingMiddleware`. No domain code. | Library (shared) |
+| `ClippyJobs.Hosting` | Small shared library for all .NET hosts (including the IdP): Serilog setup, correlation id, `ErrorHandlingMiddleware`. No domain code and no reference to Core: hosts register their own exception mappings ([8.7](08-crosscutting-concepts.md#87-error-handling)). | Library (shared) |
 | `ClippyJobs.FairnessAudit` | Builds counterfactual pairs, has the agent assess them, computes statistics and stores the report. | Console (non-core) |
 | `ClippyJobs.DbMigrator` | Executes the DbUp scripts for the Core schema and the `idp` schema, then (when `SEED_SYNTHETIC_DATA=true`) runs the seeder from `ClippyJobs.SyntheticData`. | Console (non-core) |
 | `ClippyJobs.SyntheticData` | CV and posting templates, protected-attribute dictionaries, rendering CVs to PDF, counterfactual variant generator and demo-data seeder ([8.10](08-crosscutting-concepts.md#810-synthetic-data)). | Library (non-core) |

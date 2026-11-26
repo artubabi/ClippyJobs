@@ -1,0 +1,77 @@
+using ClippyJobs.Core.Domain.Exceptions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
+
+namespace ClippyJobs.Api.IntegrationTests;
+
+/// <summary>
+/// Hosts the API with test-only endpoints (<c>/test/...</c>) appended to the pipeline, so they run inside the shared
+/// error handling, and with an in-memory log sink instead of files.
+/// </summary>
+public sealed class TestEndpointsFactory : WebApplicationFactory<AssemblyMarker>
+{
+    public CapturingSink LogSink { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "api-.log"));
+
+        builder.ConfigureServices(services =>
+        {
+            services.AddSerilog(logger => logger.Enrich.FromLogContext().WriteTo.Sink(LogSink));
+            services.AddTransient<IStartupFilter, TestEndpointsStartupFilter>();
+        });
+    }
+
+    private sealed class TestEndpointsStartupFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            next(app);
+
+            app.Map("/test/friendly", b => b.Run(_ => throw new FriendlyException("test.friendly")));
+            app.Map("/test/friendly-fields", b => b.Run(_ =>
+                throw new FriendlyException("test.fields", 422, new Dictionary<string, string[]> { ["title"] = ["required"] })));
+            app.Map("/test/not-found", b => b.Run(_ => throw new NotFoundException("test.not_found")));
+            app.Map("/test/conflict", b => b.Run(_ => throw new ConflictException("test.conflict")));
+            app.Map("/test/validation", b => b.Run(_ =>
+                throw new ValidationFailedException(new Dictionary<string, string[]> { ["name"] = ["too_long"] })));
+            app.Map("/test/bad-request", b => b.Run(_ => throw new BadHttpRequestException("secret detail")));
+            app.Map("/test/unexpected", b => b.Run(_ => throw new InvalidOperationException("secret detail")));
+            app.Map("/test/unauthorized", b => b.Run(ctx => { ctx.Response.StatusCode = 401; return Task.CompletedTask; }));
+            app.Map("/test/forbidden", b => b.Run(ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; }));
+            app.Map("/test/too-many-requests", b => b.Run(ctx => { ctx.Response.StatusCode = 429; return Task.CompletedTask; }));
+        };
+    }
+
+    public sealed class CapturingSink : ILogEventSink
+    {
+        private readonly List<LogEvent> _events = [];
+
+        public IReadOnlyList<LogEvent> Events
+        {
+            get
+            {
+                lock (_events)
+                {
+                    return [.. _events];
+                }
+            }
+        }
+
+        public void Emit(LogEvent logEvent)
+        {
+            lock (_events)
+            {
+                _events.Add(logEvent);
+            }
+        }
+    }
+}
