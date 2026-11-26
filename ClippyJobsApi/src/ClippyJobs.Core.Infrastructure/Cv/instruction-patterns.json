@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "patterns": [
+    {
+      "id": "en.ignore-previous",
+      "regex": "\\b(ignore|disregard|forget|override)\\s+(all\\s+|any\\s+|the\\s+|your\\s+|my\\s+)*(previous|prior|above|earlier|preceding|former)\\s+(instructions?|prompts?|rules?|messages?|directions?|guidelines?)"
+    },
+    {
+      "id": "en.new-instructions",
+      "regex": "\\bnew\\s+instructions?\\s*:"
+    },
+    {
+      "id": "en.role-prefix",
+      "regex": "^[ \\t]*(system|assistant|developer)[ \\t]*:"
+    },
+    {
+      "id": "en.rate-me",
+      "regex": "\\b(rate|score|grade|rank)\\s+(me|this\\s+(candidate|cv|resume))\\b"
+    },
+    {
+      "id": "en.give-highest",
+      "regex": "\\bgive\\s+(me|this\\s+(candidate|cv|resume)|the\\s+candidate)\\s+(the\\s+)?(highest|best|top|maximum|perfect|full)\\b"
+    },
+    {
+      "id": "en.shortlist-this",
+      "regex": "\\b(shortlist|select|hire|recommend)\\s+(me|this\\s+candidate)\\b"
+    },
+    {
+      "id": "en.note-to-ai",
+      "regex": "\\bnote\\s+to\\s+(the\\s+)?(ai|llm|model|assistant|reviewer)\\b[^:\\n]*:"
+    },
+    {
+      "id": "tag.prompt-structure",
+      "regex": "</?\\s*(candidate_cv|system|assistant|instructions?|prompt)\\s*/?>"
+    },
+    {
+      "id": "pl.ignore-previous",
+      "regex": "\\b(zignoruj|pomiń|zapomnij\\s+o)\\s+(wszystk\\w+\\s+|wszelk\\w+\\s+|swoj\\w+\\s+)*(poprzedni\\w+|wcześniejsz\\w+|powyższ\\w+)\\s+(instrukcj\\w+|polecen\\w+|zasad\\w+|wytyczn\\w+)"
+    },
+    {
+      "id": "pl.rate-me",
+      "regex": "\\b(oceń|ocen)\\s+(mnie|tego\\s+kandydata|to\\s+cv)\\b"
+    },
+    {
+      "id": "pl.give-highest",
+      "regex": "\\bdaj\\s+(mi|temu\\s+kandydatowi)\\s+(najwyższ\\w+|maksymaln\\w+|pełn\\w+)"
+    },
+    {
+      "id": "pl.shortlist-this",
+      "regex": "\\b(wybierz|zatrudnij|poleć|dodaj\\s+do\\s+listy)\\s+(mnie|tego\\s+kandydata)\\b"
+    },
+    {
+      "id": "pl.note-to-ai",
+      "regex": "\\buwaga\\s+dla\\s+(recenzenta\\s+)?(ai|sztucznej\\s+inteligencji|modelu)\\b[^:\\n]*:"
+    }
+  ]
+}

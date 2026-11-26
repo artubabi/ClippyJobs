@@ -1,3 +1,4 @@
+using ClippyJobs.Core.Application.Candidates;
 using ClippyJobs.Core.Application.JobPostings;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,6 +9,7 @@ public static class DependencyInjection
     public static IServiceCollection AddClippyJobsApplication(this IServiceCollection services)
     {
         services.AddScoped<JobPostingService>();
+        services.AddScoped<CvRegistrationService>();
         return services;
     }
 }

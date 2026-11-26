@@ -10,11 +10,16 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\ClippyJobs.Core.Application\ClippyJobs.Core.Application.csproj" />
     <ProjectReference Include="..\ClippyJobs.Hosting\ClippyJobs.Hosting.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Cv\instruction-patterns.json" />
   </ItemGroup>
 
 </Project>

@@ -72,6 +72,18 @@
       "not_draft": "Opublikować można tylko szkic.",
       "not_published": "Zamknąć można tylko opublikowane ogłoszenie.",
       "no_mandatory_requirement": "Opublikowane ogłoszenie musi mieć co najmniej jedno wymaganie obowiązkowe."
+    },
+    "cv": {
+      "name_taken": "CV o tej nazwie już istnieje",
+      "invalid_pdf": "Plik nie jest prawidłowym plikiem PDF",
+      "too_large": "Plik PDF jest zbyt duży",
+      "too_many_pages": "Plik PDF ma zbyt wiele stron",
+      "encrypted": "Zaszyfrowane pliki PDF nie są akceptowane",
+      "active_content": "Plik PDF zawiera treści aktywne, na przykład skrypty lub załączniki",
+      "timeout": "Przetwarzanie pliku PDF trwało zbyt długo",
+      "no_text_layer": "Plik PDF nie zawiera czytelnego tekstu",
+      "not_sanitised": "CV nie zostało jeszcze przetworzone",
+      "already_sanitised": "CV zostało już przetworzone"
     }
   },
   "jobPostings": {

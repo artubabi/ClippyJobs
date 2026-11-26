@@ -1,7 +1,9 @@
 using ClippyJobs.Core.Domain.Abstractions;
 using ClippyJobs.Core.Domain.Auditing;
+using ClippyJobs.Core.Domain.Candidates;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Infrastructure.Auditing;
+using ClippyJobs.Core.Infrastructure.Cv;
 using ClippyJobs.Core.Infrastructure.Persistence;
 using ClippyJobs.Core.Infrastructure.Time;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +28,11 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<ClippyJobsDbContext>());
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IJobPostingRepository, JobPostingRepository>();
+        services.AddScoped<ICandidateRepository, CandidateRepository>();
+
+        services.Configure<CvLimits>(configuration.GetSection("CvLimits"));
+        services.AddSingleton<ICvTextExtractor, PdfCvTextExtractor>();
+        services.AddSingleton<ICvSanitizer, RuleBasedCvSanitizer>();
 
         return services;
     }
