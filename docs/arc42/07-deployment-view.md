@@ -85,7 +85,8 @@ All secrets are passed as environment variables (an `.env` file outside version 
 
 A GitHub Actions pipeline runs on every pull request:
 - .NET: `dotnet build` (analyzers as lint) and `dotnet test`,
-- Angular: `ng lint`, `tsc --noEmit`, `ng test`,
+- Angular: `ng lint`, `prettier --check`, `tsc --noEmit`, `ng test`, `ng build`,
+- secret scan: gitleaks over the pull request,
 - agent service: `ruff`, `mypy`, `pytest`.
 
 Tests never call the real model. The agent and the Anthropic client are replaced with fakes.

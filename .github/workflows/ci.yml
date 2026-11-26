@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [test, main]
+  push:
+    branches: [test]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet:
+    name: .NET build and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ClippyJobsApi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: ClippyJobsApi/global.json
+      - run: dotnet restore ClippyJobsApi.slnx
+      # Analysers act as lint: warnings fail the build
+      - run: dotnet build ClippyJobsApi.slnx --no-restore -warnaserror
+      - run: dotnet test ClippyJobsApi.slnx --no-build
+
+  app:
+    name: Angular lint, test and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ClippyJobsApp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: ClippyJobsApp/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run test:ci
+      - run: npm run build
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # the action lists the PR commits
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          # Provided automatically by GitHub Actions, not a repository secret
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
