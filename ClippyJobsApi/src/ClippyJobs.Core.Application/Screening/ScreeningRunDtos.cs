@@ -36,7 +36,19 @@ public sealed record AssessmentDto(
 
 public sealed record ShortlistItemDto(Guid ApplicationId, string ReferenceNumber, string CvName, int Rank, string Justification);
 
-public sealed record ShortlistProposalDto(Guid Id, ShortlistProposalStatus Status, string Summary, IReadOnlyList<ShortlistItemDto> Items);
+public sealed record ShortlistProposalDto(
+    Guid Id,
+    Guid RunId,
+    ShortlistProposalStatus Status,
+    string Summary,
+    bool? WasModified,
+    string? DecisionReason,
+    DateTimeOffset? DecidedAt,
+    IReadOnlyList<ShortlistItemDto> Items);
+
+public sealed record AcceptShortlistRequest(IReadOnlyList<Guid>? ApplicationIds);
+
+public sealed record DismissShortlistRequest(string? Reason);
 
 public sealed record ScreeningRunDto(
     Guid Id,

@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<ScreeningRunService>();
         services.AddScoped<IStaleRunTimeouts>(serviceProvider => serviceProvider.GetRequiredService<ScreeningRunService>());
         services.AddScoped<ScreeningRunQueryService>();
+        services.AddScoped<ShortlistReviewService>();
         return services;
     }
 }

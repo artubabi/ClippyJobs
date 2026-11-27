@@ -12,4 +12,6 @@ public interface IApplicationRepository : IRepository<JobApplication>
 
     /// <summary>The oldest applications (by submission time) of a posting in the given stage, tracked for changes.</summary>
     Task<IReadOnlyList<JobApplication>> ListOldestAsync(Guid jobPostingId, ApplicationPurpose purpose, PipelineStage stage, int count, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<JobApplication>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 }

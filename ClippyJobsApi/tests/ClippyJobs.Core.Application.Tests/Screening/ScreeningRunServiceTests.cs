@@ -45,6 +45,8 @@ public class ScreeningRunServiceTests
 
         public void Remove(ScreeningRun aggregate) => Runs.Remove(aggregate);
 
+        public Task<ScreeningRun?> GetByProposalIdAsync(Guid proposalId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<RunBudgetUsage>> ListBudgetUsageSinceAsync(DateTimeOffset since, CancellationToken cancellationToken)
         {
             UsageRequestedSince = since;
@@ -82,6 +84,8 @@ public class ScreeningRunServiceTests
 
         public Task<int> CountAsync(Guid jobPostingId, ApplicationPurpose purpose, PipelineStage stage, CancellationToken cancellationToken) =>
             Task.FromResult(Applications.Count(application => Matches(application, jobPostingId, purpose, stage)));
+
+        public Task<IReadOnlyList<JobApplication>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<JobApplication>> ListOldestAsync(Guid jobPostingId, ApplicationPurpose purpose, PipelineStage stage, int count, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<JobApplication>>([.. Applications.Where(application => Matches(application, jobPostingId, purpose, stage)).OrderBy(application => application.SubmittedAt).Take(count)]);

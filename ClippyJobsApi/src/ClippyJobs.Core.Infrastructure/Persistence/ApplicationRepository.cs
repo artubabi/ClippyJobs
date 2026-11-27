@@ -15,6 +15,9 @@ public class ApplicationRepository(ClippyJobsDbContext context) : EfRepository<J
     public Task<int> CountAsync(Guid jobPostingId, ApplicationPurpose purpose, PipelineStage stage, CancellationToken cancellationToken) =>
         Eligible(jobPostingId, purpose, stage).CountAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<JobApplication>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        await Set.Where(application => ids.Contains(application.Id)).ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<JobApplication>> ListOldestAsync(Guid jobPostingId, ApplicationPurpose purpose, PipelineStage stage, int count, CancellationToken cancellationToken) =>
         await Eligible(jobPostingId, purpose, stage)
             .OrderBy(application => application.SubmittedAt)

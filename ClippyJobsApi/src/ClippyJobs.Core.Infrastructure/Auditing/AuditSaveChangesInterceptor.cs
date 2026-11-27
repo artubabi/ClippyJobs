@@ -146,13 +146,13 @@ public sealed class AuditSaveChangesInterceptor(
         foreach (var entry in changed.Where(entry => entry.Entity is IAggregateRoot))
         {
             var key = new AggregateKey(entry.Metadata.ClrType, KeyOf(entry, entry.Metadata.FindPrimaryKey()!));
-            Record(changes, key, entry, DescribeRoot(entry));
+            Record(changes, key, entry, entry, DescribeRoot(entry));
         }
 
         foreach (var entry in changed.Where(entry => entry.Entity is IAggregateMember))
         {
             var (key, root, rootKey) = FindRoot(context, entry);
-            Record(changes, key, root, DescribeMember(context, entry, rootKey));
+            Record(changes, key, entry, root, DescribeMember(context, entry, rootKey));
         }
 
         var actor = actorAccessor.Current;
@@ -172,9 +172,10 @@ public sealed class AuditSaveChangesInterceptor(
         }
     }
 
-    private static void Record(Dictionary<AggregateKey, AggregateChange> changes, AggregateKey key, EntityEntry? root, string description)
+    // The reason comes from the changed entity itself (a member that is decided, such as a proposal) or else from its root.
+    private static void Record(Dictionary<AggregateKey, AggregateChange> changes, AggregateKey key, EntityEntry changed, EntityEntry? root, string description)
     {
-        var reason = (root?.Entity as IHasAuditReason)?.AuditReason;
+        var reason = (changed.Entity as IHasAuditReason)?.AuditReason ?? (root?.Entity as IHasAuditReason)?.AuditReason;
         if (!changes.TryGetValue(key, out var change))
         {
             change = new AggregateChange(reason);
