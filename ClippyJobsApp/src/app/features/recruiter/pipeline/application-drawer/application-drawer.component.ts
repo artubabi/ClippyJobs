@@ -14,6 +14,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { EMPTY, catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs';
+import { FocusTrapDirective } from '../../../../core/a11y/focus-trap.directive';
 import { formatDateTime } from '../../../../core/i18n/format-date';
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { ApplicationActionsComponent } from '../application-actions/application-actions.component';
@@ -32,6 +33,7 @@ interface Entry {
   imports: [TranslocoPipe, ApplicationActionsComponent, CvFlagsComponent],
   templateUrl: './application-drawer.component.html',
   styleUrl: './application-drawer.component.scss',
+  hostDirectives: [FocusTrapDirective],
   host: { '(keydown.escape)': 'closed.emit()' },
 })
 export class ApplicationDrawerComponent {
@@ -63,9 +65,16 @@ export class ApplicationDrawerComponent {
   );
 
   constructor() {
+    let shownId: string | undefined;
     toObservable(computed(() => ({ id: this.applicationId(), version: this.version() })))
       .pipe(
-        tap(() => this.detailFailed.set(false)),
+        tap(({ id }) => {
+          this.detailFailed.set(false);
+          if (id !== shownId) {
+            shownId = id;
+            this.detail.set(undefined);
+          }
+        }),
         switchMap(({ id }) =>
           this.api.get(id).pipe(
             catchError(() => {

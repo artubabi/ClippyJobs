@@ -15,6 +15,7 @@ public class JobApplicationConfiguration : IEntityTypeConfiguration<JobApplicati
         builder.Property(application => application.Id).ValueGeneratedNever();
         builder.Property(application => application.Purpose).HasConversion<string>().HasMaxLength(20);
         builder.Property(application => application.Stage).HasConversion<string>().HasMaxLength(20);
+        builder.Property(application => application.Stage).IsConcurrencyToken();
         builder.Property(application => application.ReferenceNumber)
             .HasConversion(number => number.Value, value => ReferenceNumber.Parse(value))
             .HasMaxLength(ReferenceNumber.Length);

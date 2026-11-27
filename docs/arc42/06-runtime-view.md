@@ -142,7 +142,7 @@ sequenceDiagram
     R->>App: reject candidate (reason required)
     App->>Api: POST /api/applications/{id}/reject {reason}
     Api->>Api: Recruiter policy (Agent role token → 403)
-    Api->>Core: PipelineService.Reject(reason)
+    Api->>Core: PipelineService.RejectAsync(applicationId, reason)
     Core->>Core: Application.Reject() checks actor and reason
     Core->>DB: Stage = Rejected (+ audit entry with reason)
     Api-->>App: 204

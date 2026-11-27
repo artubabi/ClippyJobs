@@ -27,14 +27,14 @@ The recruiter sees applications per posting in pipeline stages, opens the origin
      - `MoveTo(stage, actor)` for the other recruiter transitions in the arc42 8.1 diagram (`Shortlisted → Interviewed`, `Interviewed → Offer`),
      - `Reject(actor, reason)`: recruiter only, non-empty reason, from any non-terminal stage. Stores `RejectionReason`, which is exposed as `AuditReason`.
      - terminal stages (`Offer`, `Rejected`) cannot change.
-   - Transitions are defined in one table inside the entity, so the state diagram and the code match. Violations throw `FriendlyException` (`pipeline.transition_not_allowed`, `pipeline.reason_required`, `pipeline.reason_too_long`, `pipeline.recruiter_only`).
+   - Transitions are defined in one table inside the entity, so the state diagram and the code match. Violations throw `FriendlyException` (`pipeline.transition_not_allowed`, `pipeline.reason_required`, `pipeline.reason_too_long`, `pipeline.changed_concurrently`, `pipeline.recruiter_only`).
    - Read ports `IPipelineReader` (list, detail and original CV of recruitment applications) and `IAuditTrailReader` (audit entries of one entity), implemented in Infrastructure.
    - Schema: `Scripts/Core/0005_add_application_rejection_reason.sql` adds `RejectionReason` to `Applications`.
 2. **Application service** `PipelineService`: `ListByPostingAsync(postingId, stage?)` (only `Purpose = Recruitment`), `GetDetailAsync(applicationId)`, `ShortlistAsync`, `MoveAsync`, `RejectAsync(applicationId, reason)`. The actor comes from `ICurrentActorAccessor`, and the audit entries come from the interceptor.
 3. **Endpoints** (Recruiter, contract and errors in [arc42 5.2.6](../../arc42/05-building-block-view.md#526-pipeline-api)):
    - `GET /job-postings/{id}/applications?stage=`: reference number, CV name, stage, submitted at, flags (the assessment summary is added in task 14),
    - `GET /applications/{id}`: detail with sanitised text, flags and audit history,
-   - `GET /applications/{id}/cv`: original PDF (`application/pdf`, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`),
+   - `GET /applications/{id}/cv`: original PDF (`application/pdf`, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`),
    - `POST /applications/{id}/shortlist`, `POST /applications/{id}/move {stage}`, `POST /applications/{id}/reject {reason}`.
 
 ### App

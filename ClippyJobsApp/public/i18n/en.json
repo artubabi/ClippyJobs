@@ -129,6 +129,7 @@
     "pipeline": {
       "application_not_found": "This application does not exist.",
       "transition_not_allowed": "This application cannot be moved to that stage from where it is now.",
+      "changed_concurrently": "This application was changed by someone else. Reload and try again.",
       "reason_required": "Enter a reason for the rejection.",
       "reason_too_long": "The reason is too long.",
       "recruiter_only": "Only a recruiter can make this decision."

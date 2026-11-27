@@ -18,6 +18,7 @@ public static class PipelineEndpoints
         group.MapGet("/applications/{id:guid}/cv", async (Guid id, HttpContext context, PipelineService service, CancellationToken cancellationToken) =>
         {
             var cv = await service.GetCvAsync(id, cancellationToken);
+            context.Response.Headers.CacheControl = "no-store";
             context.Response.Headers.XContentTypeOptions = "nosniff";
             context.Response.Headers.ContentDisposition = $"inline; filename=\"{cv.CvName}.pdf\"";
             return TypedResults.File(cv.Pdf, "application/pdf");

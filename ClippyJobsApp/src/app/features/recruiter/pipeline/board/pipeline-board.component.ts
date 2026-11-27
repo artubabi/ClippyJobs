@@ -36,6 +36,7 @@ export class PipelineBoardComponent {
   protected readonly itemsFailed = signal(false);
   protected readonly busy = signal(false);
   protected readonly openId = signal<string | undefined>(undefined);
+  private readonly reload = signal(0);
   protected readonly detailVersion = signal(0);
   protected readonly rejecting = signal<PipelineItem | undefined>(undefined);
 
@@ -50,13 +51,17 @@ export class PipelineBoardComponent {
   constructor() {
     this.loadPostings();
 
-    toObservable(this.selectedId)
+    let shownId: string | undefined;
+    toObservable(computed(() => ({ id: this.selectedId(), reload: this.reload() })))
       .pipe(
-        tap(() => {
-          this.items.set(undefined);
+        tap(({ id }) => {
           this.itemsFailed.set(false);
+          if (id !== shownId) {
+            shownId = id;
+            this.items.set(undefined);
+          }
         }),
-        switchMap((id) => (id ? this.loadItems(id) : EMPTY)),
+        switchMap(({ id }) => (id ? this.loadItems(id) : EMPTY)),
         takeUntilDestroyed(),
       )
       .subscribe((items) => this.items.set(items));
@@ -71,11 +76,7 @@ export class PipelineBoardComponent {
   }
 
   protected retryItems() {
-    const id = this.selectedId();
-    if (id) {
-      this.itemsFailed.set(false);
-      this.loadItems(id).subscribe((items) => this.items.set(items));
-    }
+    this.reload.update((count) => count + 1);
   }
 
   protected openDetail(item: PipelineItem) {
@@ -133,10 +134,7 @@ export class PipelineBoardComponent {
       next: () => {
         afterSuccess?.();
         this.detailVersion.update((version) => version + 1);
-        const postingId = this.selectedId();
-        if (postingId) {
-          this.loadItems(postingId).subscribe((items) => this.items.set(items));
-        }
+        this.reload.update((count) => count + 1);
       },
       error: () => undefined,
     });

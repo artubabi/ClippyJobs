@@ -14,6 +14,9 @@
   </header>
 
   <div class="content" aria-live="polite">
+    @if (detailFailed()) {
+      <p class="problem" role="alert">{{ 'pipeline.drawer.loadFailed' | transloco }}</p>
+    }
     @if (detail(); as application) {
       <dl class="meta">
         <div>
@@ -108,9 +111,7 @@
           }
         </ol>
       </section>
-    } @else if (detailFailed()) {
-      <p class="problem">{{ 'pipeline.drawer.loadFailed' | transloco }}</p>
-    } @else {
+    } @else if (!detailFailed()) {
       <p class="muted">{{ 'pipeline.drawer.loading' | transloco }}</p>
     }
   </div>

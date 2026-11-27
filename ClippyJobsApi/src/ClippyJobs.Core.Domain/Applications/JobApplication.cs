@@ -66,12 +66,16 @@ public class JobApplication : Entity<Guid>, IAggregateRoot, IHasAuditReason
         Stage = PipelineStage.Assessed;
     }
 
-    public void Shortlist(Actor actor) => MoveTo(PipelineStage.Shortlisted, actor);
+    public void Shortlist(Actor actor)
+    {
+        RequireRecruiter(actor);
+        ChangeStage(PipelineStage.Shortlisted);
+    }
 
     public void MoveTo(PipelineStage stage, Actor actor)
     {
         RequireRecruiter(actor);
-        if (stage == PipelineStage.Rejected)
+        if (stage is PipelineStage.Rejected or PipelineStage.Shortlisted)
         {
             throw new ConflictException(PipelineErrorCodes.TransitionNotAllowed);
         }

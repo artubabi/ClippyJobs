@@ -129,6 +129,7 @@
     "pipeline": {
       "application_not_found": "Ta aplikacja nie istnieje.",
       "transition_not_allowed": "Tej aplikacji nie można przenieść na ten etap z obecnego miejsca.",
+      "changed_concurrently": "Ta aplikacja została zmieniona przez kogoś innego. Odśwież i spróbuj ponownie.",
       "reason_required": "Podaj powód odrzucenia.",
       "reason_too_long": "Powód jest zbyt długi.",
       "recruiter_only": "Tę decyzję może podjąć tylko rekruter."

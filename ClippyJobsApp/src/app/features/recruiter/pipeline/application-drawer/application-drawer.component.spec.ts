@@ -191,4 +191,58 @@ describe('ApplicationDrawerComponent', () => {
 
     expect(closed).toHaveBeenCalledTimes(3);
   });
+
+  it('keeps the Tab key inside the drawer', async () => {
+    await load();
+    const last = Array.from(element.querySelectorAll<HTMLElement>('a[href], button, iframe')).at(
+      -1,
+    )!;
+    last.focus();
+    const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+
+    element.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(element.querySelector('.close'));
+  });
+
+  it('gives the focus back to the element that opened it when it closes', async () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const other = TestBed.createComponent(ApplicationDrawerComponent);
+    other.componentRef.setInput('applicationId', 'a-2');
+    await other.whenStable();
+    controller.expectOne('/api/applications/a-2').flush(testDetail({ id: 'a-2' }));
+    controller.expectOne('/api/applications/a-2/cv').flush(new Blob(['%PDF']));
+    await other.whenStable();
+    await load();
+
+    other.destroy();
+
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it('shows an error next to the old data when a reload fails, and drops it for another application', async () => {
+    await load();
+
+    fixture.componentRef.setInput('version', 1);
+    await fixture.whenStable();
+    controller.expectOne('/api/applications/a-1').flush({}, { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.problem[role="alert"]')?.textContent).toBe(
+      'The application could not be loaded.',
+    );
+    expect(element.querySelector('.stage')).not.toBeNull();
+
+    fixture.componentRef.setInput('applicationId', 'a-9');
+    await fixture.whenStable();
+    expect(element.querySelector('.stage')).toBeNull();
+    controller.expectOne('/api/applications/a-9').flush({}, { status: 500, statusText: 'Error' });
+    controller
+      .expectOne('/api/applications/a-9/cv')
+      .flush(new Blob(), { status: 500, statusText: 'Error' });
+  });
 });

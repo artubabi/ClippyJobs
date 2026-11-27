@@ -2,7 +2,6 @@ import {
   Component,
   ElementRef,
   afterNextRender,
-  inject,
   input,
   output,
   signal,
@@ -10,19 +9,18 @@ import {
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { FocusTrapDirective } from '../../../../core/a11y/focus-trap.directive';
 import { REJECTION_REASON_MAX_LENGTH } from '../pipeline.models';
-
-const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled])';
 
 @Component({
   selector: 'app-reject-dialog',
   imports: [ReactiveFormsModule, TranslocoPipe],
   templateUrl: './reject-dialog.component.html',
   styleUrl: './reject-dialog.component.scss',
-  host: { '(keydown)': 'onKeydown($event)' },
+  hostDirectives: [FocusTrapDirective],
+  host: { '(keydown.escape)': 'onEscape($event)' },
 })
 export class RejectDialogComponent {
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly textarea = viewChild.required<ElementRef<HTMLTextAreaElement>>('reasonField');
 
   readonly referenceNumber = input.required<string>();
@@ -60,27 +58,8 @@ export class RejectDialogComponent {
     }
   }
 
-  protected onKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      this.cancelled.emit();
-      return;
-    }
-    if (event.key === 'Tab') {
-      this.keepFocusInside(event);
-    }
-  }
-
-  private keepFocusInside(event: KeyboardEvent) {
-    const items = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>(FOCUSABLE));
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+  protected onEscape(event: Event) {
+    event.stopPropagation();
+    this.cancelled.emit();
   }
 }

@@ -135,7 +135,7 @@ stateDiagram-v2
     Rejected --> [*]
 ```
 
-An application is created in stage `New` when a candidate applies. Every transition except `New → Assessed` requires a `Recruiter` actor. `Application.Reject()` throws a `FriendlyException` when the actor is not the recruiter or the reason is missing. `MoveTo()` covers only `Shortlisted → Interviewed` and `Interviewed → Offer` (a move to `Rejected` must go through `Reject()` so the reason cannot be skipped), and `Offer` and `Rejected` are final. The transitions are one table in the entity. The error codes are in [5.2.6](05-building-block-view.md#526-pipeline-api). This is a hard domain guarantee, independent of HTTP authorisation.
+An application is created in stage `New` when a candidate applies. Every transition except `New → Assessed` requires a `Recruiter` actor. `Application.Reject()` throws a `FriendlyException` when the actor is not the recruiter or the reason is missing. `MoveTo()` covers only `Shortlisted → Interviewed` and `Interviewed → Offer` (`Shortlist()` is the only way to `Shortlisted`, and a move to `Rejected` must go through `Reject()` so the reason cannot be skipped), and `Offer` and `Rejected` are final. The transitions are one table in the entity. `Stage` is an EF concurrency token, so two concurrent decisions cannot both win (`409 pipeline.changed_concurrently`). The error codes are in [5.2.6](05-building-block-view.md#526-pipeline-api). This is a hard domain guarantee, independent of HTTP authorisation.
 
 ### Modelling Rules
 

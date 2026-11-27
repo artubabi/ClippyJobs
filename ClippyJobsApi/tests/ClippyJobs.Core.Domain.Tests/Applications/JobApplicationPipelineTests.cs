@@ -131,8 +131,6 @@ public class JobApplicationPipelineTests
     {
         public static TheoryData<PipelineStage, PipelineStage> Allowed => new()
         {
-            { PipelineStage.New, PipelineStage.Shortlisted },
-            { PipelineStage.Assessed, PipelineStage.Shortlisted },
             { PipelineStage.Shortlisted, PipelineStage.Interviewed },
             { PipelineStage.Interviewed, PipelineStage.Offer },
         };
@@ -155,13 +153,12 @@ public class JobApplicationPipelineTests
         }
 
         private static bool IsAllowedMove(PipelineStage from, PipelineStage to) =>
-            (from, to) is (PipelineStage.New or PipelineStage.Assessed, PipelineStage.Shortlisted)
-                or (PipelineStage.Shortlisted, PipelineStage.Interviewed)
+            (from, to) is (PipelineStage.Shortlisted, PipelineStage.Interviewed)
                 or (PipelineStage.Interviewed, PipelineStage.Offer);
 
         [Theory]
         [MemberData(nameof(Allowed))]
-        public void Follows_the_allowed_recruiter_transitions(PipelineStage from, PipelineStage to)
+        public void Follows_the_moves_that_are_not_shortlisting_or_rejecting(PipelineStage from, PipelineStage to)
         {
             var application = InStage(from);
 
@@ -172,7 +169,7 @@ public class JobApplicationPipelineTests
 
         [Theory]
         [MemberData(nameof(Forbidden))]
-        public void Rejects_every_other_transition_including_rejection_and_assessment(PipelineStage from, PipelineStage to)
+        public void Rejects_every_other_transition_including_shortlisting_rejection_and_assessment(PipelineStage from, PipelineStage to)
         {
             var application = InStage(from);
 

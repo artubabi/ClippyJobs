@@ -153,6 +153,27 @@ describe('PipelineBoardComponent', () => {
     expect(element.querySelectorAll('app-application-card')).toHaveLength(4);
   });
 
+  it('drops a reload of the previous posting when another posting is chosen meanwhile', async () => {
+    await loadBoard([
+      testSummary({ id: 'p-1', title: 'Backend', status: 'Published' }),
+      testSummary({ id: 'p-2', title: 'Other', status: 'Published' }),
+    ]);
+    await click(button(lane('New').querySelector('app-application-card')!, 'Shortlist'));
+    controller.expectOne('/api/applications/a-1/shortlist').flush(null);
+    await fixture.whenStable();
+    const stale = controller.expectOne('/api/job-postings/p-1/applications');
+
+    const select = element.querySelector('select')!;
+    select.value = 'p-2';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    controller.expectOne('/api/job-postings/p-2/applications').flush([]);
+    await fixture.whenStable();
+
+    expect(stale.cancelled).toBe(true);
+    expect(element.querySelectorAll('app-application-card')).toHaveLength(0);
+  });
+
   it('shortlists from the card and reloads the board', async () => {
     await loadBoard();
 

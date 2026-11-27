@@ -93,4 +93,16 @@ describe('RejectDialogComponent', () => {
     expect(event.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(element.querySelector('textarea'));
   });
+
+  it('gives the focus back to the element that opened it when it closes', async () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const { fixture } = await render();
+
+    fixture.destroy();
+
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
 });

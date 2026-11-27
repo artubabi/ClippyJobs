@@ -183,9 +183,9 @@ Mapped in the `Recruiter` group like [5.2.4](#524-recruiter-api). Only applicati
 |----------|--------|
 | `GET /job-postings/{id}/applications?stage=` | `200` list, newest first: `id`, `referenceNumber`, `cvName`, `stage`, `submittedAt`, `flags` (names of the CV flags). `404 job_posting.not_found` for an unknown posting. |
 | `GET /applications/{id}` | `200` detail: the list fields plus `jobPostingId`, `sanitizedText` (never the unsanitised text), `rejectionReason` and `history` (`actor`, `action`, `reason`, `occurredAt`, from the audit trail) |
-| `GET /applications/{id}/cv` | `200` original PDF with `application/pdf`, `Content-Disposition: inline` and `X-Content-Type-Options: nosniff` |
+| `GET /applications/{id}/cv` | `200` original PDF with `application/pdf`, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff` and `Cache-Control: no-store` (personal data) |
 | `POST /applications/{id}/shortlist` | `204` |
-| `POST /applications/{id}/move` `{ stage }` | `204`, only `Interviewed` (from `Shortlisted`) and `Offer` (from `Interviewed`) |
+| `POST /applications/{id}/move` `{ stage }` | `204`, only `Interviewed` (from `Shortlisted`) and `Offer` (from `Interviewed`); `Shortlisted` has its own endpoint and `Rejected` needs a reason |
 | `POST /applications/{id}/reject` `{ reason }` | `204`, the reason is stored and audited |
 
 Errors:
@@ -194,6 +194,7 @@ Errors:
 |------|--------|------|
 | `pipeline.application_not_found` | 404 | Unknown application, or one that is not a recruitment application |
 | `pipeline.transition_not_allowed` | 409 | The transition is not in the state diagram ([8.1](08-crosscutting-concepts.md#candidate-pipeline)), including a move to `Rejected` or `Assessed` and any change of a terminal stage |
+| `pipeline.changed_concurrently` | 409 | Another request changed the stage between load and save (`Stage` is an EF concurrency token), so a final stage cannot be overwritten. The recruiter reloads and decides again |
 | `pipeline.reason_required` / `pipeline.reason_too_long` | 422 | Rejection without a reason (blank counts as none) / reason over 1000 characters |
 | `pipeline.recruiter_only` | 403 | The domain was called with an actor other than the recruiter |
 | `validation_failed` | 400 | Unknown stage or malformed body |

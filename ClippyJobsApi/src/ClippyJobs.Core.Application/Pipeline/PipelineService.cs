@@ -69,6 +69,13 @@ public class PipelineService(
         }
 
         change(application);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            throw new ConflictException(PipelineErrorCodes.ChangedConcurrently);
+        }
     }
 }

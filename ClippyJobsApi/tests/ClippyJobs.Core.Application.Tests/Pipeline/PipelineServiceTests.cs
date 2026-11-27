@@ -19,8 +19,15 @@ public class PipelineServiceTests
     {
         public int SaveCount { get; private set; }
 
+        public Exception? Failure { get; set; }
+
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
+            if (Failure is not null)
+            {
+                throw Failure;
+            }
+
             SaveCount++;
             return Task.FromResult(1);
         }
@@ -124,6 +131,18 @@ public class PipelineServiceTests
         await ServiceFor(Actor.Recruiter).MoveAsync(application.Id, PipelineStage.Interviewed, CancellationToken.None);
 
         Assert.Equal(PipelineStage.Interviewed, application.Stage);
+    }
+
+    [Fact]
+    public async Task A_concurrent_change_is_a_409_with_its_own_code()
+    {
+        var application = AddApplication();
+        _unitOfWork.Failure = new ConcurrencyConflictException(new InvalidOperationException());
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() => ServiceFor(Actor.Recruiter).RejectAsync(application.Id, "Reason", CancellationToken.None));
+
+        Assert.Equal(PipelineErrorCodes.ChangedConcurrently, exception.Code);
+        Assert.Equal(409, exception.StatusCode);
     }
 
     [Fact]

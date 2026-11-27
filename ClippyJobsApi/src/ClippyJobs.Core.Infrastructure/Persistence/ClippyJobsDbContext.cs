@@ -18,6 +18,10 @@ public class ClippyJobsDbContext(DbContextOptions<ClippyJobsDbContext> options) 
         {
             return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            throw new ConcurrencyConflictException(exception);
+        }
         catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation } sqlException)
         {
             throw new UniqueConstraintViolationException(ConstraintName.Match(sqlException.Message).Groups[1].Value, exception);

@@ -103,6 +103,21 @@ public class PipelineEndpointsTests
         }
 
         [Fact]
+        public async Task Lists_the_newest_application_first()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline order posting");
+            var older = await ApplyAsync(posting, StrongCv);
+            await Task.Delay(50, CancellationToken.None);
+            var newer = await ApplyAsync(posting, WeakCv);
+            using var client = Recruiter();
+
+            using var response = await client.GetAsync($"/job-postings/{posting}/applications", CancellationToken.None);
+
+            var ids = (await ReadAsync(response)).EnumerateArray().Select(item => item.GetProperty("id").GetString()).ToList();
+            Assert.Equal([newer, older], ids);
+        }
+
+        [Fact]
         public async Task Filters_by_stage()
         {
             var posting = await CreatePublishedPostingAsync("Pipeline filter posting");
@@ -204,6 +219,7 @@ public class PipelineEndpointsTests
             Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
             Assert.Equal("inline", response.Content.Headers.ContentDisposition?.DispositionType);
             Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+            Assert.True(response.Headers.CacheControl?.NoStore);
             var body = await response.Content.ReadAsByteArrayAsync(CancellationToken.None);
             Assert.Equal("%PDF"u8.ToArray(), body[..4]);
             using var connection = Factory.Database.OpenConnection();
@@ -233,9 +249,11 @@ public class PipelineEndpointsTests
             Assert.Equal(
                 ["System", "Recruiter", "Recruiter", "Recruiter"],
                 audit.Select(entry => entry.Actor));
-            Assert.Contains("JobApplication.Stage: New → Shortlisted", audit[1].Action);
-            Assert.Contains("JobApplication.Stage: Shortlisted → Interviewed", audit[2].Action);
-            Assert.Contains("JobApplication.Stage: Interviewed → Offer", audit[3].Action);
+            // The app parses these exact strings (audit-action.ts), so a format change must fail here.
+            Assert.Equal("JobApplication created", audit[0].Action);
+            Assert.Equal("JobApplication.Stage: New → Shortlisted", audit[1].Action);
+            Assert.Equal("JobApplication.Stage: Shortlisted → Interviewed", audit[2].Action);
+            Assert.Equal("JobApplication.Stage: Interviewed → Offer", audit[3].Action);
         }
 
         [Fact]
@@ -251,16 +269,60 @@ public class PipelineEndpointsTests
             Assert.Equal("pipeline.transition_not_allowed", (await ReadAsync(response)).GetProperty("code").GetString());
         }
 
-        [Fact]
-        public async Task Moving_to_rejected_is_not_a_way_around_the_reason()
+        [Theory]
+        [InlineData("Rejected")]
+        [InlineData("Shortlisted")]
+        public async Task Moving_to_rejected_or_shortlisted_has_its_own_endpoint(string stage)
         {
-            var posting = await CreatePublishedPostingAsync("Pipeline move reject posting");
+            var posting = await CreatePublishedPostingAsync($"Pipeline move {stage} posting");
             var application = await ApplyAsync(posting, StrongCv);
             using var client = Recruiter();
 
-            using var response = await client.PostAsJsonAsync($"/applications/{application}/move", new { stage = "Rejected" }, CancellationToken.None);
+            using var response = await client.PostAsJsonAsync($"/applications/{application}/move", new { stage }, CancellationToken.None);
 
             Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("pipeline.transition_not_allowed", (await ReadAsync(response)).GetProperty("code").GetString());
+        }
+
+        [Fact]
+        public async Task Two_conflicting_decisions_cannot_both_succeed()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline race posting");
+            var application = await ApplyAsync(posting, StrongCv);
+            using var client = Recruiter();
+            (await client.PostAsync($"/applications/{application}/shortlist", content: null, CancellationToken.None)).Dispose();
+            (await client.PostAsJsonAsync($"/applications/{application}/move", new { stage = "Interviewed" }, CancellationToken.None)).Dispose();
+
+            var offer = client.PostAsJsonAsync($"/applications/{application}/move", new { stage = "Offer" }, CancellationToken.None);
+            var reject = client.PostAsJsonAsync($"/applications/{application}/reject", new { reason = "Changed my mind" }, CancellationToken.None);
+            using var offerResponse = await offer;
+            using var rejectResponse = await reject;
+
+            var statuses = new[] { offerResponse.StatusCode, rejectResponse.StatusCode };
+            Assert.Equal(1, statuses.Count(status => status == HttpStatusCode.NoContent));
+            var loser = offerResponse.StatusCode == HttpStatusCode.NoContent ? rejectResponse : offerResponse;
+            Assert.Equal(HttpStatusCode.Conflict, loser.StatusCode);
+            var code = (await ReadAsync(loser)).GetProperty("code").GetString();
+            Assert.True(code is "pipeline.changed_concurrently" or "pipeline.transition_not_allowed", code);
+            Assert.Equal(1, Audit(application).Count(entry => entry.Action.StartsWith("JobApplication.Stage: Interviewed →", StringComparison.Ordinal)));
+        }
+
+        [Fact]
+        public async Task A_reason_of_1000_characters_is_accepted_and_one_more_is_422()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline reason length posting");
+            var longest = await ApplyAsync(posting, StrongCv);
+            var tooLong = await ApplyAsync(posting, WeakCv);
+            using var client = Recruiter();
+
+            using var accepted = await client.PostAsJsonAsync($"/applications/{longest}/reject", new { reason = new string('a', 1000) }, CancellationToken.None);
+            using var rejected = await client.PostAsJsonAsync($"/applications/{tooLong}/reject", new { reason = new string('a', 1001) }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
+            Assert.Equal(new string('a', 1000), Audit(longest).Last().Reason);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, rejected.StatusCode);
+            Assert.Equal("pipeline.reason_too_long", (await ReadAsync(rejected)).GetProperty("code").GetString());
+            Assert.Single(Audit(tooLong));
         }
 
         [Fact]
