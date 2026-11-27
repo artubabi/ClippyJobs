@@ -47,11 +47,11 @@
 12. **CI:** add an `agent` job to `.github/workflows/ci.yml`: install, `ruff check`, `ruff format --check`, `mypy --strict`, `pytest`.
 
 ## Acceptance Criteria
-- [ ] With a fake API and a stubbed SDK client, `POST /runs` results in the expected tool calls and a completion report.
-- [ ] A configuration test asserts the exact `allowed_tools` list, the disallowed built-ins and the limits.
-- [ ] A request without the correct service key returns 401.
-- [ ] Completion is reported with `Failed` when the loop raises an exception.
-- [ ] CI agent job is green. No test calls the real Anthropic API.
+- [x] With a fake API and a stubbed SDK client, `POST /runs` results in the expected tool calls and a completion report.
+- [x] A configuration test asserts the exact `allowed_tools` list, the disallowed built-ins and the limits.
+- [x] A request without the correct service key returns 401.
+- [x] Completion is reported with `Failed` when the loop raises an exception.
+- [x] CI agent job is green. No test calls the real Anthropic API.
 - [ ] Manual check (with a real key, not in CI): a run against the demo data produces valid assessments.
 
 ## Tests

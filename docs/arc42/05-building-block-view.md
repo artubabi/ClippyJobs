@@ -276,6 +276,22 @@ The agent has no tools to reject candidates, change pipeline stages, contact can
 
 `POST /api/agent/runs/{runId}/completion` (completion report: status, number of turns, cost) is called by `RunExecutor` itself after the SDK loop ends. It is not a tool available to the model.
 
+### Agent Service Implementation
+
+`ClippyJobsAgent/` (Python 3.12, FastAPI, `uv` with a lock file). Settings are read from the environment at start-up and a missing value stops the service ([7.2](07-deployment-view.md#72-configuration-and-secrets)).
+
+| Building block | Behaviour |
+|----------------|-----------|
+| HTTP API | `POST /runs` with `{ runId, mode, canaryToken, maxTurns?, maxBudgetUsd? }` answers `202` and runs the loop as a background task. The header `X-Service-Key` is compared in constant time (`401` otherwise), `X-Correlation-Id` is taken over when valid. A `runId` that was already accepted is `409`. `GET /health` is anonymous. |
+| `TokenClient` | `client_credentials` token from the IdP, cached and renewed 30 s before expiry. The API client renews it once after a `401`. |
+| `ClippyJobsApiClient` | One typed method per endpoint of the [contract](../analysis/contracts/agent-tools.md), `Authorization` and `X-Correlation-Id` on every call, 30 s timeout, no redirects. |
+| Tools | `build_tools` creates the tools of [this table](#agent-tools-and-permissions) for one run. The `runId` comes from a closure, the model never supplies it, and `propose_shortlist` exists only in `Shortlist` mode. An application id given by the model must be a GUID before it is used in a URL. API errors (including the `422` field errors) are returned to the model as an error tool result with `code` and `errors`. |
+| `get_candidate_cv` | Returns the text in `<candidate_cv application_id="…">…</candidate_cv>` followed by the flags. A tag-like `<candidate_cv` inside the CV text is replaced, so the CV cannot close the data block ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence) layer 3). |
+| SDK options | Only the `mcp__clippyjobs__*` tools of the run's mode are allowed, `tools=[]` and `disallowed_tools` switch off the built-in tools, `permission_mode="dontAsk"`, `strict_mcp_config`, no setting sources, no `cwd`. `max_turns` and `max_budget_usd` come from the request but never exceed the configured values ([8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). |
+| System prompt | `prompts/system.md` (versioned in the file), the canary token of the run replaces the `{{canary_token}}` placeholder. |
+| `RunExecutor` | Maps the SDK `ResultMessage` to the completion report: `success` is `Completed`, `error_max_turns` and `error_max_budget_usd` are `LimitExceeded`, everything else, a missing result or an exception is `Failed`. The `error` is a short code (subtype or exception type), never model output. The report is always sent. If the API rejects `Completed` with `422` (e.g. no proposal), a `Failed` report follows. |
+| Logging | JSON on stdout with `correlationId`, `runId`, event names, turns and cost. No CV text, prompts or model output. |
+
 ## 5.4 Level 2 – ClippyJobs.IdentityProvider
 
 The IdP is **domain-agnostic**: it knows only **users** (login, password hash, role names) and **clients** (client id, secret, role names). `Recruiter` and `Agent` are plain role strings provisioned from configuration. The IdP writes them into the token as `role` claims, and only the API gives them meaning through its policies ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)).

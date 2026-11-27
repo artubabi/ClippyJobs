@@ -12,8 +12,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 |------|-------|
 | API | `ClippyJobsApi/src/ClippyJobs.Api/` (`GET /`, `GET /health`, `GET /me`) with JWT authentication and the `Recruiter`/`Agent` policies (task 06), plus `Core.Domain` (`FriendlyException`s, ports, `AuditLogEntry`, `Jobs`), `Core.Application` (`JobPostingService`), `Core.Infrastructure` (DbContext, repositories, audit interceptor), the shared `ClippyJobs.Hosting` library (Serilog, correlation id, error handling, task 03) and four test projects in `ClippyJobsApi/tests/` (tasks 01 and 04), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
 | App | `ClippyJobsApp/`: Angular 22 app (standalone, SCSS, Vitest via `ng test`, Prettier) with the public and recruiter shells, English/Polish translations (Transloco), HTTP error interceptor and notifications (task 05, see [arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)). nginx config proxies `/api/` → `api:8080` with the prefix stripped |
-| CI | `.github/workflows/ci.yml`: .NET build and test, Angular lint, format, typecheck, test and build, gitleaks (task 02) |
-| Infrastructure | `docker-compose.yml` with `mssql`, `migrator` (DbUp, `Dockerfile.migrator`), `api` (host port 5000) and `app` (host port 8080). Variables in `.env.example` (task 04) |
+| CI | `.github/workflows/ci.yml`: .NET build and test, Angular lint, format, typecheck, test and build, agent lint, type check and test (task 13), gitleaks (task 02) |
+| Infrastructure | `docker-compose.yml` with `mssql`, `migrator` (DbUp, `Dockerfile.migrator`), `api` (host port 5000), `agent` (no host port, task 13) and `app` (host port 8080). Variables in `.env.example` (task 04) |
 | Database | `ClippyJobs.DbMigrator` with the audit table and the `idp` schema, `ClippyJobsDbContext`, `EfRepository<T>`, audit interceptor, `/health` (task 04). Integration tests run against Testcontainers SQL Server |
 | Identity | `ClippyJobs.IdentityProvider.Api` and `.Infrastructure` (OpenIddict, `idp` schema, password and client credentials grants, provisioning) and the `idp` compose service. Sign-in, guard and logout in the app (task 06) |
 | Job postings | `JobPosting` aggregate with requirements, recruiter endpoints under `/job-postings` ([arc42 5.2.4](../arc42/05-building-block-view.md#524-recruiter-api)), list and editor pages in the app (task 07) |
@@ -22,7 +22,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Careers portal | Public endpoints ([arc42 5.2.5](../arc42/05-building-block-view.md#525-public-api)), `JobApplication`, per-IP rate limit, careers pages, 27 demo applications (task 10) |
 | Candidate pipeline | Pipeline state machine on `JobApplication`, `PipelineService`, recruiter endpoints ([arc42 5.2.6](../arc42/05-building-block-view.md#526-pipeline-api)), kanban board with reject dialog and CV drawer in the app (task 11) |
 | Agent tool endpoints | Screening domain model (`ScreeningRun`, `Assessment`, `RequirementEvidence`, `ShortlistProposal`), `AssessmentValidator`, `AgentToolService`, `/agent/runs/{runId}/*` endpoints with the `AgentTools` rate limit ([arc42 5.2.7](../arc42/05-building-block-view.md#527-agent-api), contract in [`contracts/agent-tools.md`](contracts/agent-tools.md)) (task 12) |
-| Missing | Agent service, starting screening runs, shortlist review, fairness audit and their pages |
+| Agent service | `ClippyJobsAgent/`: FastAPI service (`POST /runs`, `GET /health`), token and API clients, the five tools, SDK options without built-in tools, system prompt, `RunExecutor` with completion report, Dockerfile and compose service `agent` ([arc42 5.3](../arc42/05-building-block-view.md#agent-service-implementation)) (task 13) |
+| Missing | Starting screening runs, shortlist review, fairness audit and their pages |
 
 ## Task Order
 
@@ -40,7 +41,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 10 | [Careers portal](tasks/10-careers-portal.md) | `feature/careers-portal` | 09 | API, App | Done |
 | 11 | [Candidate pipeline](tasks/11-candidate-pipeline.md) | `feature/candidate-pipeline` | 10 | API, App | Done |
 | 12 | [Agent tool endpoints](tasks/12-agent-tool-endpoints.md) | `feature/agent-tool-endpoints` | 11 | API | Done |
-| 13 | [Agent service](tasks/13-agent-service.md) | `feature/agent-service` | 12 | Agent | Open |
+| 13 | [Agent service](tasks/13-agent-service.md) | `feature/agent-service` | 12 | Agent | Done |
 | 14 | [Screening runs](tasks/14-screening-runs.md) | `feature/screening-runs` | 13 | API, App | Open |
 | 15 | [Shortlist review](tasks/15-shortlist-review.md) | `feature/shortlist-review` | 14 | API, App | Open |
 | 16 | [Fairness audit](tasks/16-fairness-audit.md) | `feature/fairness-audit` | 14 | API, App | Open |
