@@ -87,7 +87,7 @@ public sealed class AuditSaveChangesInterceptor(
     {
         foreach (var foreignKey in member.Metadata.GetForeignKeys())
         {
-            if (!typeof(IAggregateRoot).IsAssignableFrom(foreignKey.PrincipalEntityType.ClrType))
+            if (foreignKey.DeleteBehavior != DeleteBehavior.Cascade || !typeof(IAggregateRoot).IsAssignableFrom(foreignKey.PrincipalEntityType.ClrType))
             {
                 continue;
             }
