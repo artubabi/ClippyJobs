@@ -313,8 +313,12 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
         using var response = await AcceptAsync(recruiter, seeded.ProposalId, seeded.ApplicationIds[0], seeded.ApplicationIds[1]);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var body = await ReadAsync(response);
+        Assert.Equal("pipeline.transition_not_allowed", body.GetProperty("code").GetString());
+        Assert.Equal("transition_not_allowed", body.GetProperty("errors").GetProperty("applicationIds[0]")[0].GetString());
         Assert.Equal("New", StageOf(seeded.ApplicationIds[1]));
         Assert.Equal("PendingReview", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", ("@id", seeded.ProposalId)));
+        Assert.DoesNotContain(Audit("ScreeningRun", seeded.RunId), entry => entry.Action.Contains("→ Accepted", StringComparison.Ordinal));
     }
 
     [Fact]

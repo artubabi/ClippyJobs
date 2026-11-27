@@ -151,7 +151,7 @@ public class ShortlistProposal : Entity<Guid>, IAggregateMember, IHasAuditReason
 
     internal void AssignTo(Guid screeningRunId) => ScreeningRunId = screeningRunId;
 
-    private static void RequireRecruiter(Actor actor)
+    internal static void RequireRecruiter(Actor actor)
     {
         if (actor != Actor.Recruiter)
         {

@@ -172,17 +172,18 @@ public sealed class AuditSaveChangesInterceptor(
         }
     }
 
-    // The reason comes from the changed entity itself (a member that is decided, such as a proposal) or else from its root.
+    // The reason of a changed member itself (such as a decided proposal) wins over the one of its root, whatever the recording order.
     private static void Record(Dictionary<AggregateKey, AggregateChange> changes, AggregateKey key, EntityEntry changed, EntityEntry? root, string description)
     {
-        var reason = (changed.Entity as IHasAuditReason)?.AuditReason ?? (root?.Entity as IHasAuditReason)?.AuditReason;
+        var ownReason = ReferenceEquals(changed, root) ? null : (changed.Entity as IHasAuditReason)?.AuditReason;
+        var reason = ownReason ?? (root?.Entity as IHasAuditReason)?.AuditReason;
         if (!changes.TryGetValue(key, out var change))
         {
             change = new AggregateChange(reason);
             changes[key] = change;
         }
 
-        change.Reason ??= reason;
+        change.Reason = ownReason ?? change.Reason ?? reason;
         if (description.Length > 0)
         {
             change.Descriptions.Add(description);

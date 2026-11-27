@@ -160,7 +160,8 @@
       "already_decided": "Ta propozycja krótkiej listy została już rozstrzygnięta. Strona pokazuje teraz aktualny stan.",
       "recruiter_only": "Tylko rekruter może rozstrzygnąć propozycję krótkiej listy.",
       "selection_invalid": "Wybór zawiera kandydatów, którzy nie należeli do tego przebiegu selekcji.",
-      "reason_required": "Podaj powód odrzucenia propozycji.",
+      "run_not_finished": "Selekcja jeszcze trwa. Możesz rozstrzygnąć propozycję po jej zakończeniu.",
+      "reason_required": "Podaj powód pominięcia propozycji.",
       "reason_too_long": "Powód jest zbyt długi."
     }
   },
@@ -391,7 +392,7 @@
       "status": {
         "PendingReview": "Czeka na Twoją decyzję",
         "Accepted": "Zaakceptowana",
-        "Dismissed": "Odrzucona"
+        "Dismissed": "Pominięta"
       }
     },
     "assessment": {
@@ -417,6 +418,7 @@
     "othersHint": "Asystent nie zaproponował tych kandydatów. Nadal możesz ich dodać.",
     "selected": "Wybrano: {{ count }}",
     "modified": "Różni się od propozycji",
+    "blocked": "Nie można dodać do krótkiej listy: ta aplikacja została w międzyczasie odrzucona. Usuń ją z wyboru.",
     "cancel": "Anuluj",
     "accept": {
       "button": "Zatwierdź wybór",
@@ -427,16 +429,16 @@
       "note": "Ta decyzja nikogo nie odrzuca. Kandydaci, którzy nie zostali wybrani, pozostają na swoim etapie."
     },
     "dismiss": {
-      "button": "Odrzuć propozycję",
-      "confirm": "Odrzuć propozycję",
-      "title": "Odrzucić propozycję krótkiej listy?",
+      "button": "Pomiń propozycję",
+      "confirm": "Pomiń propozycję",
+      "title": "Pominąć propozycję krótkiej listy?",
       "intro": "Żaden kandydat nie zmienia etapu i nikt nie jest odrzucany. Powód zapisze się razem z decyzją.",
-      "reasonLabel": "Powód odrzucenia propozycji"
+      "reasonLabel": "Powód pominięcia propozycji"
     },
     "decision": {
       "accepted": "Propozycja została zatwierdzona w całości.",
       "acceptedModified": "Zatwierdzono zmodyfikowany wybór.",
-      "dismissed": "Propozycja została odrzucona.",
+      "dismissed": "Propozycja została pominięta.",
       "reason": "Powód:",
       "openPipeline": "Otwórz proces rekrutacji"
     }

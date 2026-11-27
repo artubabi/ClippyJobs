@@ -160,6 +160,7 @@
       "already_decided": "This shortlist proposal has already been decided. The page now shows the current state.",
       "recruiter_only": "Only a recruiter can decide on a shortlist proposal.",
       "selection_invalid": "The selection contains candidates that were not part of this screening run.",
+      "run_not_finished": "The screening run is still in progress. You can decide when it has finished.",
       "reason_required": "Enter a reason for dismissing the proposal.",
       "reason_too_long": "The reason is too long."
     }
@@ -417,6 +418,7 @@
     "othersHint": "The assistant did not propose these candidates. You can still add them.",
     "selected": "{{ count }} selected",
     "modified": "Differs from the proposal",
+    "blocked": "Cannot be shortlisted: this application was rejected meanwhile. Clear it from the selection.",
     "cancel": "Cancel",
     "accept": {
       "button": "Accept selection",

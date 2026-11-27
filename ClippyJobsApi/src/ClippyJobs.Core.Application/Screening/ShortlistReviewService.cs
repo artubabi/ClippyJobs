@@ -31,13 +31,31 @@ public class ShortlistReviewService(
 
         var run = await FindRunAsync(proposalId, cancellationToken);
         var actor = actorAccessor.Current;
-        run.Proposal!.Accept(applicationIds, run.ApplicationIds, actor, clock);
+        run.AcceptProposal(applicationIds, actor, clock);
 
         // Applications that are not selected stay where they are. Nothing is rejected here (ADR-007).
-        var selected = await applications.ListByIdsAsync([.. applicationIds.Distinct()], cancellationToken);
-        foreach (var application in selected.Where(application => application.Stage != PipelineStage.Shortlisted))
+        // A selected application that is already at or past Shortlisted has met the intent and is left alone.
+        var selected = (await applications.ListByIdsAsync([.. applicationIds.Distinct()], cancellationToken)).ToDictionary(application => application.Id);
+        var errors = new Dictionary<string, string[]>();
+        for (var index = 0; index < applicationIds.Count; index++)
         {
+            if (!selected.TryGetValue(applicationIds[index], out var application) || application.Stage is PipelineStage.Shortlisted or PipelineStage.Interviewed or PipelineStage.Offer)
+            {
+                continue;
+            }
+
+            if (application.Stage is PipelineStage.Rejected)
+            {
+                errors[$"applicationIds[{index}]"] = ["transition_not_allowed"];
+                continue;
+            }
+
             application.Shortlist(actor);
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new FriendlyException(PipelineErrorCodes.TransitionNotAllowed, 409, errors);
         }
 
         await SaveAsync(cancellationToken);
@@ -46,7 +64,7 @@ public class ShortlistReviewService(
     public async Task DismissAsync(Guid proposalId, string? reason, CancellationToken cancellationToken)
     {
         var run = await FindRunAsync(proposalId, cancellationToken);
-        run.Proposal!.Dismiss(actorAccessor.Current, reason ?? string.Empty, clock);
+        run.DismissProposal(reason ?? string.Empty, actorAccessor.Current, clock);
         await SaveAsync(cancellationToken);
     }
 
@@ -64,9 +82,12 @@ public class ShortlistReviewService(
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
-        catch (ConcurrencyConflictException)
+        catch (ConcurrencyConflictException exception)
         {
-            throw new ConflictException(ScreeningErrorCodes.ShortlistAlreadyDecided);
+            // The proposal or its run changed: another decision won. Otherwise a selected application was moved meanwhile.
+            var decidedElsewhere = exception.ConflictingEntities.Count == 0
+                || exception.ConflictingEntities.Any(entity => entity is ScreeningRun or ShortlistProposal);
+            throw new ConflictException(decidedElsewhere ? ScreeningErrorCodes.ShortlistAlreadyDecided : PipelineErrorCodes.ChangedConcurrently);
         }
     }
 }

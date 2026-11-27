@@ -7,7 +7,7 @@
   <p class="summary">{{ current.summary }}</p>
 
   @if (!pending()) {
-    <div class="decision" role="note">
+    <div class="decision" role="note" tabindex="-1">
       @if (current.status === 'Accepted') {
         <p>
           {{
@@ -69,6 +69,9 @@
                     <span class="reference">{{ row.referenceNumber }}</span>
                     {{ row.cvName }}
                   </label>
+                  @if (blocked().has(row.applicationId)) {
+                    <span class="blocked" role="alert">{{ 'shortlist.blocked' | transloco }}</span>
+                  }
                   @if (row.assessment; as assessment) {
                     <span class="score">
                       {{ 'shortlist.score' | transloco: { score: assessment.score } }}
@@ -115,6 +118,9 @@
                   <span class="reference">{{ row.referenceNumber }}</span>
                   {{ row.cvName }}
                 </label>
+                @if (blocked().has(row.applicationId)) {
+                  <span class="blocked" role="alert">{{ 'shortlist.blocked' | transloco }}</span>
+                }
                 @if (row.assessment; as assessment) {
                   <span class="score">
                     {{ 'shortlist.score' | transloco: { score: assessment.score } }}

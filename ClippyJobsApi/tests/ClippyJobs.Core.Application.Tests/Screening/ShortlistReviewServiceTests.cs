@@ -105,6 +105,7 @@ public class ShortlistReviewServiceTests
         _run.ProposeShortlist(ShortlistProposal.Create(
             [ShortlistProposalItem.Create(applicationIds[0], 1, "Best."), ShortlistProposalItem.Create(applicationIds[1], 2, "Second.")],
             "Two fit."));
+        _run.Complete(ScreeningRunStatus.Completed, 5, 0.2m, _clock);
     }
 
     private Guid ProposalId => _run.Proposal!.Id;
@@ -168,10 +169,57 @@ public class ShortlistReviewServiceTests
     {
         Application(0).Reject(Actor.Recruiter, "Not a fit.");
 
-        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
-            ServiceFor(Actor.Recruiter).AcceptAsync(ProposalId, [RunApplications[0], RunApplications[1]], CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<FriendlyException>(() =>
+            ServiceFor(Actor.Recruiter).AcceptAsync(ProposalId, [RunApplications[1], RunApplications[0]], CancellationToken.None));
 
         Assert.Equal(PipelineErrorCodes.TransitionNotAllowed, exception.Code);
+        Assert.Equal(409, exception.StatusCode);
+        Assert.Equal(["transition_not_allowed"], exception.Errors["applicationIds[1]"]);
+        Assert.Single(exception.Errors);
+        Assert.Equal(0, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Accepting_leaves_applications_that_are_already_past_shortlisted_alone()
+    {
+        Application(0).Shortlist(Actor.Recruiter);
+        Application(0).MoveTo(PipelineStage.Interviewed, Actor.Recruiter);
+        Application(1).Shortlist(Actor.Recruiter);
+        Application(1).MoveTo(PipelineStage.Interviewed, Actor.Recruiter);
+        Application(1).MoveTo(PipelineStage.Offer, Actor.Recruiter);
+
+        await ServiceFor(Actor.Recruiter).AcceptAsync(ProposalId, [RunApplications[0], RunApplications[1], RunApplications[2]], CancellationToken.None);
+
+        Assert.Equal([PipelineStage.Interviewed, PipelineStage.Offer, PipelineStage.Shortlisted], [Application(0).Stage, Application(1).Stage, Application(2).Stage]);
+        Assert.Equal(ShortlistProposalStatus.Accepted, _run.Proposal!.Status);
+    }
+
+    [Fact]
+    public async Task A_decision_bumps_the_run_version_so_that_its_row_version_serialises_it()
+    {
+        var version = _run.Version;
+
+        await ServiceFor(Actor.Recruiter).DismissAsync(ProposalId, "No.", CancellationToken.None);
+
+        Assert.Equal(version + 1, _run.Version);
+    }
+
+    [Fact]
+    public async Task A_decision_on_a_run_that_is_still_running_is_a_409_and_saves_nothing()
+    {
+        var posting = JobPosting.Create("Open", "Open posting", _clock);
+        var applicationId = _run.ApplicationIds.First();
+        var run = ScreeningRun.Create(posting.Id, ApplicationPurpose.Recruitment, ScreeningMode.Shortlist, 1, [applicationId], 40, 1m, "canary-3", _clock);
+        run.Start(_clock);
+        run.RecordAssessment(Assessment.Create(applicationId, 50, Recommendation.Shortlist, "Fits.", [], false));
+        run.ProposeShortlist(ShortlistProposal.Create([ShortlistProposalItem.Create(applicationId, 1, "Best.")], "One fits."));
+        var service = new ShortlistReviewService(new FakeRuns(run), new FakeReader([]), new FakeApplications(_applications), new FakeActor(Actor.Recruiter), _clock, _unitOfWork);
+
+        var accept = await Assert.ThrowsAsync<ConflictException>(() => service.AcceptAsync(run.Proposal!.Id, [applicationId], CancellationToken.None));
+        var dismiss = await Assert.ThrowsAsync<ConflictException>(() => service.DismissAsync(run.Proposal!.Id, "No.", CancellationToken.None));
+
+        Assert.All([accept, dismiss], exception => Assert.Equal(ScreeningErrorCodes.ShortlistRunNotFinished, exception.Code));
+        Assert.Equal(ShortlistProposalStatus.PendingReview, run.Proposal!.Status);
         Assert.Equal(0, _unitOfWork.SaveCount);
     }
 
@@ -249,11 +297,21 @@ public class ShortlistReviewServiceTests
     [Fact]
     public async Task A_concurrent_decision_is_the_same_409()
     {
-        _unitOfWork.Failure = new ConcurrencyConflictException(new InvalidOperationException());
+        _unitOfWork.Failure = new ConcurrencyConflictException(new InvalidOperationException(), [_run.Proposal!]);
 
         var exception = await Assert.ThrowsAsync<ConflictException>(() => ServiceFor(Actor.Recruiter).DismissAsync(ProposalId, "No.", CancellationToken.None));
 
         Assert.Equal(ScreeningErrorCodes.ShortlistAlreadyDecided, exception.Code);
+    }
+
+    [Fact]
+    public async Task A_conflict_on_a_selected_application_is_reported_as_a_pipeline_conflict()
+    {
+        _unitOfWork.Failure = new ConcurrencyConflictException(new InvalidOperationException(), [Application(0)]);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() => ServiceFor(Actor.Recruiter).AcceptAsync(ProposalId, [RunApplications[0]], CancellationToken.None));
+
+        Assert.Equal(PipelineErrorCodes.ChangedConcurrently, exception.Code);
     }
 
     [Fact]

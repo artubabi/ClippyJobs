@@ -24,6 +24,28 @@ describe('ShortlistDialogComponent', () => {
     return { fixture, element, submit, confirmed, cancelled };
   }
 
+  describe('while a request is running', () => {
+    it('ignores cancel, the scrim and Escape', async () => {
+      const { fixture, element, cancelled } = await render('accept');
+      fixture.componentRef.setInput('busy', true);
+      await fixture.whenStable();
+
+      element.querySelector<HTMLButtonElement>('button.secondary')!.click();
+      element.querySelector<HTMLElement>('.scrim')!.click();
+      element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+      expect(cancelled).not.toHaveBeenCalled();
+    });
+
+    it('cancels again once the request is done', async () => {
+      const { element, cancelled } = await render('accept');
+
+      element.querySelector<HTMLElement>('.scrim')!.click();
+
+      expect(cancelled).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('accepting', () => {
     it('is a labelled modal dialog that states the count and that nobody is rejected', async () => {
       const { element } = await render('accept', 3);

@@ -22,6 +22,7 @@ public static class ScreeningErrorCodes
     public const string ShortlistAlreadyDecided = "shortlist.already_decided";
     public const string ShortlistRecruiterOnly = "shortlist.recruiter_only";
     public const string ShortlistSelectionInvalid = "shortlist.selection_invalid";
+    public const string ShortlistRunNotFinished = "shortlist.run_not_finished";
     public const string ShortlistReasonRequired = "shortlist.reason_required";
     public const string ShortlistReasonTooLong = "shortlist.reason_too_long";
 }

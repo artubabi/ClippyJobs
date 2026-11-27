@@ -1,7 +1,8 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { errorInterceptor } from '../../../../core/http/error.interceptor';
 import { translocoTesting } from '../../../../../testing/transloco-testing';
 import { Assessment, ShortlistProposal } from '../screening.models';
 import { testAssessment, testProposal } from '../screening.testing';
@@ -31,7 +32,11 @@ describe('ShortlistReviewComponent', () => {
   ) {
     await TestBed.configureTestingModule({
       imports: [ShortlistReviewComponent, translocoTesting()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
     }).compileComponents();
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ShortlistReviewComponent);
@@ -222,6 +227,82 @@ describe('ShortlistReviewComponent', () => {
 
     expect(element.querySelector('app-shortlist-dialog')).toBeNull();
     expect(decided).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the selection and marks the candidate when an application was rejected meanwhile', async () => {
+    await render();
+    await click(button('Accept selection'));
+    await click(
+      element.querySelector<HTMLButtonElement>('app-shortlist-dialog button[type="submit"]')!,
+    );
+    controller.expectOne('/api/shortlist-proposals/sp-1/accept').flush(
+      {
+        code: 'pipeline.transition_not_allowed',
+        errors: { 'applicationIds[1]': ['transition_not_allowed'] },
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-shortlist-dialog')).toBeNull();
+    expect(decided).not.toHaveBeenCalled();
+    expect(box('a-1').checked).toBe(true);
+    expect(element.querySelectorAll('.blocked')).toHaveLength(1);
+    expect(box('a-2').closest('.pick')?.querySelector('.blocked')).not.toBeNull();
+
+    await click(box('a-2'));
+
+    expect(element.querySelector('.blocked')).toBeNull();
+  });
+
+  it('closes the dialog without reloading when an application changed concurrently', async () => {
+    await render();
+    await click(button('Accept selection'));
+    await click(
+      element.querySelector<HTMLButtonElement>('app-shortlist-dialog button[type="submit"]')!,
+    );
+    controller
+      .expectOne('/api/shortlist-proposals/sp-1/accept')
+      .flush({ code: 'pipeline.changed_concurrently' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-shortlist-dialog')).toBeNull();
+    expect(decided).not.toHaveBeenCalled();
+    expect(box('a-1').checked).toBe(true);
+  });
+
+  it('keeps the dialog for a run that is not finished', async () => {
+    await render();
+    await click(button('Accept selection'));
+    await click(
+      element.querySelector<HTMLButtonElement>('app-shortlist-dialog button[type="submit"]')!,
+    );
+    controller
+      .expectOne('/api/shortlist-proposals/sp-1/accept')
+      .flush({ code: 'shortlist.run_not_finished' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-shortlist-dialog')).not.toBeNull();
+    expect(decided).not.toHaveBeenCalled();
+  });
+
+  it('moves focus to the decision once the reloaded proposal is decided', async () => {
+    await render();
+    await click(button('Accept selection'));
+    await click(
+      element.querySelector<HTMLButtonElement>('app-shortlist-dialog button[type="submit"]')!,
+    );
+    controller
+      .expectOne('/api/shortlist-proposals/sp-1/accept')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    fixture.componentRef.setInput(
+      'proposal',
+      testProposal({ status: 'Accepted', decidedAt: '2026-11-27T10:00:00Z' }),
+    );
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(element.querySelector('.decision'));
   });
 
   it('shows an accepted proposal read-only with a link to the pipeline', async () => {
