@@ -13,7 +13,7 @@ public class CvRegistrationService(
     IUnitOfWork unitOfWork,
     IClock clock)
 {
-    public async Task<CvRegistrationResult> RegisterAsync(string cvName, byte[] pdf, CancellationToken cancellationToken)
+    public async Task<CvRegistrationResult> RegisterAsync(string cvName, byte[] pdf, CancellationToken cancellationToken, bool auditOnly = false)
     {
         var name = CvName.Create(cvName);
         if (await repository.CvNameExistsAsync(name, cancellationToken))
@@ -26,7 +26,7 @@ public class CvRegistrationService(
 
         var document = CvDocument.Create(pdf, extraction.Text, extraction.Flags);
         document.AttachSanitized(sanitization.Text, sanitization.Flags);
-        var candidate = Candidate.Register(name, document, clock);
+        var candidate = Candidate.Register(name, document, clock, auditOnly);
 
         await repository.AddAsync(candidate, cancellationToken);
         try

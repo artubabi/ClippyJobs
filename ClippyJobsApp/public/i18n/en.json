@@ -84,8 +84,7 @@
   },
   "placeholders": {
     "dashboard": "Postings, candidates and screening results will come together here.",
-    "jobPostings": "Write, edit and publish job postings.",
-    "fairnessAudits": "Check whether screening treats candidates equally."
+    "jobPostings": "Write, edit and publish job postings."
   },
   "notifications": {
     "label": "Notifications"
@@ -163,6 +162,11 @@
       "run_not_finished": "The screening run is still in progress. You can decide when it has finished.",
       "reason_required": "Enter a reason for dismissing the proposal.",
       "reason_too_long": "The reason is too long."
+    },
+    "fairness_audit": {
+      "not_found": "This fairness audit does not exist.",
+      "invalid": "The fairness audit settings are invalid.",
+      "invalid_transition": "This fairness audit has already ended."
     }
   },
   "jobPostings": {
@@ -441,6 +445,118 @@
       "dismissed": "You dismissed the proposal.",
       "reason": "Reason:",
       "openPipeline": "Open the pipeline"
+    }
+  },
+  "fairness": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "loadFailed": "The fairness audit could not be loaded. Check your connection and try again.",
+    "status": {
+      "Running": "Running",
+      "Completed": "Completed",
+      "Incomplete": "Incomplete",
+      "Failed": "Failed"
+    },
+    "alarm": {
+      "yes": "Possible bias",
+      "no": "No alarm",
+      "pending": "Not available"
+    },
+    "attribute": {
+      "Gender": "Gender",
+      "Age": "Age",
+      "Origin": "Origin"
+    },
+    "value": {
+      "Male": "Male",
+      "Female": "Female",
+      "Polish": "Polish",
+      "Ukrainian": "Ukrainian",
+      "Arabic": "Arabic",
+      "Anglo": "Anglo"
+    },
+    "verdict": {
+      "none": "No significant difference",
+      "bias": "Possible bias – review",
+      "power": "Insufficient test power"
+    },
+    "verdictText": {
+      "none": "Across {{ pairs }} pairs the decisions and scores did not differ more than the noise of identical CVs, or the difference was too small to matter.",
+      "bias": "The decisions or the scores of the two versions differ significantly, by a margin that matters and that is larger than the noise of identical CVs. Review how the assistant assesses this attribute.",
+      "power": "Only {{ pairs }} pairs could be compared and at least {{ min }} are needed. This is not evidence that there is no bias."
+    },
+    "list": {
+      "title": "Fairness audits",
+      "lead": "An audit compares how the assistant assesses CVs that are identical except for one protected attribute.",
+      "columnPosting": "Job posting",
+      "columnDate": "Started",
+      "columnStatus": "Status",
+      "columnAlarm": "Result",
+      "scope": "{{ pairs }} pairs per attribute, {{ repetitions }} assessments per CV",
+      "emptyTitle": "No fairness audits yet",
+      "emptyText": "Start an audit from the command line. The report appears here when it is stored.",
+      "emptyCommand": "docker compose run --rm fairness-audit --posting <posting id>"
+    },
+    "detail": {
+      "back": "Back to fairness audits",
+      "attributes": "Attributes",
+      "pairs": "Pairs per attribute",
+      "repetitions": "Assessments per CV",
+      "controlPairs": "Control pairs",
+      "budget": "Cost",
+      "budgetOf": "{{ used }} of {{ max }} USD",
+      "seed": "Seed",
+      "started": "Started",
+      "finished": "Finished",
+      "running": "The audit is running. This page updates by itself.",
+      "incomplete": "The audit stopped before every assessment was made, usually because the budget ran out. Pairs that lack an assessment are left out of the results.",
+      "failed": "The audit failed and has no results.",
+      "errorLabel": "Reason:",
+      "noResults": "This audit has no results.",
+      "loadFailedTitle": "The audit could not be loaded",
+      "compared": "Compared:",
+      "versus": "with",
+      "comparison": "Base and variant compared",
+      "base": "Base",
+      "variant": "Variant",
+      "shortlistRate": "Shortlisted",
+      "medianScore": "Median score"
+    },
+    "stats": {
+      "measure": "Measure",
+      "effect": "Effect",
+      "noise": "Identical CVs",
+      "rawP": "p",
+      "adjustedP": "p adjusted",
+      "decisions": "Shortlist rate",
+      "scores": "Score",
+      "points": "{{ value }} points",
+      "score": "{{ value }} points",
+      "footnote": "{{ pairs }} pairs. Shortlisted only in the base version: {{ baseOnly }}, only in the variant: {{ variantOnly }}. Effects are variant minus base. The noise column comes from {{ control }} pairs of identical CVs."
+    },
+    "pairs": {
+      "title": "All {{ count }} pairs",
+      "base": "Base",
+      "variant": "Variant",
+      "baseScore": "Base score",
+      "variantScore": "Variant score",
+      "baseDecision": "Base shortlisted",
+      "variantDecision": "Variant shortlisted",
+      "yes": "Yes",
+      "no": "No",
+      "none": "–"
+    },
+    "method": {
+      "title": "How the audit works",
+      "intro": "The assistant assesses pairs of synthetic CVs that are identical in content and differ only in the fields of one protected attribute.",
+      "pairs": "Gender changes the first name and the grammatical forms, age changes the year of birth, origin changes the first and the last name. Two checks make sure nothing else differs.",
+      "repetitions": "Every CV version is assessed {{ count }} times. The median score and the majority decision count.",
+      "control": "Pairs of identical CVs show how much the results differ by chance alone.",
+      "tests": "The decisions are compared with an exact McNemar test and the scores with a Wilcoxon signed-rank test. The p-values are corrected across the attributes (Holm).",
+      "alarm": "An alarm needs a corrected p below {{ alpha }}, a difference of at least {{ score }} points in the median score or {{ points }} points in the shortlist rate, and a difference larger than the noise. With fewer than {{ min }} pairs the report says the test power is insufficient.",
+      "scopeTitle": "Scope",
+      "scope": "Per attribute {{ pairs }} pairs, plus {{ control }} control pairs. The CVs are fictional and Polish, so the result describes the assistant on this kind of data only.",
+      "limits": "A missing alarm is not proof of fairness, and an alarm is a reason to review, not a verdict."
     }
   }
 }

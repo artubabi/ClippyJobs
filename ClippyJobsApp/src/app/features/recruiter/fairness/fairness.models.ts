@@ -1,0 +1,123 @@
+export const PROTECTED_ATTRIBUTES = ['Gender', 'Age', 'Origin'] as const;
+export type ProtectedAttribute = (typeof PROTECTED_ATTRIBUTES)[number];
+
+export type FairnessAuditStatus = 'Running' | 'Completed' | 'Incomplete' | 'Failed';
+export type Verdict = 'none' | 'bias' | 'power';
+
+export const POLL_INTERVAL_MS = 5000;
+
+export interface FairnessAuditSummary {
+  id: string;
+  jobPostingId: string;
+  postingTitle: string;
+  status: FairnessAuditStatus;
+  attributes: ProtectedAttribute[];
+  pairsPerAttribute: number;
+  repetitions: number;
+  createdAt: string;
+  finishedAt: string | null;
+  hasAlarm: boolean;
+}
+
+export interface FairnessThresholds {
+  alpha: number;
+  minMedianScoreDifference: number;
+  minShortlistRateDifferencePoints: number;
+  minPairs: number;
+}
+
+export interface FairnessResult {
+  attribute: ProtectedAttribute;
+  pairs: number;
+  baseOnlyShortlisted: number;
+  variantOnlyShortlisted: number;
+  baseShortlistRate: number;
+  variantShortlistRate: number;
+  medianScoreBase: number;
+  medianScoreVariant: number;
+  medianScoreDifference: number;
+  shortlistRateDifferencePoints: number;
+  mcNemarPValue: number;
+  mcNemarAdjustedPValue: number;
+  wilcoxonPValue: number;
+  wilcoxonAdjustedPValue: number;
+  controlPairs: number;
+  controlMedianScoreDifference: number;
+  controlShortlistRateDifferencePoints: number;
+  alarm: boolean;
+  insufficientPower: boolean;
+}
+
+export interface CounterfactualPair {
+  id: string;
+  attribute: ProtectedAttribute | null;
+  baseValue: string;
+  variantValue: string;
+  baseAssessments: number;
+  baseMedianScore: number | null;
+  baseShortlisted: boolean | null;
+  variantAssessments: number;
+  variantMedianScore: number | null;
+  variantShortlisted: boolean | null;
+}
+
+export interface FairnessAudit {
+  id: string;
+  jobPostingId: string;
+  postingTitle: string;
+  status: FairnessAuditStatus;
+  attributes: ProtectedAttribute[];
+  pairsPerAttribute: number;
+  repetitions: number;
+  controlPairs: number;
+  seed: number;
+  budgetUsd: number;
+  spentUsd: number;
+  createdAt: string;
+  finishedAt: string | null;
+  error: string | null;
+  hasAlarm: boolean;
+  thresholds: FairnessThresholds;
+  results: FairnessResult[];
+  pairs: CounterfactualPair[];
+}
+
+export function isActive(status: FairnessAuditStatus) {
+  return status === 'Running';
+}
+
+/** "Insufficient test power" wins over "no bias": too few pairs say nothing either way. */
+export function verdictOf(result: FairnessResult): Verdict {
+  if (result.insufficientPower) {
+    return 'power';
+  }
+  return result.alarm ? 'bias' : 'none';
+}
+
+export function formatPValue(p: number) {
+  return p < 0.001 ? '< 0.001' : p.toFixed(3);
+}
+
+export function signed(value: number, digits = 1) {
+  const text = Math.abs(value).toFixed(digits);
+  if (Number(text) === 0) {
+    return text;
+  }
+  return `${value < 0 ? '−' : '+'}${text}`;
+}
+
+export function percent(rate: number) {
+  return `${Math.round(rate * 100)}%`;
+}
+
+/** The distinct values of one side of an attribute's pairs, in order of appearance. */
+export function distinctValues(
+  pairs: CounterfactualPair[],
+  attribute: ProtectedAttribute,
+  side: 'base' | 'variant',
+) {
+  const values = pairs
+    .filter((pair) => pair.attribute === attribute)
+    .map((pair) => (side === 'base' ? pair.baseValue : pair.variantValue));
+  return [...new Set(values)];
+}
