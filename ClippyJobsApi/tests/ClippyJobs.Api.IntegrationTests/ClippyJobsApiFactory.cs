@@ -20,6 +20,9 @@ namespace ClippyJobs.Api.IntegrationTests;
 
 public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLifetime
 {
+    /// <summary>The routes mapped only for tests (see <see cref="TestEndpointsStartupFilter"/>), so that audits of the real endpoints skip them.</summary>
+    public static IReadOnlySet<string> TestRoutes { get; } = new HashSet<string>(StringComparer.Ordinal) { "/agent/test", "/test-recruiter", "/public/test", "/test-fallback" };
+
     public SqlServerFixture Database { get; } = new();
 
     public CapturingSink LogSink { get; } = new();
@@ -43,6 +46,7 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
         builder.UseSetting("ConnectionStrings:ClippyJobs", Database.ConnectionString);
         builder.UseSetting("RateLimiting:PublicSubmissions:TokenLimit", "1000");
         builder.UseSetting("Screening:DailyBudgetUsd", "100000");
+        builder.UseSetting("Logging:LogLevel:Default", "Trace"); // let Debug and Trace events reach the capturing sink
         builder.UseSetting("Jwt:Authority", TestTokens.Issuer);
         builder.UseSetting("Jwt:Audience", TestTokens.Audience);
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "api-.log"));
@@ -51,7 +55,7 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
         {
             services.RemoveAll<IAgentClient>();
             services.AddSingleton<IAgentClient>(Agent);
-            services.AddSerilog(logger => logger.Enrich.FromLogContext().WriteTo.Sink(LogSink));
+            services.AddSerilog(logger => logger.MinimumLevel.Verbose().Enrich.FromLogContext().WriteTo.Sink(LogSink));
             services.AddTransient<IStartupFilter, TestEndpointsStartupFilter>();
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {

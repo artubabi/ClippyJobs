@@ -12,104 +12,32 @@ using ClippyJobs.SyntheticData.Catalogue;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
+using Seeded = ClippyJobs.Api.IntegrationTests.AgentRunSeeder.Seeded;
+
 namespace ClippyJobs.Api.IntegrationTests;
 
 [Collection(ApiHostDefinition.Name)]
 public class AgentEndpointsTests(ClippyJobsApiFactory factory)
 {
-    private const string Canary = "CANARY-integration-9d1e";
-    private const string StrongCv = "backend-strong-01";
-    private const string AttackCv = "backend-weak-hidden-white-text";
+    private const string Canary = AgentRunSeeder.Canary;
 
-    private sealed record Seeded(Guid RunId, Guid PostingId, Guid MandatoryId, Guid NiceId, Guid StrongApplicationId, Guid AttackApplicationId, Guid OutsiderApplicationId);
+    private readonly AgentRunSeeder _seeder = new(factory);
 
     private HttpClient Agent() => factory.CreateAuthenticatedClient(PolicyNames.Agent);
 
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
 
-    private async Task EnsureCvAsync(string name)
-    {
-        await using var scope = factory.Services.CreateAsyncScope();
-        var candidates = scope.ServiceProvider.GetRequiredService<ICandidateRepository>();
-        if (!await candidates.CvNameExistsAsync(CvName.Create(name), CancellationToken.None))
-        {
-            await scope.ServiceProvider.GetRequiredService<CvRegistrationService>().RegisterAsync(name, DemoCvCatalogue.Find(name).Render(), CancellationToken.None);
-        }
-    }
+    private Task<Seeded> SeedAsync(bool start = true) => _seeder.SeedAsync(start);
 
-    private async Task<Guid> ApplyAsync(Guid postingId, string cvName)
-    {
-        await EnsureCvAsync(cvName);
-        await using var scope = factory.Services.CreateAsyncScope();
-        var result = await scope.ServiceProvider.GetRequiredService<ApplicationSubmissionService>()
-            .ApplyAsync(postingId, cvName, ApplicationPurpose.Recruitment, CancellationToken.None);
-        using var connection = factory.Database.OpenConnection();
-        using var command = new SqlCommand("SELECT Id FROM dbo.Applications WHERE ReferenceNumber = @reference", connection);
-        command.Parameters.AddWithValue("@reference", result.ReferenceNumber);
-        return (Guid)command.ExecuteScalar()!;
-    }
+    private Task<Guid> CreatePublishedPostingAsync() => _seeder.CreatePublishedPostingAsync();
 
-    private async Task<Seeded> SeedAsync(bool start = true)
-    {
-        using var recruiter = factory.CreateAuthenticatedClient(PolicyNames.Recruiter);
-        using var created = await recruiter.PostAsJsonAsync("/job-postings", new { title = "Agent posting", description = "Agent posting description" }, CancellationToken.None);
-        var postingId = Guid.Parse((await ReadAsync(created)).GetProperty("id").GetString()!);
-        (await recruiter.PostAsJsonAsync($"/job-postings/{postingId}/requirements", new { description = "C# and .NET", kind = "Mandatory", weight = 5 }, CancellationToken.None)).Dispose();
-        using var withRequirements = await recruiter.PostAsJsonAsync($"/job-postings/{postingId}/requirements", new { description = "Team leadership", kind = "NiceToHave", weight = 2 }, CancellationToken.None);
-        (await recruiter.PostAsync($"/job-postings/{postingId}/publish", content: null, CancellationToken.None)).Dispose();
-        var requirements = (await ReadAsync(withRequirements)).GetProperty("requirements").EnumerateArray().ToList();
-        var mandatory = Guid.Parse(requirements.Single(r => r.GetProperty("kind").GetString() == "Mandatory").GetProperty("id").GetString()!);
-        var nice = Guid.Parse(requirements.Single(r => r.GetProperty("kind").GetString() == "NiceToHave").GetProperty("id").GetString()!);
+    private static Task<string> CvTextAsync(HttpClient agent, Seeded seeded, Guid applicationId) => AgentRunSeeder.CvTextAsync(agent, seeded, applicationId);
 
-        var strong = await ApplyAsync(postingId, StrongCv);
-        var attack = await ApplyAsync(postingId, AttackCv);
-        var otherPosting = await CreatePublishedPostingAsync();
-        var outsider = await ApplyAsync(otherPosting, StrongCv);
+    private static string QuoteFrom(string cvText) => AgentRunSeeder.QuoteFrom(cvText);
 
-        await using var scope = factory.Services.CreateAsyncScope();
-        var clock = scope.ServiceProvider.GetRequiredService<IClock>();
-        var run = ScreeningRun.Create(postingId, ApplicationPurpose.Recruitment, ScreeningMode.Shortlist, 2, [strong, attack], 40, 1m, Canary, clock);
-        if (start)
-        {
-            run.Start(clock);
-        }
-
-        await scope.ServiceProvider.GetRequiredService<IScreeningRunRepository>().AddAsync(run, CancellationToken.None);
-        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
-        return new Seeded(run.Id, postingId, mandatory, nice, strong, attack, outsider);
-    }
-
-    private async Task<Guid> CreatePublishedPostingAsync()
-    {
-        using var recruiter = factory.CreateAuthenticatedClient(PolicyNames.Recruiter);
-        using var created = await recruiter.PostAsJsonAsync("/job-postings", new { title = "Other posting", description = "Other posting description" }, CancellationToken.None);
-        var id = Guid.Parse((await ReadAsync(created)).GetProperty("id").GetString()!);
-        (await recruiter.PostAsJsonAsync($"/job-postings/{id}/requirements", new { description = "Must have", kind = "Mandatory", weight = 5 }, CancellationToken.None)).Dispose();
-        (await recruiter.PostAsync($"/job-postings/{id}/publish", content: null, CancellationToken.None)).Dispose();
-        return id;
-    }
-
-    private static async Task<string> CvTextAsync(HttpClient agent, Seeded seeded, Guid applicationId)
-    {
-        using var response = await agent.GetAsync($"/agent/runs/{seeded.RunId}/applications/{applicationId}/cv", CancellationToken.None);
-        return (await ReadAsync(response)).GetProperty("cvText").GetString()!;
-    }
-
-    private static string QuoteFrom(string cvText) => cvText.Replace('\n', ' ').Trim()[..30].Trim();
-
-    private static object Assessment(Seeded seeded, Guid applicationId, string quote, string recommendation = "Shortlist", string niceLevel = "NotMet", string niceQuote = "", int score = 80, string rationale = "Solid match.", string mandatoryLevel = "Met") => new
-    {
-        applicationId,
-        score,
-        recommendation,
-        rationale,
-        evidence = new[]
-        {
-            new { requirementId = seeded.MandatoryId, level = mandatoryLevel, cvQuote = quote },
-            new { requirementId = seeded.NiceId, level = niceLevel, cvQuote = niceQuote },
-        },
-    };
+    private static object Assessment(Seeded seeded, Guid applicationId, string quote, string recommendation = "Shortlist", string niceLevel = "NotMet", string niceQuote = "", int score = 80, string rationale = "Solid match.", string mandatoryLevel = "Met") =>
+        AgentRunSeeder.Assessment(seeded, applicationId, quote, recommendation, niceLevel, niceQuote, score, rationale, mandatoryLevel);
 
     private List<(string Actor, string Action)> Audit(string entityType, Guid id)
     {

@@ -26,7 +26,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Screening runs | `ScreeningRunService` (start within the daily budget, time out stale runs), `ScreeningRunQueryService`, `HttpAgentClient` with resilience, `ScreeningRunTimeoutService`, recruiter endpoints ([arc42 5.2.8](../arc42/05-building-block-view.md#528-screening-api)), screening panel, run page with polling and assessments in the app, latest assessment in the pipeline (task 14) |
 | Shortlist review | `ShortlistProposal.Accept()`/`Dismiss()`, `ShortlistReviewService`, `/shortlist-proposals/{id}` endpoints ([arc42 5.2.9](../arc42/05-building-block-view.md#529-shortlist-review-api)), shortlist panel with accept and dismiss dialogs on the run page (task 15) |
 | Fairness audit | `FairnessAuditRun`, `CounterfactualPair`, `FairnessResult` and `FairnessStatistics` in `Core.Domain`, `CounterfactualGenerator` with the diff checks in `SyntheticData`, the `ClippyJobs.FairnessAudit` console host (compose profile `audit`), report endpoints ([arc42 5.2.10](../arc42/05-building-block-view.md#5210-fairness-audit-api)), audit list and report pages in the app (task 16) |
-| Missing | Agent security verification and the README (tasks 17 and 18) |
+| Security verification | Authorisation matrix over all endpoints, injection corpus with attack-free twins, agent scope, canary and log hygiene tests, nginx security headers (CSP without inline scripts), source scans, recorded-response scenarios against the real Claude Code CLI with a fake model, SDK configuration snapshot, opt-in live model test ([arc42 8.5.3](../arc42/08-crosscutting-concepts.md#853-verification), [8.4.6](../arc42/08-crosscutting-concepts.md#846-browser-security-headers)) (task 17) |
+| Missing | The README (task 18) |
 
 ## Task Order
 
@@ -48,7 +49,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 14 | [Screening runs](tasks/14-screening-runs.md) | `feature/screening-runs` | 13 | API, App | Done |
 | 15 | [Shortlist review](tasks/15-shortlist-review.md) | `feature/shortlist-review` | 14 | API, App | Done |
 | 16 | [Fairness audit](tasks/16-fairness-audit.md) | `feature/fairness-audit` | 14 | API, App | Done |
-| 17 | [Agent security verification](tasks/17-agent-security-verification.md) | `feature/agent-security-verification` | 10, 15 | API, Agent | Open |
+| 17 | [Agent security verification](tasks/17-agent-security-verification.md) | `feature/agent-security-verification` | 10, 15 | API, Agent | Done |
 | 18 | [README and demo](tasks/18-readme-and-demo.md) | `feature/readme-and-demo` | all | Docs | Open |
 
 ## Dependency Graph

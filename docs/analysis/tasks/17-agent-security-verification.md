@@ -35,9 +35,9 @@ Automated evidence that the safeguards from the threat model work: prompt inject
 10. Add a "Verification" column to the threat model tables in arc42 8.5 pointing to the tests, and update [10.2](../../arc42/10-quality-requirements.md#102-quality-scenarios) if a measure changed.
 
 ## Acceptance Criteria
-- [ ] All tests above run in CI and are green.
-- [ ] Adding an endpoint without a policy makes the authorisation matrix test fail.
-- [ ] Every row of the threat model has at least one linked test or a documented manual check.
+- [x] All tests above run in CI and are green.
+- [x] Adding an endpoint without a policy makes the authorisation matrix test fail.
+- [x] Every row of the threat model has at least one linked test or a documented manual check.
 
 ## Tests
 - As listed in the recipe.
