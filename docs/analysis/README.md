@@ -20,7 +20,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Synthetic data | `ClippyJobs.SyntheticData`: deterministic CV generator, 21 demo CV PDFs with prompt injection variants, posting templates, seeder with an extension point. `ClippyJobs.DbMigrator` seeds the postings when `SEED_SYNTHETIC_DATA=true` (task 08, [arc42 8.10](../arc42/08-crosscutting-concepts.md#810-synthetic-data)) |
 | CV pipeline | `Candidate`, `CvDocument`, `PdfCvTextExtractor`, `RuleBasedCvSanitizer`, `CvRegistrationService`. The migrator registers the 21 demo CVs when seeding (task 09, [arc42 8.4.1](../arc42/08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)) |
 | Careers portal | Public endpoints ([arc42 5.2.5](../arc42/05-building-block-view.md#525-public-api)), `JobApplication`, per-IP rate limit, careers pages, 27 demo applications (task 10) |
-| Missing | Agent service, screening, pipeline, fairness audit and their pages |
+| Candidate pipeline | Pipeline state machine on `JobApplication`, `PipelineService`, recruiter endpoints ([arc42 5.2.6](../arc42/05-building-block-view.md#526-pipeline-api)), kanban board with reject dialog and CV drawer in the app (task 11) |
+| Missing | Agent service, screening, fairness audit and their pages |
 
 ## Task Order
 
@@ -36,7 +37,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 08 | [Synthetic data library](tasks/08-synthetic-data-library.md) | `feature/synthetic-data-library` | 07 | API | Done |
 | 09 | [CV registration pipeline](tasks/09-cv-registration-pipeline.md) | `feature/cv-registration-pipeline` | 08 | API | Done |
 | 10 | [Careers portal](tasks/10-careers-portal.md) | `feature/careers-portal` | 09 | API, App | Done |
-| 11 | [Candidate pipeline](tasks/11-candidate-pipeline.md) | `feature/candidate-pipeline` | 10 | API, App | Open |
+| 11 | [Candidate pipeline](tasks/11-candidate-pipeline.md) | `feature/candidate-pipeline` | 10 | API, App | Done |
 | 12 | [Agent tool endpoints](tasks/12-agent-tool-endpoints.md) | `feature/agent-tool-endpoints` | 11 | API | Open |
 | 13 | [Agent service](tasks/13-agent-service.md) | `feature/agent-service` | 12 | Agent | Open |
 | 14 | [Screening runs](tasks/14-screening-runs.md) | `feature/screening-runs` | 13 | API, App | Open |
