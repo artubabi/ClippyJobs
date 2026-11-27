@@ -44,4 +44,22 @@ describe('ScreeningApiService', () => {
 
     expect(controller.expectOne('/api/screening-runs/run-1').request.method).toBe('GET');
   });
+
+  it('accepts a shortlist proposal with the selected applications', () => {
+    service.acceptShortlist('sp-1', ['a-1', 'a-3']).subscribe();
+
+    const request = controller.expectOne('/api/shortlist-proposals/sp-1/accept');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ applicationIds: ['a-1', 'a-3'] });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('dismisses a shortlist proposal with a reason', () => {
+    service.dismissShortlist('sp-1', 'Wrong profile').subscribe();
+
+    const request = controller.expectOne('/api/shortlist-proposals/sp-1/dismiss');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ reason: 'Wrong profile' });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
 });

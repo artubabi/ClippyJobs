@@ -8,6 +8,7 @@ import { LanguageService } from '../../../../core/i18n/language.service';
 import { SheetComponent } from '../../../../shared/sheet/sheet.component';
 import { jobPostingUrl } from '../../job-postings/job-postings.urls';
 import { AssessmentCardComponent } from '../assessment-card/assessment-card.component';
+import { ShortlistReviewComponent } from '../shortlist-review/shortlist-review.component';
 import { ScreeningApiService } from '../screening-api.service';
 import {
   POLL_INTERVAL_MS,
@@ -19,7 +20,13 @@ import {
 
 @Component({
   selector: 'app-screening-run',
-  imports: [RouterLink, TranslocoPipe, SheetComponent, AssessmentCardComponent],
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    SheetComponent,
+    AssessmentCardComponent,
+    ShortlistReviewComponent,
+  ],
   templateUrl: './screening-run.component.html',
   styleUrl: './screening-run.component.scss',
 })

@@ -37,4 +37,16 @@ export class ScreeningApiService {
       context: INLINE_ERRORS,
     });
   }
+
+  acceptShortlist(proposalId: string, applicationIds: string[]) {
+    return this.http.post<void>(`${API_BASE_URL}/shortlist-proposals/${proposalId}/accept`, {
+      applicationIds,
+    });
+  }
+
+  dismissShortlist(proposalId: string, reason: string) {
+    return this.http.post<void>(`${API_BASE_URL}/shortlist-proposals/${proposalId}/dismiss`, {
+      reason,
+    });
+  }
 }

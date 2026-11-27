@@ -64,10 +64,18 @@ export interface ShortlistItem {
   justification: string;
 }
 
+export const SHORTLIST_REASON_MAX_LENGTH = 1000;
+
 export interface ShortlistProposal {
   id: string;
+  runId: string;
   status: ProposalStatus;
   summary: string;
+  /** Null until the proposal is accepted. */
+  wasModified: boolean | null;
+  /** The reason of a dismissal. */
+  decisionReason: string | null;
+  decidedAt: string | null;
   items: ShortlistItem[];
 }
 
@@ -101,4 +109,38 @@ export function maxStartCount(eligible: EligibleCount) {
 
 export function progressPercent(assessed: number, total: number) {
   return total <= 0 ? 0 : Math.min(100, Math.round((assessed / total) * 100));
+}
+
+/** The proposed candidates first, in the assistant's ranking, then the other assessed ones best first. */
+export function reviewRows(proposal: ShortlistProposal, assessments: Assessment[]) {
+  const byApplication = new Map(
+    assessments.map((assessment) => [assessment.applicationId, assessment]),
+  );
+  const proposed = proposal.items.map((item) => ({
+    applicationId: item.applicationId,
+    referenceNumber: item.referenceNumber,
+    cvName: item.cvName,
+    rank: item.rank as number | null,
+    justification: item.justification as string | null,
+    assessment: byApplication.get(item.applicationId),
+  }));
+  const proposedIds = new Set(proposal.items.map((item) => item.applicationId));
+  const others = assessments
+    .filter((assessment) => !proposedIds.has(assessment.applicationId))
+    .map((assessment) => ({
+      applicationId: assessment.applicationId,
+      referenceNumber: assessment.referenceNumber,
+      cvName: assessment.cvName,
+      rank: null,
+      justification: null,
+      assessment,
+    }));
+  return { proposed, others };
+}
+
+export function sameSelection(selected: ReadonlySet<string>, proposal: ShortlistProposal) {
+  return (
+    selected.size === proposal.items.length &&
+    proposal.items.every((item) => selected.has(item.applicationId))
+  );
 }

@@ -154,6 +154,14 @@
     },
     "shortlist_proposal": {
       "invalid": "The shortlist proposal is invalid."
+    },
+    "shortlist": {
+      "not_found": "This shortlist proposal does not exist.",
+      "already_decided": "This shortlist proposal has already been decided. The page now shows the current state.",
+      "recruiter_only": "Only a recruiter can decide on a shortlist proposal.",
+      "selection_invalid": "The selection contains candidates that were not part of this screening run.",
+      "reason_required": "Enter a reason for dismissing the proposal.",
+      "reason_too_long": "The reason is too long."
     }
   },
   "jobPostings": {
@@ -396,6 +404,41 @@
       "quote": "Quote from the CV",
       "unknownRequirement": "Requirement no longer available",
       "open": "Open application {{ reference }}"
+    }
+  },
+  "shortlist": {
+    "choose": "Choose who to shortlist",
+    "chooseHint": "The candidates proposed by the assistant are selected. Change the selection if you disagree.",
+    "score": "Score {{ score }}",
+    "rank": "Rank {{ rank }}.",
+    "viewAssessment": "View assessment",
+    "viewCv": "View CV",
+    "others": "Other assessed candidates",
+    "othersHint": "The assistant did not propose these candidates. You can still add them.",
+    "selected": "{{ count }} selected",
+    "modified": "Differs from the proposal",
+    "cancel": "Cancel",
+    "accept": {
+      "button": "Accept selection",
+      "confirm": "Accept selection",
+      "title": "Shortlist the selected candidates ({{ count }})?",
+      "intro": "The selected candidates move to Shortlisted, as the assistant proposed.",
+      "introModified": "The selected candidates move to Shortlisted. Your selection differs from the proposal, and this is saved with your decision.",
+      "note": "Nobody is rejected by this decision. Candidates who are not selected stay where they are."
+    },
+    "dismiss": {
+      "button": "Dismiss",
+      "confirm": "Dismiss proposal",
+      "title": "Dismiss the shortlist proposal?",
+      "intro": "No candidate moves and nobody is rejected. The reason is saved with your decision.",
+      "reasonLabel": "Reason for dismissing"
+    },
+    "decision": {
+      "accepted": "You accepted the proposal as it was.",
+      "acceptedModified": "You accepted a modified selection.",
+      "dismissed": "You dismissed the proposal.",
+      "reason": "Reason:",
+      "openPipeline": "Open the pipeline"
     }
   }
 }

@@ -1,4 +1,9 @@
-import { Assessment, ScreeningRun, ScreeningRunSummary } from './screening.models';
+import {
+  Assessment,
+  ScreeningRun,
+  ScreeningRunSummary,
+  ShortlistProposal,
+} from './screening.models';
 
 export function testAssessment(overrides: Partial<Assessment> = {}): Assessment {
   return {
@@ -57,6 +62,35 @@ export function testRunSummary(overrides: Partial<ScreeningRunSummary> = {}): Sc
     costUsd: 0.42,
     createdAt: '2026-11-27T09:00:00Z',
     finishedAt: '2026-11-27T09:02:00Z',
+    ...overrides,
+  };
+}
+
+export function testProposal(overrides: Partial<ShortlistProposal> = {}): ShortlistProposal {
+  return {
+    id: 'sp-1',
+    runId: 'run-1',
+    status: 'PendingReview',
+    summary: 'Two candidates fit.',
+    wasModified: null,
+    decisionReason: null,
+    decidedAt: null,
+    items: [
+      {
+        applicationId: 'a-1',
+        referenceNumber: 'K7M2Q9X4VB',
+        cvName: 'backend-strong-01',
+        rank: 1,
+        justification: 'Best fit',
+      },
+      {
+        applicationId: 'a-2',
+        referenceNumber: 'R3T8W2N5XC',
+        cvName: 'backend-strong-02',
+        rank: 2,
+        justification: 'Close second',
+      },
+    ],
     ...overrides,
   };
 }
