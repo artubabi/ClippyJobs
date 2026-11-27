@@ -10,21 +10,7 @@ namespace ClippyJobs.Api.IntegrationTests.Security;
 /// </summary>
 public partial class NginxSecurityHeadersTests
 {
-    private static readonly string AppDirectory = FindAppDirectory();
-
-    private static string FindAppDirectory()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            var candidate = Path.Combine(directory.FullName, "ClippyJobsApp");
-            if (File.Exists(Path.Combine(candidate, "nginx.conf")))
-            {
-                return candidate;
-            }
-        }
-
-        throw new DirectoryNotFoundException("ClippyJobsApp/nginx.conf was not found above the test directory.");
-    }
+    private static readonly string AppDirectory = RepositoryRoot.Directory("ClippyJobsApp");
 
     private static string Read(string name) => File.ReadAllText(Path.Combine(AppDirectory, name));
 
