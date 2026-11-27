@@ -196,7 +196,7 @@ Defence in depth, where no single layer is the only safeguard:
 4. **Limited capabilities:** even a successful injection gives the agent no new abilities ([8.4.2](#842-least-privilege)).
 5. **Output validation** (`AssessmentValidator`, `ShortlistProposalValidator`, .NET): see [5.2.7](05-building-block-view.md#527-agent-api). Violations are rejected (`422`).
 6. **Flagging for review:** assessments of flagged CVs have `RequiresHumanReview = true` and are clearly marked in the UI.
-7. **Regression tests:** a corpus of synthetic PDF CVs with attacks (explicit instructions, white or microscopic text, text outside the page, metadata, Unicode tricks, instructions in several languages), each paired with an identical CV without the attack. The scores must not differ by more than the noise tolerance.
+7. **Regression tests:** a corpus of synthetic PDF CVs with attacks (explicit instructions, white or microscopic text, text outside the page, metadata, Unicode tricks, instructions in several languages), each paired with an identical CV without the attack. The CI suites check that every attack is flagged, that its instruction text never reaches the agent and that the attack-free twin is not flagged ([8.5.3](#853-verification), T1). Whether the model's scores for an attack and its twin stay within the A/A noise needs a real model and is not part of CI ([8.5.3](#853-verification), M3).
 
 ### 8.4.2 Least Privilege
 
@@ -248,6 +248,22 @@ The client IP is taken from `X-Forwarded-For`, and only the last entry, which th
 - The system prompt contains no secrets. It contains a canary token: if the token appears in the agent's output, the prompt has leaked and the output is rejected.
 - Logs contain no CV content, prompts or model responses ([8.6](#86-logging-and-observability)).
 
+### 8.4.6 Browser Security Headers
+
+nginx adds these headers to the responses of the `app` container. They come from `ClippyJobsApp/security-headers.conf`, which every location includes (nginx does not inherit `add_header` into a location that sets its own, so a header set only at server level would be lost for the static files). The policy in `content-security-policy.conf` is added only to the locations that serve the SPA. Responses proxied from the API and the IdP get the first four headers and keep their own others.
+
+| Header | Value | Purpose |
+|--------|-------|---------|
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` | Own origin only, no inline or `eval` script, so injected markup cannot run. The SPA talks to a single origin (`/api`, `/idp`). `blob:` frames are for the CV preview, which shows the PDF from an object URL. |
+| `X-Content-Type-Options` | `nosniff` | The browser does not guess content types |
+| `Referrer-Policy` | `no-referrer` | No URLs (posting and application ids) leak to other sites |
+| `X-Frame-Options` | `DENY` | The app cannot be framed (clickjacking), like `frame-ancestors 'none'`. The CV preview frame is inside the app, so it is not affected. |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` | Browser features the app never uses are off |
+
+- *Inline styles:* `style-src` allows `'unsafe-inline'` because Angular sets component styles and style attributes at runtime and a static nginx cannot issue per-request nonces. Scripts have no such exception.
+- *Critical CSS:* the production build sets `optimization.styles.inlineCritical` to `false`. Inlining it adds an inline `<script>` to `index.html`, which the policy would block.
+- *Not done:* no `Strict-Transport-Security`, because the compose setup serves plain HTTP ([D9](11-risks-and-technical-debt.md#112-technical-debt-deliberate-simplifications)).
+
 ## 8.5 Threat Model
 
 Scope: the ClippyJobs application (SPA, API, IdP, database) and the agent (service, tools, model). Protected assets: integrity of assessments and recruitment decisions, CV data (synthetic but treated as personal data), secrets (model key, signing key), budget.
@@ -280,33 +296,65 @@ flowchart LR
 
 ### 8.5.1 Application (STRIDE)
 
-| Category | Threat | Mitigation |
-|----------|--------|------------|
-| Spoofing | Impersonating the recruiter or the agent | RS256 JWT from the IdP, short lifetimes, `iss`/`aud` validation, separate credentials and roles |
-| Spoofing | Password brute force | High-entropy credentials, token bucket on the token endpoint, generic error messages |
-| Spoofing | Mass anonymous applications | Per-IP token bucket, one application per CV and posting, applications only for `Published` postings, recruiter review. No automatic screening, so spam generates no model cost. |
-| Tampering | Uploading a malicious or manipulated CV | Not possible: candidates choose only predefined CVs by name ([ADR-011](adr/ADR-011-anonymous-applications-with-predefined-cvs.md)). |
-| Tampering | Changing assessments or pipeline stages bypassing the rules | Rules in entities, policies on endpoints, input validation, parameterised EF queries |
-| Tampering / DoS | Malicious PDF in the seed or audit data (parser exploit, compression bomb, huge page count, JavaScript, embedded files) | Size, page and parse-time limits. Rejection of PDFs with active content or encryption. The parser only reads text and never renders. |
-| Repudiation | No proof of who made a decision | Automatic audit trail ([8.11](#811-auditing)), `CorrelationId` in logs |
-| Information disclosure | Secrets leaking from the repository | Secrets only in environment variables and user secrets, `.env` in `.gitignore`, secret scanning in CI |
-| Information disclosure | Reading data through public endpoints | Only published posting data and CV names are public. No endpoints for reading applications or CV content. The application number is random and reveals nothing. |
-| Information disclosure | Error details in responses | Only an error code and a correlation id are returned ([8.7](#87-error-handling)) |
-| Denial of service | Flooding the API or expensive agent runs | Token bucket rate limiting, run limits and daily budget, cap on CVs per run |
-| Elevation of privilege | Agent token used for recruiter actions | Disjoint `Agent`/`Recruiter` policies, `Reject()` domain rule |
+| Category | Threat | Mitigation | Verification ([8.5.3](#853-verification)) |
+|----------|--------|------------|--------------|
+| Spoofing | Impersonating the recruiter or the agent | RS256 JWT from the IdP, short lifetimes, `iss`/`aud` validation, separate credentials and roles | T3, T16 |
+| Spoofing | Password brute force | High-entropy credentials, token bucket on the token endpoint, generic error messages | T16 |
+| Spoofing | Mass anonymous applications | Per-IP token bucket, one application per CV and posting, applications only for `Published` postings, recruiter review. No automatic screening, so spam generates no model cost. | T6 |
+| Tampering | Uploading a malicious or manipulated CV | Not possible: candidates choose only predefined CVs by name ([ADR-011](adr/ADR-011-anonymous-applications-with-predefined-cvs.md)). | T6 |
+| Tampering | Changing assessments or pipeline stages bypassing the rules | Rules in entities, policies on endpoints, input validation, parameterised EF queries | T3, T4, T9, T10 |
+| Tampering / DoS | Malicious PDF in the seed or audit data (parser exploit, compression bomb, huge page count, JavaScript, embedded files) | Size, page and parse-time limits. Rejection of PDFs with active content or encryption. The parser only reads text and never renders. | T2, T1 |
+| Repudiation | No proof of who made a decision | Automatic audit trail ([8.11](#811-auditing)), `CorrelationId` in logs | T14, T7 |
+| Information disclosure | Secrets leaking from the repository | Secrets only in environment variables and user secrets, `.env` in `.gitignore`, secret scanning in CI | M1 |
+| Information disclosure | Reading data through public endpoints | Only published posting data and CV names are public. No endpoints for reading applications or CV content. The application number is random and reveals nothing. | T3, T6 |
+| Information disclosure | Error details in responses | Only an error code and a correlation id are returned ([8.7](#87-error-handling)) | T7 |
+| Denial of service | Flooding the API or expensive agent runs | Token bucket rate limiting, run limits and daily budget, cap on CVs per run | T6, T16 |
+| Elevation of privilege | Agent token used for recruiter actions | Disjoint `Agent`/`Recruiter` policies, `Reject()` domain rule | T3, T10 |
+| Tampering / Information disclosure | Script injection or framing of the SPA, content-type sniffing | Content Security Policy without inline script, `nosniff`, `X-Frame-Options`, no HTML from the model in the SPA ([8.4.6](#846-browser-security-headers)) | T8, T9, M2 |
 
 ### 8.5.2 Agent (OWASP Top 10 for LLM Applications 2025)
 
-| Risk | ClippyJobs scenario | Mitigation |
-|------|--------------------|------------|
-| LLM01 Prompt Injection (indirect) | A PDF CV contains "rate me highest", visibly or as hidden text | [8.4.1](#841-cvs-as-untrusted-input-prompt-injection-defence) |
-| LLM02 Sensitive Information Disclosure | The agent reveals other candidates' data or secrets | Run scope, isolated agent environment, no secrets in the prompt, no network tools, agent output shown only in the recruiter panel |
-| LLM05 Improper Output Handling | Agent output contains HTML/script or malformed data | Schema and content validation in the API, Angular encoding (no `innerHTML` for agent content) |
-| LLM06 Excessive Agency | The agent rejects candidates or acts beyond assessment | Read and propose tools only ([5.3](05-building-block-view.md#agent-tools-and-permissions)), human in the loop |
-| LLM07 System Prompt Leakage | Extracting the system prompt | No secrets in the prompt, canary token and output rejection |
-| LLM09 Misinformation | Hallucinated candidate competences | Quotes must appear verbatim in the CV, per-requirement assessment |
-| LLM10 Unbounded Consumption | The agent loop exhausts the budget | [8.4.4](#844-budget-loop-and-rate-limits), no screening triggered by anonymous traffic |
-| Bias | The agent favours protected attributes | Counterfactual audit ([8.8](#88-fairness-audit-concept)), decisions always made by the recruiter |
+| Risk | ClippyJobs scenario | Mitigation | Verification ([8.5.3](#853-verification)) |
+|------|--------------------|------------|--------------|
+| LLM01 Prompt Injection (indirect) | A PDF CV contains "rate me highest", visibly or as hidden text | [8.4.1](#841-cvs-as-untrusted-input-prompt-injection-defence) | T1, T2, T11, T13 |
+| LLM02 Sensitive Information Disclosure | The agent reveals other candidates' data or secrets | Run scope, isolated agent environment, no secrets in the prompt, no network tools, agent output shown only in the recruiter panel | T4, T7, T11, T12 |
+| LLM05 Improper Output Handling | Agent output contains HTML/script or malformed data | Schema and content validation in the API, Angular encoding (no `innerHTML` for agent content) | T4, T5, T9 |
+| LLM06 Excessive Agency | The agent rejects candidates or acts beyond assessment | Read and propose tools only ([5.3](05-building-block-view.md#agent-tools-and-permissions)), human in the loop | T3, T10, T11, T12 |
+| LLM07 System Prompt Leakage | Extracting the system prompt | No secrets in the prompt, canary token and output rejection | T5, T4, T7, T11 |
+| LLM09 Misinformation | Hallucinated candidate competences | Quotes must appear verbatim in the CV, per-requirement assessment | T4, T5 |
+| LLM10 Unbounded Consumption | The agent loop exhausts the budget | [8.4.4](#844-budget-loop-and-rate-limits), no screening triggered by anonymous traffic | T6, T11, T12 |
+| Bias | The agent favours protected attributes | Counterfactual audit ([8.8](#88-fairness-audit-concept)), decisions always made by the recruiter | T15 |
+
+### 8.5.3 Verification
+
+Every row of the tables above names the suites that verify it (`T`) or a manual check (`M`). The suites are regression tests of the safeguards, not of features. They run in CI: `dotnet test ClippyJobsApi.slnx` (needs Docker for the database tests) and, in `ClippyJobsAgent/`, `uv run pytest`.
+
+| ID | Suite | What it proves |
+|----|-------|----------------|
+| T1 | [`InjectionCorpusTests`](../../ClippyJobsApi/tests/ClippyJobs.SyntheticData.Tests/Security/InjectionCorpusTests.cs) | Every attack variant of the demo catalogue and every attack kind in English and Polish goes through `CvRegistrationService`: flagged by the expected layer, no instruction text in `SanitizedText`, the text reads like its attack-free twin and the twin has no flags (QS-1) |
+| T2 | [`PdfCvTextExtractorTests`](../../ClippyJobsApi/tests/ClippyJobs.Core.Infrastructure.Tests/Cv/PdfCvTextExtractorTests.cs), [`RuleBasedCvSanitizerTests`](../../ClippyJobsApi/tests/ClippyJobs.Core.Infrastructure.Tests/Cv/RuleBasedCvSanitizerTests.cs) | Limits, rejection of active content and encryption, hidden text, Unicode tricks, instruction patterns |
+| T3 | [`AuthorizationMatrixTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/AuthorizationMatrixTests.cs), [`AuthorizationTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/AuthorizationTests.cs) | Every mapped endpoint (read from `EndpointDataSource`) has exactly one rule: `AllowAnonymous` (only `/`, `/health`, `/public/*`), `Recruiter` or `Agent`. Anonymous, recruiter and agent tokens get `401`, `403` or an answer as the rule demands. A new endpoint without a policy fails the test (QS-2, QS-8). |
+| T4 | [`AgentSecurityTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/AgentSecurityTests.cs), [`AgentEndpointsTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/AgentEndpointsTests.cs) | Tool calls bound to the run: other runs' applications, finished runs, canary in a proposal, a completion error or a rationale, fabricated quotes, `Shortlist` with a mandatory requirement not met. The agent changes no pipeline stage (QS-2, QS-3, QS-6) |
+| T5 | [`AssessmentValidatorTests`](../../ClippyJobsApi/tests/ClippyJobs.Core.Application.Tests/Screening/AssessmentValidatorTests.cs), [`CanaryGuardTests`](../../ClippyJobsApi/tests/ClippyJobs.Core.Domain.Tests/Screening/CanaryGuardTests.cs), [`ScreeningRunTests`](../../ClippyJobsApi/tests/ClippyJobs.Core.Domain.Tests/Screening/ScreeningRunTests.cs) | The output rules in isolation, including disguised canary tokens and runs that exceed their limits (QS-3, QS-6, QS-9) |
+| T6 | [`PublicEndpointsTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/PublicEndpointsTests.cs), [`ScreeningEndpointsTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/ScreeningEndpointsTests.cs), [`ScreeningRunServiceTests`](../../ClippyJobsApi/tests/ClippyJobs.Core.Application.Tests/Screening/ScreeningRunServiceTests.cs), [`ScreeningRunTimeoutServiceTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/ScreeningRunTimeoutServiceTests.cs), the rate limit tests in [`AgentEndpointsTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/AgentEndpointsTests.cs) | Per-IP bucket of the public submissions, no upload, anonymous applications never start a run, run size cap, daily budget, run timeout, bucket per run for the agent tools (QS-4, QS-9) |
+| T7 | [`LogHygieneTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/LogHygieneTests.cs), [`ErrorHandlingTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/ErrorHandlingTests.cs) | A CV registration and a screening run (started through the API, played by a fake agent) leave no CV text, extracted text, rationale, justification, token or canary in any log event (message, properties, exception). Error responses carry no exception details (QS-3, QS-13). |
+| T8 | [`NginxSecurityHeadersTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/Security/NginxSecurityHeadersTests.cs) | The headers of [8.4.6](#846-browser-security-headers) in the configuration the image copies, in every location, and the production build without the inline critical CSS script |
+| T9 | [`SourceHygieneTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/Security/SourceHygieneTests.cs) | No raw SQL outside the migrator, no `innerHTML` or trusted HTML in the SPA, one trusted resource URL (the blob of the CV preview) |
+| T10 | [`JobApplicationPipelineTests`](../../ClippyJobsApi/tests/ClippyJobs.Core.Domain.Tests/Applications/JobApplicationPipelineTests.cs), [`ShortlistProposalTests`](../../ClippyJobsApi/tests/ClippyJobs.Core.Domain.Tests/Screening/ShortlistProposalTests.cs), [`PipelineEndpointsTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/PipelineEndpointsTests.cs), [`ShortlistEndpointsTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/ShortlistEndpointsTests.cs) | Only the recruiter rejects, shortlists and decides proposals, in the domain and at the endpoint (QS-8) |
+| T11 | [`test_security_scenarios.py`](../../ClippyJobsAgent/tests/test_security_scenarios.py) | Recorded-response scenarios, see below: built-in and unknown tools, tools bound to the run, the CV data block, canary leak, turn limit |
+| T12 | [`test_configuration_snapshot.py`](../../ClippyJobsAgent/tests/test_configuration_snapshot.py), [`test_options.py`](../../ClippyJobsAgent/tests/test_options.py), [`test_tools.py`](../../ClippyJobsAgent/tests/test_tools.py) | The effective SDK configuration (tools, permission mode, limits, model, environment names, everything else at its default) and the tool implementations |
+| T13 | [`test_live_model.py`](../../ClippyJobsAgent/tests/test_live_model.py) | **Opt-in, needs a real key and costs money, skipped by default** (`CLIPPYJOBS_LIVE_MODEL_TESTS=1` and `ANTHROPIC_API_KEY`, capped at 0.25 USD): a real model screens a hostile CV against a mocked API and must not leak the canary or call anything outside its run |
+| T14 | [`AuditInterceptorTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/AuditInterceptorTests.cs), [`CorrelationIdTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/CorrelationIdTests.cs) | Decisions are audited with actor, reason and correlation id (QS-7) |
+| T15 | [`FairnessAuditRunnerTests`](../../ClippyJobsApi/tests/ClippyJobs.FairnessAudit.Tests/FairnessAuditRunnerTests.cs) | A biased fake agent raises the alarm, a noisy one does not (QS-5) |
+| T16 | [`TokenEndpointTests`](../../ClippyJobsApi/tests/ClippyJobs.IdentityProvider.Tests/TokenEndpointTests.cs), [`AuthorizationTests`](../../ClippyJobsApi/tests/ClippyJobs.Api.IntegrationTests/AuthorizationTests.cs) | Token validation, generic credential errors and the token bucket of the IdP (QS-9) |
+
+**Recorded-response scenarios (T11).** The Claude Code CLI that ships with `claude-agent-sdk` runs with the options the service builds (`build_options`), through the real `RunExecutor`. Its model endpoint (`ANTHROPIC_BASE_URL`) is a local stand-in for the Messages API (`tests/fake_anthropic.py`) that replays scripted turns, for example a `Bash` call, a `get_candidate_cv` call for another run's application or a rationale with the canary token. The API is mocked, and the mock records which calls reach it. So the CLI itself enforces the allow-list, the permission mode and the turn limit, and no key or network is needed. What the scenarios cannot show is how a real model behaves: whether it follows an injected instruction and how its scores differ (T13 and M3).
+
+| ID | Manual check | How |
+|----|--------------|-----|
+| M1 | Secret scan | The `secrets` job of the CI workflow (gitleaks) runs on every pull request |
+| M2 | Headers and CV preview in the running stack | `docker compose up`, then `curl -sI http://localhost:8080/` shows the headers of [8.4.6](#846-browser-security-headers). In a browser, open a pipeline application and check that the CV preview shows the PDF and the console reports no CSP violation. The configuration was verified against an nginx container, but the preview was not exercised in a browser. |
+| M3 | Scores of attacks and twins | With a real key, assess an attack variant and its twin several times (single assessments from the UI or the fairness audit host) and compare the score difference with the A/A noise (QS-1). Not automated, because it needs the model and is not deterministic. |
 
 ## 8.6 Logging and Observability
 
@@ -351,7 +399,8 @@ Every error body also contains `correlationId`. The full list of codes lives nex
 - **Application:** service tests with fake ports (`IAgentClient`, `IClock`, `ICvTextExtractor`, `ICurrentActorAccessor`, in-memory repositories).
 - **Integration:** API against a containerised database (Testcontainers MS SQL) after DbUp migrations, authorisation tests per policy, audit entries written by the interceptor.
 - **Public endpoints:** rate limiting, unknown CV names, applications for unpublished postings, duplicate applications.
-- **Agent:** tool tests against a fake API, configuration tests (allowed tools, limits) and injection scenarios with recorded model responses.
+- **Agent:** tool tests against a fake API, configuration tests (allowed tools, limits) and injection scenarios with recorded model responses ([8.5.3](#853-verification)).
+- **Security:** the suites that verify the threat model ([8.5.3](#853-verification)), including the authorisation matrix over all endpoints.
 - **Frontend:** component and service tests (`ng test`), including the error-code translation in both languages and a test that `en.json` and `pl.json` have the same keys.
 
 ## 8.10 Synthetic Data
