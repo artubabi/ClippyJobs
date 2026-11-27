@@ -12,7 +12,24 @@ public static class RateLimitingExtensions
     public static IServiceCollection AddClientIpTokenBucketPolicies(
         this IServiceCollection services,
         IConfiguration configuration,
-        params RateLimitPolicy[] policies)
+        params RateLimitPolicy[] policies) =>
+        services.AddTokenBucketPolicies(configuration, context => ClientIpPartition.KeyFor(context.Connection.RemoteIpAddress), policies);
+
+    public static IServiceCollection AddRouteValueTokenBucketPolicies(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        string routeValueName,
+        params RateLimitPolicy[] policies) =>
+        services.AddTokenBucketPolicies(
+            configuration,
+            context => context.Request.RouteValues[routeValueName]?.ToString() ?? ClientIpPartition.KeyFor(context.Connection.RemoteIpAddress),
+            policies);
+
+    private static IServiceCollection AddTokenBucketPolicies(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        Func<HttpContext, string> partitionKey,
+        RateLimitPolicy[] policies)
     {
         services.AddRateLimiter(options =>
         {
@@ -21,7 +38,7 @@ public static class RateLimitingExtensions
             {
                 var settings = ReadSettings(configuration, policy);
                 options.AddPolicy(policy.Name, context => RateLimitPartition.GetTokenBucketLimiter(
-                    ClientIpPartition.KeyFor(context.Connection.RemoteIpAddress),
+                    partitionKey(context),
                     _ => new TokenBucketRateLimiterOptions
                     {
                         TokenLimit = settings.TokenLimit,
