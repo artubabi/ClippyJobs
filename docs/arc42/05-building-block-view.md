@@ -219,7 +219,7 @@ Errors:
 | `screening.changed_concurrently` | 409 | The run was changed (e.g. timed out) between load and save. Applies to every write |
 | `assessment.invalid` | 422 | Output validation failed, `errors` lists the fields below |
 | `shortlist_proposal.invalid` | 422 | Invalid proposal, `errors` lists the fields below |
-| `screening.completion_invalid` | 422 | `errors` lists the fields: `status` (`required`, `invalid` for a status other than `Completed`, `LimitExceeded` or `Failed`, `proposal_missing` for `Completed` on a `Shortlist` run without a proposal), `turns` and `costUsd` (`required`, `out_of_range` below 0), `error` (`canary_leak`) |
+| `screening.completion_invalid` | 422 | `errors` lists the fields: `status` (`required`, `invalid` for a status other than `Completed`, `LimitExceeded` or `Failed`, `proposal_missing` for `Completed` on a `Shortlist` run when no proposal was submitted, an empty one counts), `turns` and `costUsd` (`required`, `out_of_range` below 0), `error` (`canary_leak`) |
 | `rate_limit.exceeded` | 429 | The bucket of the run is empty |
 | `validation_failed` | 400 | Malformed body or unknown enum value |
 
@@ -237,7 +237,7 @@ Errors:
 
 A quote must appear verbatim and case-sensitively in the sanitised CV text. Both sides are compared after NFKC normalisation and with every run of whitespace (including line breaks) collapsed to one space, so a quote may span lines and differs in nothing but layout. The canary token (in every text field, also the completion `error`) is looked for after NFKC normalisation, ignoring case, format characters (zero-width) and everything that is not a letter or digit, so spacing, hyphens, full-width letters and zero-width characters do not hide it (`CanaryGuard`). `RequiresHumanReview` is set when the CV has any flag.
 
-**Shortlist proposal validation** (`ShortlistProposalValidator`) collects every violation in one pass, like the assessment: `summary` (`required`, `too_long` over 2000, `canary_leak`), `items` (`required`), `items[i].rank` (`out_of_range` below 1, `duplicate`), `items[i].applicationId` (`duplicate`, `not_assessed`), `items[i].justification` (`required`, `too_long` over 1000, `canary_leak`). An item outside the run is `404` before any of this.
+**Shortlist proposal validation** (`ShortlistProposalValidator`) collects every violation in one pass, like the assessment: `summary` (`required`, `too_long` over 2000, `canary_leak`), `items` (`required`: the field must be present, an empty list is valid and records that no candidate fits), `items[i].rank` (`out_of_range` below 1, `duplicate`), `items[i].applicationId` (`duplicate`, `not_assessed`), `items[i].justification` (`required`, `too_long` over 1000, `canary_leak`). An item outside the run is `404` before any of this.
 
 **Completion** (`POST /completion`): `status`, `turns` and `costUsd` are required. The API does not trust the report blindly: `Completed` with more turns or a higher cost than the run's limits is stored as `LimitExceeded`, and the stored `error` is kept only for `Failed`.
 

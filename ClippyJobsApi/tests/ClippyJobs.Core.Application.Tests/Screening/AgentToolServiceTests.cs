@@ -347,6 +347,24 @@ public class AgentToolServiceTests
         }
 
         [Fact]
+        public async Task An_explicitly_empty_proposal_is_stored_and_lets_the_run_complete()
+        {
+            await _service.ProposeShortlistAsync(_run.Id, new ShortlistProposalSubmission([], "No candidate fits."), CancellationToken.None);
+            await _service.CompleteAsync(_run.Id, new CompletionRequest(ScreeningRunStatus.Completed, 3, 0.1m, null), CancellationToken.None);
+
+            Assert.Empty(_run.Proposal!.Items);
+            Assert.Equal(ScreeningRunStatus.Completed, _run.Status);
+        }
+
+        [Fact]
+        public async Task Completing_without_ever_proposing_is_rejected()
+        {
+            var exception = await Assert.ThrowsAsync<FriendlyException>(() => _service.CompleteAsync(_run.Id, new CompletionRequest(ScreeningRunStatus.Completed, 3, 0.1m, null), CancellationToken.None));
+
+            Assert.Equal(["proposal_missing"], exception.Errors["status"]);
+        }
+
+        [Fact]
         public async Task A_second_proposal_is_a_conflict_before_validation()
         {
             await _service.SubmitAssessmentAsync(_run.Id, ValidSubmission(_inRun.Id), CancellationToken.None);

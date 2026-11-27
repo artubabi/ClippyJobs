@@ -39,10 +39,11 @@ public class ShortlistProposalTests
     }
 
     [Fact]
-    public void Needs_at_least_one_item()
+    public void An_empty_proposal_means_no_candidate_fits()
     {
-        var exception = Assert.Throws<FriendlyException>(() => ShortlistProposal.Create([], "Summary."));
+        var proposal = ShortlistProposal.Create([], "Nobody fits.");
 
-        Assert.Equal(["required"], exception.Errors["items"]);
+        Assert.Empty(proposal.Items);
+        Assert.Equal(ShortlistProposalStatus.PendingReview, proposal.Status);
     }
 }

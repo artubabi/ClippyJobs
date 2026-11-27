@@ -32,7 +32,7 @@ public static class ShortlistProposalValidator
             errors.Add("summary", "canary_leak");
         }
 
-        if (submitted.Count == 0)
+        if (submission.Items is null)
         {
             errors.Add("items", "required");
         }

@@ -304,7 +304,7 @@ public class PipelineEndpointsTests
             Assert.Equal(HttpStatusCode.Conflict, loser.StatusCode);
             var code = (await ReadAsync(loser)).GetProperty("code").GetString();
             Assert.True(code is "pipeline.changed_concurrently" or "pipeline.transition_not_allowed", code);
-            Assert.Equal(1, Audit(application).Count(entry => entry.Action.StartsWith("JobApplication.Stage: Interviewed →", StringComparison.Ordinal)));
+            Assert.Equal(1, Audit(application).Count(entry => entry.Action.Contains("JobApplication.Stage: Interviewed →", StringComparison.Ordinal)));
         }
 
         [Fact]

@@ -46,11 +46,6 @@ public class ShortlistProposal : Entity<Guid>, IAggregateMember
             errors.Add("summary", "too_long");
         }
 
-        if (list.Count == 0)
-        {
-            errors.Add("items", "required");
-        }
-
         for (var index = 0; index < list.Count; index++)
         {
             var item = list[index];

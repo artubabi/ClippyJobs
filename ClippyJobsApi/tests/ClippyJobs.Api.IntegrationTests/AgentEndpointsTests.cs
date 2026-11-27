@@ -566,4 +566,18 @@ public class AgentEndpointsTests(ClippyJobsApiFactory factory)
         Assert.Contains("required", errors.GetProperty("turns").EnumerateArray().Select(e => e.GetString()));
         Assert.Contains("required", errors.GetProperty("costUsd").EnumerateArray().Select(e => e.GetString()));
     }
+
+    [Fact]
+    public async Task An_empty_proposal_is_accepted_and_the_run_can_complete()
+    {
+        var seeded = await SeedAsync();
+        using var agent = Agent();
+
+        using var proposal = await agent.PostAsJsonAsync($"/agent/runs/{seeded.RunId}/shortlist-proposal", new { items = Array.Empty<object>(), summary = "No candidate fits." }, CancellationToken.None);
+        using var completion = await agent.PostAsJsonAsync($"/agent/runs/{seeded.RunId}/completion", new { status = "Completed", turns = 4, costUsd = 0.05 }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Created, proposal.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, completion.StatusCode);
+        Assert.Equal("Completed", ReadRun(seeded.RunId).Status);
+    }
 }
