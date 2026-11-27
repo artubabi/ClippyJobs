@@ -20,7 +20,7 @@
 | Assessment | `Assessment` | Score 0–100, recommendation and rationale from the agent for one application |
 | Requirement evidence | `RequirementEvidence` | Level of fulfilment of a requirement (`Met`/`Partial`/`NotMet`) with a quote from the CV |
 | Recommendation | `Recommendation` | The agent's suggestion: `Shortlist`, `Hold`, `NotRecommended`. Does not change the pipeline stage. |
-| Shortlist | `ShortlistProposal` | Short list of candidates proposed by the agent and approved by the recruiter |
+| Shortlist | `ShortlistProposal` | Short list of candidates proposed by the agent. The recruiter accepts it as proposed, accepts a modified selection or dismisses it |
 | Audit trail | `AuditLogEntry` | Record of a change: who (candidate/recruiter/agent/system), what, when, why. Written by an EF Core interceptor. |
 | Friendly exception | `FriendlyException` | Expected error with a stable code that the SPA translates into a user message |
 | Error code | – | Stable identifier of an error (e.g. `screening.daily_budget_exceeded`), used as a translation key |

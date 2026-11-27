@@ -136,9 +136,11 @@ sequenceDiagram
     participant DB as MS SQL
 
     R->>App: review shortlist proposal with justifications
-    App->>Api: POST /api/shortlist-proposals/{id}/accept (optionally modified)
-    Api->>Core: ShortlistReviewService.Accept()
-    Core->>DB: Application.Shortlist() for selected (+ audit entries, actor Recruiter)
+    App->>Api: POST /api/shortlist-proposals/{id}/accept {applicationIds} (optionally modified)
+    Api->>Core: ShortlistReviewService.AcceptAsync()
+    Core->>Core: ShortlistProposal.Accept() (Recruiter only, once, selection within the run)
+    Core->>DB: Application.Shortlist() for selected, one save (+ audit entries, actor Recruiter)
+    Api-->>App: 204 (or POST .../dismiss {reason}: proposal Dismissed, nobody moves)
     R->>App: reject candidate (reason required)
     App->>Api: POST /api/applications/{id}/reject {reason}
     Api->>Api: Recruiter policy (Agent role token → 403)

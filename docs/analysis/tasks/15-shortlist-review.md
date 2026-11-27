@@ -20,22 +20,23 @@ The recruiter reviews the agent's shortlist proposal with its justification and 
 
 ### API
 1. **Domain (test-first):** `ShortlistProposal` (implements `IHasAuditReason`):
-   - `Accept(selectedApplicationIds, actor, clock)`: the selection must be a subset of the run's applications and may differ from the proposal. Recruiter only. Records whether the proposal was modified, and the audit reason is "accepted as proposed" or "modified".
-   - `Dismiss(actor, reason)`.
+   - `Accept(selectedApplicationIds, runApplicationIds, actor, clock)`: the selection must be a subset of the run's applications (the proposal does not know them, so the service passes them in) and may differ from the proposal. Recruiter only. Records whether the proposal was modified, and the audit reason is "accepted as proposed" or "modified".
+   - `Dismiss(actor, reason, clock)`: the reason is required.
    - Status `PendingReview → Accepted | Dismissed`. A second decision throws `ConflictException("shortlist.already_decided")`.
+   - Schema: `Scripts/Core/0007_add_shortlist_decision.sql` adds `WasModified`, `DecisionReason`, `DecidedAt` and the two new statuses. `Status` is an EF concurrency token. The audit interceptor takes the reason from a changed member that implements `IHasAuditReason` before the one of its root ([arc42 8.11](../../arc42/08-crosscutting-concepts.md#811-auditing)). Rules, codes and audit entries: [arc42 5.2.9](../../arc42/05-building-block-view.md#529-shortlist-review-api).
 2. **`ShortlistReviewService`:** `AcceptAsync(proposalId, applicationIds)` calls `Accept` and then `Application.Shortlist(Recruiter)` for each selected application. `DismissAsync(proposalId, reason)`. One transaction, with audit entries from the interceptor.
 3. Applications that are not selected stay in their current stage. No automatic rejection.
 4. **Endpoints** (Recruiter): `GET /shortlist-proposals/{id}`, `POST /shortlist-proposals/{id}/accept { applicationIds }`, `POST /shortlist-proposals/{id}/dismiss { reason }`.
 
 ### App
-5. On the run page: a shortlist panel with ranked items, the justification per item, the summary, links to the assessment and the CV, checkboxes pre-selected according to the proposal, and the buttons "Accept selection" and "Dismiss" (reason required). All texts are translated.
+5. On the run page ([arc42 5.5](../../arc42/05-building-block-view.md#shortlist-review-ui)): a shortlist panel with ranked items, the justification per item, the summary, links to the assessment and the CV, checkboxes pre-selected according to the proposal, and the buttons "Accept selection" and "Dismiss" (reason required). All texts are translated.
 6. After acceptance, the pipeline board shows the applications in `Shortlisted`.
 
 ## Acceptance Criteria
-- [ ] Accepting with a modified selection shortlists exactly the selected applications.
-- [ ] An already decided proposal cannot be decided again (409).
-- [ ] No application is rejected by accepting or dismissing a proposal.
-- [ ] Agent tokens get 403 on all review endpoints.
+- [x] Accepting with a modified selection shortlists exactly the selected applications.
+- [x] An already decided proposal cannot be decided again (409).
+- [x] No application is rejected by accepting or dismissing a proposal.
+- [x] Agent tokens get 403 on all review endpoints.
 
 ## Tests
 - Domain tests (written first) for accept, modify and dismiss rules.
