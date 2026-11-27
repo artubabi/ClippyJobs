@@ -4,6 +4,7 @@ using ClippyJobs.Core.Domain.Screening;
 using ClippyJobs.Hosting.Correlation;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Polly;
 
 namespace ClippyJobs.Core.Infrastructure.Agent;
 
@@ -41,12 +42,13 @@ public class HttpAgentClient(
             request.Headers.Add(CorrelationHeader, correlation.CorrelationId);
         }
 
+        // Polly reports a timed-out attempt, the total time-out and an open circuit as ExecutionRejectedException subclasses.
         HttpResponseMessage response;
         try
         {
             response = await http.SendAsync(request, cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (exception is HttpRequestException or ExecutionRejectedException or TaskCanceledException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
             logger.LogError(exception, "The agent service could not be reached for run {RunId}", runId);
             throw new AgentUnavailableException("The agent service could not be reached.", exception);

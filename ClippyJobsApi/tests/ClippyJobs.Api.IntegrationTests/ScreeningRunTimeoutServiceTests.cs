@@ -7,6 +7,21 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace ClippyJobs.Api.IntegrationTests;
 
+/// <summary>Signals when the service has created its timer. Since .NET 10 <c>StartAsync</c> returns before <c>ExecuteAsync</c> got that far.</summary>
+internal sealed class SignallingTimeProvider : FakeTimeProvider
+{
+    private readonly TaskCompletionSource _timerCreated = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task TimerCreated => _timerCreated.Task;
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = base.CreateTimer(callback, state, dueTime, period);
+        _timerCreated.TrySetResult();
+        return timer;
+    }
+}
+
 public class ScreeningRunTimeoutServiceTests
 {
     private sealed class FakeTimeouts : IStaleRunTimeouts
@@ -41,11 +56,11 @@ public class ScreeningRunTimeoutServiceTests
         }
     }
 
-    private static (ScreeningRunTimeoutService Service, FakeTimeouts Timeouts, FakeTimeProvider Time) Create(int intervalSeconds = 60)
+    private static (ScreeningRunTimeoutService Service, FakeTimeouts Timeouts, SignallingTimeProvider Time) Create(int intervalSeconds = 60)
     {
         var timeouts = new FakeTimeouts();
         var provider = new ServiceCollection().AddScoped<IStaleRunTimeouts>(_ => timeouts).BuildServiceProvider();
-        var time = new FakeTimeProvider();
+        var time = new SignallingTimeProvider();
         var service = new ScreeningRunTimeoutService(
             provider.GetRequiredService<IServiceScopeFactory>(),
             Options.Create(new ScreeningOptions { TimeoutCheckIntervalSeconds = intervalSeconds }),
@@ -59,12 +74,14 @@ public class ScreeningRunTimeoutServiceTests
     {
         var (service, timeouts, time) = Create();
         await service.StartAsync(CancellationToken.None);
+        await time.TimerCreated.WaitAsync(TimeSpan.FromSeconds(10));
 
         time.Advance(TimeSpan.FromSeconds(59));
         await Task.Delay(100);
         Assert.Equal(0, timeouts.Calls);
 
-        await WaitForAsync(() => timeouts.Calls >= 1, time, TimeSpan.FromSeconds(1));
+        time.Advance(TimeSpan.FromSeconds(1));
+        await WaitForAsync(() => timeouts.Calls >= 1, time, TimeSpan.Zero);
         Assert.Equal(1, timeouts.Calls);
 
         await service.StopAsync(CancellationToken.None);

@@ -48,15 +48,23 @@ public static class DependencyInjection
         services.AddSingleton<ICvSanitizer, RuleBasedCvSanitizer>();
 
         services.Configure<AgentServiceOptions>(configuration.GetSection("AgentService"));
-        services.AddHttpClient<IAgentClient, HttpAgentClient>((serviceProvider, client) =>
+        services.AddAgentClient();
+
+        return services;
+    }
+
+    /// <summary>Registers the typed agent client with its resilience pipeline. Public so tests can run the real pipeline.</summary>
+    public static IHttpClientBuilder AddAgentClient(this IServiceCollection services)
+    {
+        var builder = services.AddHttpClient<IAgentClient, HttpAgentClient>((serviceProvider, client) =>
             {
                 var baseUrl = serviceProvider.GetRequiredService<IOptions<AgentServiceOptions>>().Value.BaseUrl;
                 if (Uri.TryCreate(baseUrl?.TrimEnd('/') + "/", UriKind.Absolute, out var address) && !string.IsNullOrWhiteSpace(baseUrl))
                 {
                     client.BaseAddress = address;
                 }
-            })
-            .AddStandardResilienceHandler(resilience =>
+            });
+        builder.AddStandardResilienceHandler(resilience =>
             {
                 resilience.AttemptTimeout.Timeout = TimeSpan.FromSeconds(10);
                 resilience.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(30);
@@ -65,12 +73,11 @@ public static class DependencyInjection
                 resilience.Retry.Delay = TimeSpan.FromMilliseconds(500);
                 resilience.Retry.BackoffType = DelayBackoffType.Exponential;
 
-                // The agent answers 503 when it is not configured. That does not heal by retrying.
+                // The agent answers 503 when it is not configured and 500 for its own bugs. Neither heals by retrying.
                 resilience.Retry.ShouldHandle = arguments => ValueTask.FromResult(
                     arguments.Outcome.Exception is HttpRequestException or TimeoutRejectedException
-                    || arguments.Outcome.Result is { StatusCode: HttpStatusCode.RequestTimeout or HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout or HttpStatusCode.InternalServerError });
+                    || arguments.Outcome.Result is { StatusCode: HttpStatusCode.RequestTimeout or HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout });
             });
-
-        return services;
+        return builder;
     }
 }

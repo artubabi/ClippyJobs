@@ -2,14 +2,20 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { EMPTY, catchError, exhaustMap, switchMap, takeWhile, tap, timer } from 'rxjs';
+import { EMPTY, catchError, exhaustMap, retry, switchMap, takeWhile, tap, timer } from 'rxjs';
 import { formatDateTime } from '../../../../core/i18n/format-date';
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { SheetComponent } from '../../../../shared/sheet/sheet.component';
 import { jobPostingUrl } from '../../job-postings/job-postings.urls';
 import { AssessmentCardComponent } from '../assessment-card/assessment-card.component';
 import { ScreeningApiService } from '../screening-api.service';
-import { POLL_INTERVAL_MS, ScreeningRun, isActive, progressPercent } from '../screening.models';
+import {
+  POLL_INTERVAL_MS,
+  POLL_RETRIES,
+  ScreeningRun,
+  isActive,
+  progressPercent,
+} from '../screening.models';
 
 @Component({
   selector: 'app-screening-run',
@@ -48,9 +54,12 @@ export class ScreeningRunComponent {
           }
         }),
         switchMap(({ id }) =>
-          // Poll until the run reaches a final status. exhaustMap lets a slow answer finish first.
+          // Poll until the run reaches a final status. exhaustMap lets a slow answer finish first,
+          // and a failed poll is retried a few times before the page gives up and offers a retry.
           timer(0, POLL_INTERVAL_MS).pipe(
-            exhaustMap(() => this.api.run(id)),
+            exhaustMap(() =>
+              this.api.run(id).pipe(retry({ count: POLL_RETRIES, delay: POLL_INTERVAL_MS })),
+            ),
             takeWhile((run) => isActive(run.status), true),
             catchError(() => {
               this.failed.set(true);

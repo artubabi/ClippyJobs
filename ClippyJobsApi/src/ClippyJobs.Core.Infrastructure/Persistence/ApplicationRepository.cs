@@ -1,4 +1,5 @@
 using ClippyJobs.Core.Domain.Applications;
+using ClippyJobs.Core.Domain.Screening;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClippyJobs.Core.Infrastructure.Persistence;
@@ -12,13 +13,20 @@ public class ApplicationRepository(ClippyJobsDbContext context) : EfRepository<J
         Set.CountAsync(application => application.JobPostingId == jobPostingId, cancellationToken);
 
     public Task<int> CountAsync(Guid jobPostingId, ApplicationPurpose purpose, PipelineStage stage, CancellationToken cancellationToken) =>
-        Set.CountAsync(application => application.JobPostingId == jobPostingId && application.Purpose == purpose && application.Stage == stage, cancellationToken);
+        Eligible(jobPostingId, purpose, stage).CountAsync(cancellationToken);
 
     public async Task<IReadOnlyList<JobApplication>> ListOldestAsync(Guid jobPostingId, ApplicationPurpose purpose, PipelineStage stage, int count, CancellationToken cancellationToken) =>
-        await Set
-            .Where(application => application.JobPostingId == jobPostingId && application.Purpose == purpose && application.Stage == stage)
+        await Eligible(jobPostingId, purpose, stage)
             .OrderBy(application => application.SubmittedAt)
             .ThenBy(application => application.Id)
             .Take(count)
             .ToListAsync(cancellationToken);
+
+    // Applications stay in their stage until the agent submits an assessment, so members of a run that is still going are excluded.
+    private IQueryable<JobApplication> Eligible(Guid jobPostingId, ApplicationPurpose purpose, PipelineStage stage) =>
+        Set.Where(application => application.JobPostingId == jobPostingId && application.Purpose == purpose && application.Stage == stage
+            && !(from member in Context.Set<ScreeningRunApplication>()
+                 join run in Context.Set<ScreeningRun>() on member.ScreeningRunId equals run.Id
+                 where member.ApplicationId == application.Id && (run.Status == ScreeningRunStatus.Pending || run.Status == ScreeningRunStatus.Running)
+                 select member).Any());
 }

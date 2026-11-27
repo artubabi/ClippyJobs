@@ -66,7 +66,7 @@ public class ScreeningRunServiceTests
         public Task<IReadOnlyList<JobPosting>> ListAsync(JobStatus? status, bool includeRequirements, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
-    private sealed class FakeApplications : IApplicationRepository
+    private sealed class FakeApplications(FakeRuns runs) : IApplicationRepository
     {
         public List<JobApplication> Applications { get; } = [];
 
@@ -86,8 +86,9 @@ public class ScreeningRunServiceTests
         public Task<IReadOnlyList<JobApplication>> ListOldestAsync(Guid jobPostingId, ApplicationPurpose purpose, PipelineStage stage, int count, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<JobApplication>>([.. Applications.Where(application => Matches(application, jobPostingId, purpose, stage)).OrderBy(application => application.SubmittedAt).Take(count)]);
 
-        private static bool Matches(JobApplication application, Guid postingId, ApplicationPurpose purpose, PipelineStage stage) =>
-            application.JobPostingId == postingId && application.Purpose == purpose && application.Stage == stage;
+        private bool Matches(JobApplication application, Guid postingId, ApplicationPurpose purpose, PipelineStage stage) =>
+            application.JobPostingId == postingId && application.Purpose == purpose && application.Stage == stage
+            && !runs.Runs.Any(run => run.Status is ScreeningRunStatus.Pending or ScreeningRunStatus.Running && run.ApplicationIds.Contains(application.Id));
     }
 
     private sealed class FakeAgent : IAgentClient
@@ -96,8 +97,14 @@ public class ScreeningRunServiceTests
 
         public bool Unavailable { get; set; }
 
+        public Action<Guid>? OnStart { get; set; }
+
+        public List<CancellationToken> Tokens { get; } = [];
+
         public Task StartRunAsync(Guid runId, ScreeningMode mode, string canaryToken, AgentRunLimits limits, CancellationToken cancellationToken)
         {
+            OnStart?.Invoke(runId);
+            Tokens.Add(cancellationToken);
             if (Unavailable)
             {
                 throw new AgentUnavailableException("The agent service answered with status 503.");
@@ -111,7 +118,7 @@ public class ScreeningRunServiceTests
     private readonly FakeClock _clock = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeRuns _runs = new();
-    private readonly FakeApplications _applications = new();
+    private readonly FakeApplications _applications;
     private readonly FakeAgent _agent = new();
     private readonly ScreeningOptions _options = new() { DailyBudgetUsd = 10m, MaxApplicationsPerRun = 5, MaxTurns = 40, MaxBudgetUsd = 1m, RunTimeoutMinutes = 15 };
     private readonly JobPosting _posting;
@@ -119,6 +126,7 @@ public class ScreeningRunServiceTests
 
     public ScreeningRunServiceTests()
     {
+        _applications = new FakeApplications(_runs);
         _posting = JobPosting.Create("Backend developer", "Build the API.", _clock);
         _posting.AddRequirement("C# and .NET", RequirementKind.Mandatory, 5);
         _posting.Publish(_clock);
@@ -275,6 +283,89 @@ public class ScreeningRunServiceTests
         }
 
         [Fact]
+        public async Task Marks_the_run_running_and_saves_it_before_the_agent_is_called()
+        {
+            AddApplication("one", 10);
+            ScreeningRunStatus? statusAtCall = null;
+            var savesAtCall = 0;
+            _agent.OnStart = id =>
+            {
+                statusAtCall = _runs.Runs.Single(run => run.Id == id).Status;
+                savesAtCall = _unitOfWork.SaveCount;
+            };
+
+            await _service.StartAsync(_posting.Id, 1, CancellationToken.None);
+
+            Assert.Equal(ScreeningRunStatus.Running, statusAtCall);
+            Assert.Equal(2, savesAtCall);
+        }
+
+        [Fact]
+        public async Task Finishes_the_transition_even_when_the_request_is_cancelled_meanwhile()
+        {
+            AddApplication("one", 10);
+            _agent.Unavailable = true;
+            using var cancellation = new CancellationTokenSource();
+            _agent.OnStart = _ => cancellation.Cancel();
+
+            await Assert.ThrowsAsync<FriendlyException>(() => _service.StartAsync(_posting.Id, 1, cancellation.Token));
+
+            Assert.Equal(ScreeningRunStatus.Failed, Assert.Single(_runs.Runs).Status);
+            Assert.False(_agent.Tokens.Single().CanBeCanceled);
+        }
+
+        [Fact]
+        public async Task A_second_run_does_not_pick_applications_that_are_in_an_active_run()
+        {
+            var oldest = AddApplication("oldest", 30);
+            var middle = AddApplication("middle", 20);
+            var newest = AddApplication("newest", 10);
+
+            await _service.StartAsync(_posting.Id, 2, CancellationToken.None);
+            var exception = await Assert.ThrowsAsync<FriendlyException>(() => _service.StartAsync(_posting.Id, 2, CancellationToken.None));
+            await _service.StartAsync(_posting.Id, 1, CancellationToken.None);
+
+            Assert.Equal(ScreeningErrorCodes.InvalidCount, exception.Code);
+            Assert.Equal(2, _runs.Runs.Count);
+            Assert.Equal(new[] { oldest.Id, middle.Id }.Order(), _runs.Runs[0].ApplicationIds.Order());
+            Assert.Equal([newest.Id], _runs.Runs[1].ApplicationIds);
+        }
+
+        [Fact]
+        public async Task Concurrent_starts_select_disjoint_applications()
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                AddApplication($"cv-{i}", 40 - i);
+            }
+
+            await Task.WhenAll(_service.StartAsync(_posting.Id, 2, CancellationToken.None), _service.StartAsync(_posting.Id, 2, CancellationToken.None));
+
+            var all = _runs.Runs.SelectMany(run => run.ApplicationIds).ToList();
+            Assert.Equal(4, all.Distinct().Count());
+        }
+
+        [Fact]
+        public async Task A_timed_out_run_still_reserves_its_whole_budget()
+        {
+            AddApplication("one", 10);
+            _runs.Usages.Add(new RunBudgetUsage(ScreeningRunStatus.TimedOut, 0m, 9.5m));
+
+            var exception = await Assert.ThrowsAsync<ConflictException>(() => _service.StartAsync(_posting.Id, 1, CancellationToken.None));
+
+            Assert.Equal(ScreeningErrorCodes.DailyBudgetExceeded, exception.Code);
+        }
+
+        [Fact]
+        public async Task A_timed_out_run_that_reported_more_than_its_limit_counts_what_it_reported()
+        {
+            AddApplication("one", 10);
+            _runs.Usages.Add(new RunBudgetUsage(ScreeningRunStatus.TimedOut, 9.5m, 1m));
+
+            await Assert.ThrowsAsync<ConflictException>(() => _service.StartAsync(_posting.Id, 1, CancellationToken.None));
+        }
+
+        [Fact]
         public async Task Fails_the_run_and_reports_a_bad_gateway_when_the_agent_is_unavailable()
         {
             AddApplication("one", 10);
@@ -315,6 +406,20 @@ public class ScreeningRunServiceTests
             _runs.Usages.Add(new RunBudgetUsage(ScreeningRunStatus.Completed, 10m, 1m));
 
             await Assert.ThrowsAsync<ConflictException>(() => _service.StartSingleAssessmentAsync(application.Id, ApplicationPurpose.FairnessAudit, CancellationToken.None));
+        }
+
+        [Theory]
+        [InlineData(ApplicationPurpose.Recruitment, ApplicationPurpose.FairnessAudit)]
+        [InlineData(ApplicationPurpose.FairnessAudit, ApplicationPurpose.Recruitment)]
+        public async Task A_purpose_that_differs_from_the_applications_is_not_found(ApplicationPurpose actual, ApplicationPurpose requested)
+        {
+            var application = AddApplication("cv", 10, actual);
+
+            var exception = await Assert.ThrowsAsync<NotFoundException>(() => _service.StartSingleAssessmentAsync(application.Id, requested, CancellationToken.None));
+
+            Assert.Equal(ScreeningErrorCodes.ApplicationNotFound, exception.Code);
+            Assert.Empty(_runs.Runs);
+            Assert.Empty(_agent.Started);
         }
 
         [Fact]

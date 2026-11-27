@@ -277,7 +277,7 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
 
     private decimal AlreadySpentToday() =>
         decimal.Parse(
-            Scalar("SELECT COALESCE(SUM(CASE WHEN Status IN ('Pending', 'Running') THEN MaxBudgetUsd ELSE CostUsd END), 0) FROM dbo.ScreeningRuns WHERE CreatedAt >= CAST(SYSUTCDATETIME() AS date)"),
+            Scalar("SELECT COALESCE(SUM(CASE WHEN Status IN ('Pending', 'Running', 'TimedOut') THEN CASE WHEN CostUsd > MaxBudgetUsd THEN CostUsd ELSE MaxBudgetUsd END ELSE CostUsd END), 0) FROM dbo.ScreeningRuns WHERE CreatedAt >= CAST(SYSUTCDATETIME() AS date)"),
             System.Globalization.CultureInfo.InvariantCulture);
 
     [Fact]

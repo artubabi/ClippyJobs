@@ -15,6 +15,8 @@ export type EvidenceLevel = 'Met' | 'Partial' | 'NotMet';
 export type ProposalStatus = 'PendingReview' | 'Accepted' | 'Dismissed';
 
 export const POLL_INTERVAL_MS = 3000;
+/** How often a failed poll is repeated before the page shows an error. */
+export const POLL_RETRIES = 3;
 
 export interface EligibleCount {
   count: number;

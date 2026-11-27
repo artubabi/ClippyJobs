@@ -57,16 +57,16 @@ public class PipelineReader(ClippyJobsDbContext context) : IPipelineReader
     private async Task<Dictionary<Guid, AssessmentSummary>> LatestAssessmentsAsync(Guid jobPostingId, CancellationToken cancellationToken)
     {
         var rows = await context.Set<Assessment>().AsNoTracking()
-            .Join(context.Set<ScreeningRun>().Where(run => run.JobPostingId == jobPostingId && run.Purpose == ApplicationPurpose.Recruitment), assessment => assessment.ScreeningRunId, run => run.Id, (assessment, run) => new { assessment, run.CreatedAt })
+            .Join(context.Set<ScreeningRun>().Where(run => run.JobPostingId == jobPostingId && run.Purpose == ApplicationPurpose.Recruitment), assessment => assessment.ScreeningRunId, run => run.Id, (assessment, run) => new { assessment.ApplicationId, assessment.ScreeningRunId, assessment.Score, assessment.Recommendation, assessment.RequiresHumanReview, run.CreatedAt })
             .ToListAsync(cancellationToken);
 
         return rows
-            .GroupBy(row => row.assessment.ApplicationId)
+            .GroupBy(row => row.ApplicationId)
             .ToDictionary(
                 group => group.Key,
                 group =>
                 {
-                    var latest = group.OrderByDescending(row => row.CreatedAt).First().assessment;
+                    var latest = group.OrderByDescending(row => row.CreatedAt).First();
                     return new AssessmentSummary(latest.ScreeningRunId, latest.Score, latest.Recommendation, latest.RequiresHumanReview);
                 });
     }

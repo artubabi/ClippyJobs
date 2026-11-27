@@ -20,10 +20,18 @@
         {{ percent() }}%
       </progress>
       <p class="live" role="status">
-        @if (active()) {
+        @if (active() && !failed()) {
           {{ 'screening.run.updating' | transloco }}
         }
       </p>
+      @if (failed()) {
+        <div class="poll-error" role="alert">
+          <p>{{ 'screening.run.loadFailed' | transloco }}</p>
+          <button type="button" class="button secondary" (click)="retry()">
+            {{ 'screening.retry' | transloco }}
+          </button>
+        </div>
+      }
     </div>
 
     <dl class="meta">

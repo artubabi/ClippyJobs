@@ -10,17 +10,18 @@
     </span>
   </button>
   @if (item().latestAssessment; as assessment) {
-    <p
-      class="assessment"
-      [attr.aria-label]="
-        'pipeline.card.assessment'
-          | transloco
-            : {
-                score: assessment.score,
-                recommendation: 'screening.recommendation.' + assessment.recommendation | transloco,
-              }
-      "
-    >
+    <p class="assessment">
+      <span class="visually-hidden">
+        {{
+          'pipeline.card.assessment'
+            | transloco
+              : {
+                  score: assessment.score,
+                  recommendation:
+                    'screening.recommendation.' + assessment.recommendation | transloco,
+                }
+        }}
+      </span>
       <span class="score" aria-hidden="true">{{ assessment.score }}</span>
       <span class="recommendation" aria-hidden="true">
         {{ 'screening.recommendation.' + assessment.recommendation | transloco }}

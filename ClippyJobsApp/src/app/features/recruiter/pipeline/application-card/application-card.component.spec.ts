@@ -51,9 +51,12 @@ describe('ApplicationCardComponent', () => {
       'Recommend shortlisting',
     );
     expect(element.querySelector('.review')?.textContent).toContain('Needs human review');
-    expect(element.querySelector('.assessment')?.getAttribute('aria-label')).toBe(
+    expect(element.querySelector('.assessment')?.hasAttribute('aria-label')).toBe(false);
+    expect(element.querySelector('.assessment .visually-hidden')?.textContent?.trim()).toBe(
       'Latest assessment: score 86, Recommend shortlisting',
     );
+    expect(element.querySelector('.score')?.getAttribute('aria-hidden')).toBe('true');
+    expect(element.querySelector('.recommendation')?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('shows no assessment before the CV was screened', async () => {

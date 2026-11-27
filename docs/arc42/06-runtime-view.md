@@ -94,9 +94,9 @@ sequenceDiagram
     Core->>DB: check count and daily budget
     Core->>DB: select N oldest applications in stage New
     Core->>DB: save ScreeningRun (Pending, applications, limits)
+    Core->>DB: ScreeningRun.Start() → Running, save
     Core->>Ag: IAgentClient: POST /runs {runId, limits}
     Ag-->>Core: 202 Accepted (503 or no answer: run Failed, 502 to the recruiter)
-    Core->>DB: ScreeningRun.Start() → Running
     Api-->>App: 202 {runId}
 
     loop agent loop (≤ max_turns, ≤ max_budget_usd)
@@ -190,7 +190,7 @@ The limit values are defined in [8.4.4](08-crosscutting-concepts.md#844-budget-l
 |-----------|-----------|
 | The agent reaches `max_turns` or `max_budget_usd` | The SDK stops the loop. `RunExecutor` reports completion with status `LimitExceeded`. Partial assessments are kept and the run is marked incomplete. |
 | Daily budget exceeded | `ScreeningRunService.Start()` throws a `FriendlyException` (`screening.daily_budget_exceeded`, `409`). The run is not sent to the agent. |
-| Requested number of CVs exceeds the available or allowed amount | `422` (`screening.invalid_count`). Only applications in stage `New` are eligible. |
+| Requested number of CVs exceeds the available or allowed amount | `422` (`screening.invalid_count`). Only applications in stage `New` that are not in a running run are eligible ([5.2.8](05-building-block-view.md#528-screening-api)). |
 | The agent does not report completion in time | The run-timeout background service in the API marks the run `TimedOut` ([5.2.8](05-building-block-view.md#528-screening-api)). Later tool calls for this run are rejected (`409`). |
 | The agent submits an assessment that breaks the rules | `422` with field errors. The agent may correct it within the step limit. Repeated failures end the run with status `Failed`. |
 | A rate limit bucket is empty | `429`. Anonymous applications never start screening, so no agent cost is incurred. |

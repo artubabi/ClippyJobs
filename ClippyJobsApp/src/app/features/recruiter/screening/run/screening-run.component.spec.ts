@@ -127,8 +127,54 @@ describe('ScreeningRunComponent', () => {
     expect(element.querySelector('.ranking .rank')?.textContent).toBe('1');
   });
 
+  async function failPoll(attempts: number) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      controller
+        .expectOne('/api/screening-runs/run-1')
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      await vi.advanceTimersByTimeAsync(3000);
+    }
+  }
+
+  it('retries a failed poll and keeps polling when the retry succeeds', async () => {
+    await answer(testRun({ status: 'Running' }));
+    await vi.advanceTimersByTimeAsync(3000);
+
+    await failPoll(1);
+    controller.expectOne('/api/screening-runs/run-1').flush(testRun({ status: 'Completed' }));
+    fixture.detectChanges();
+
+    expect(element.querySelector('.status')?.textContent?.trim()).toBe('Completed');
+    expect(element.querySelector('.poll-error')).toBeNull();
+  });
+
+  it('shows an inline error with a retry when polling keeps failing, and offers to resume', async () => {
+    await answer(testRun({ status: 'Running' }));
+    await vi.advanceTimersByTimeAsync(3000);
+
+    await vi.advanceTimersByTimeAsync(0);
+    await failPoll(3);
+    controller
+      .expectOne('/api/screening-runs/run-1')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.status')?.textContent?.trim()).toBe('Running');
+    expect(element.querySelector('.poll-error')?.textContent).toContain('Check your connection');
+    expect(element.querySelector('.live')?.textContent).not.toContain('Updating');
+    await vi.advanceTimersByTimeAsync(10000);
+    controller.expectNone('/api/screening-runs/run-1');
+
+    element.querySelector<HTMLButtonElement>('.poll-error button')!.click();
+    fixture.detectChanges();
+    await answer(testRun({ status: 'Completed' }));
+    expect(element.querySelector('.poll-error')).toBeNull();
+    expect(element.querySelector('.status')?.textContent?.trim()).toBe('Completed');
+  });
+
   it('shows an error with a retry when the run cannot be loaded and stops polling', async () => {
     await vi.advanceTimersByTimeAsync(0);
+    await failPoll(3);
     controller
       .expectOne('/api/screening-runs/run-1')
       .flush({}, { status: 500, statusText: 'Server Error' });

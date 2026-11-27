@@ -220,7 +220,7 @@ This is the single list of limits and their defaults (all configurable, see [7.2
 | Limit | Enforced by | Default |
 |-------|-------------|---------|
 | `max_turns` | Agent SDK run, value sent by the API (`Screening__MaxTurns`) | 40 |
-| `max_budget_usd` | Agent SDK run, value sent by the API (`Screening__MaxBudgetUsd`), also the budget a running run reserves in the daily budget | 1.00 USD |
+| `max_budget_usd` | Agent SDK run, value sent by the API (`Screening__MaxBudgetUsd`), also the budget an unfinished run reserves in the daily budget | 1.00 USD |
 | Wall-clock time of a run | Agent service (`AGENT_RUN_TIMEOUT_SECONDS`), below the run timeout of the API | 600 s |
 | CVs per run | API (`Screening__MaxApplicationsPerRun`) | 50 |
 | Daily budget (UTC day) | API (`Screening__DailyBudgetUsd`), rule in [5.2.8](05-building-block-view.md#528-screening-api) | 10.00 USD |
