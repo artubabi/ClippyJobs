@@ -39,5 +39,5 @@ The full list is in the [ADR index](09-architecture-decisions.md). Summary:
 - **Frontend:** Angular (standalone components): public routes (`/careers`) and a recruiter panel behind an authentication guard. Runtime translations with Transloco (MIT). API calls via `HttpClient` with JWT and error interceptors.
 - **Agent:** Python, `claude-agent-sdk`, **Claude Sonnet** model (configurable), a lightweight HTTP server (FastAPI).
 - **PDF:** text extraction with glyph colour, size and position information with PdfPig (Apache-2.0) in `Core.Infrastructure`. PDF generation with PDFsharp/MigraDoc (MIT) in `ClippyJobs.SyntheticData`.
-- **Audit statistics:** exact McNemar (binomial) and Wilcoxon signed-rank tests implemented in .NET in `ClippyJobs.FairnessAudit`, tested against known examples.
+- **Audit statistics:** exact McNemar (binomial) and Wilcoxon signed-rank tests implemented in .NET as pure functions in `Core.Domain` (`FairnessStatistics`, because `FairnessAuditRun.Conclude()` applies them), tested against reference values from SciPy and R.
 - **Runtime:** `docker compose` ([7.1](07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment)).

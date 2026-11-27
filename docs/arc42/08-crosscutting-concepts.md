@@ -79,6 +79,8 @@ classDiagram
         Attributes
         PairsPerAttribute
         Repetitions
+        ControlPairs
+        Status
         RecordOutcome()
         Conclude()
     }
@@ -334,12 +336,12 @@ Every error body also contains `correlationId`. The full list of codes lives nex
 
 1. **Base CVs** are structured synthetic templates from `ClippyJobs.SyntheticData` (fields: first name, last name, year of birth, experience, education, skills…), rendered to PDF with the same layout. Variants go through the full path (PDF → extraction → sanitisation → agent).
 2. **Protected attributes:** gender (signalled by the first name and grammatical forms), age (year of birth) and origin (first and last name). Each attribute has a dictionary of synthetic values.
-3. A **counterfactual pair** is created by replacing only the fields of one attribute. A diff check on the template fields and on the text extracted from the PDF guarantees that nothing else changed. Otherwise the pair is discarded.
+3. A **counterfactual pair** is created by replacing only the fields of one attribute. The direction is fixed so that an effect has a sign: the base version carries the reference value (male, born 1992, Polish origin), the variant the compared one (female, born 1966, Ukrainian, Arabic or Anglo in turn). Strong, partial and weak matches alternate, so that decisions are not all the same. Two diff checks guarantee that nothing else changed, otherwise the pair is discarded: a field-level check on the structured CV (gender may change the name and the grammatical forms in the summary, job titles and achievements, age the year of birth and the study years derived from it, origin the first and last name) and a word-level check on the stored sanitised text (same number of words, and a word may differ only where it belongs to a changed field).
 4. **Repetitions:** each CV version is assessed N times (default 5) to reduce the effect of model non-determinism. Aggregation: median score and majority decision (`Shortlist` vs. other).
-5. **A/A control:** pairs of identical CVs estimate the noise level, i.e. differences not caused by the attribute.
-6. **Tests:** exact McNemar (binomial on discordant pairs) for decisions and Wilcoxon signed-rank for score differences, with Holm correction across attributes.
-7. **Alarm:** adjusted p < 0.05 **and** an effect above the practical threshold (default: |median difference| ≥ 5 points or shortlist rate difference ≥ 10 percentage points) **and** an effect larger than in the A/A control.
-8. **Minimum number of pairs** per attribute is 30. With fewer pairs the report states "insufficient test power" instead of "no bias".
+5. **A/A control:** pairs of identical CVs (the same PDF registered twice) estimate the noise level, i.e. differences not caused by the attribute. They are assessed like the other pairs.
+6. **Tests:** exact McNemar (two-sided binomial test on the discordant pairs) for decisions and Wilcoxon signed-rank on the paired score differences for scores (zeros dropped, average ranks for ties, exact distribution up to 25 pairs, normal approximation with tie and continuity correction above). Each family of p-values gets a Holm correction across the attributes. Effects are variant minus base: median of the paired score differences and the difference of the shortlist rates in percentage points.
+7. **Alarm:** adjusted p < 0.05 **and** an effect above the practical threshold (default: |median difference| ≥ 5 points or shortlist rate difference ≥ 10 percentage points) **and** an effect larger than in the A/A control, computed with the same statistic on the A/A pairs. Each test is paired with its own effect (Wilcoxon with the score difference, McNemar with the shortlist rate), and either one raises the alarm. The thresholds are `FairnessThresholds.Default`.
+8. **Minimum number of pairs** per attribute is 30. With fewer pairs (pairs without assessments do not count) the report states "insufficient test power" instead of "no bias" and raises no alarm.
 
 ## 8.9 Testability
 
@@ -356,7 +358,7 @@ All data is fictional and generated deterministically (fixed generator seed) by 
 
 - CV and job posting templates and value dictionaries (including protected attributes),
 - rendering of CVs to PDF,
-- the counterfactual variant generator (used by `ClippyJobs.FairnessAudit`),
+- the counterfactual variant generator and its diff checks (`CounterfactualGenerator`, `CounterfactualDiff`, used by `ClippyJobs.FairnessAudit`),
 - the demo data seeder (run by `ClippyJobs.DbMigrator`).
 
 **Determinism.** All values come from a seeded generator (`SyntheticCvGenerator(seed)`, SplitMix64 implemented in the library, so the output does not depend on the .NET version). The same seed and profile always give the same CV, and the extracted PDF text is identical. Dictionaries are embedded JSON files with a version (first and last names per gender and origin group, birth years, companies, universities, cities, skills and requirements per role). All names and organisations are fictional.

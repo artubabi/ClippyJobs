@@ -25,7 +25,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Agent service | `ClippyJobsAgent/`: FastAPI service (`POST /runs`, `GET /health`), token and API clients, the five tools, SDK options without built-in tools, system prompt, `RunExecutor` with completion report, Dockerfile and compose service `agent` ([arc42 5.3](../arc42/05-building-block-view.md#agent-service-implementation)) (task 13) |
 | Screening runs | `ScreeningRunService` (start within the daily budget, time out stale runs), `ScreeningRunQueryService`, `HttpAgentClient` with resilience, `ScreeningRunTimeoutService`, recruiter endpoints ([arc42 5.2.8](../arc42/05-building-block-view.md#528-screening-api)), screening panel, run page with polling and assessments in the app, latest assessment in the pipeline (task 14) |
 | Shortlist review | `ShortlistProposal.Accept()`/`Dismiss()`, `ShortlistReviewService`, `/shortlist-proposals/{id}` endpoints ([arc42 5.2.9](../arc42/05-building-block-view.md#529-shortlist-review-api)), shortlist panel with accept and dismiss dialogs on the run page (task 15) |
-| Missing | Fairness audit and its pages |
+| Fairness audit | `FairnessAuditRun`, `CounterfactualPair`, `FairnessResult` and `FairnessStatistics` in `Core.Domain`, `CounterfactualGenerator` with the diff checks in `SyntheticData`, the `ClippyJobs.FairnessAudit` console host (compose profile `audit`), report endpoints ([arc42 5.2.10](../arc42/05-building-block-view.md#5210-fairness-audit-api)), audit list and report pages in the app (task 16) |
+| Missing | Agent security verification and the README (tasks 17 and 18) |
 
 ## Task Order
 
@@ -46,7 +47,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 13 | [Agent service](tasks/13-agent-service.md) | `feature/agent-service` | 12 | Agent | Done |
 | 14 | [Screening runs](tasks/14-screening-runs.md) | `feature/screening-runs` | 13 | API, App | Done |
 | 15 | [Shortlist review](tasks/15-shortlist-review.md) | `feature/shortlist-review` | 14 | API, App | Done |
-| 16 | [Fairness audit](tasks/16-fairness-audit.md) | `feature/fairness-audit` | 14 | API, App | Open |
+| 16 | [Fairness audit](tasks/16-fairness-audit.md) | `feature/fairness-audit` | 14 | API, App | Done |
 | 17 | [Agent security verification](tasks/17-agent-security-verification.md) | `feature/agent-security-verification` | 10, 15 | API, Agent | Open |
 | 18 | [README and demo](tasks/18-readme-and-demo.md) | `feature/readme-and-demo` | all | Docs | Open |
 

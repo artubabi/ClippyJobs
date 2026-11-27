@@ -182,7 +182,7 @@ sequenceDiagram
     R->>DB: report in the app (GET /api/fairness-audits/{id})
 ```
 
-Audit applications have the `FairnessAudit` purpose and never appear in the recruiter's pipeline. The method is described in [8.8](08-crosscutting-concepts.md#88-fairness-audit-concept).
+Audit applications have the `FairnessAudit` purpose and never appear in the recruiter's pipeline. The method is described in [8.8](08-crosscutting-concepts.md#88-fairness-audit-concept) and the host in [5.6](05-building-block-view.md#56-level-2--clippyjobsfairnessaudit), which also covers the budget stop (status `Incomplete`) and an unavailable agent (status `Failed`).
 
 ## 6.6 Limits Exceeded
 
