@@ -55,8 +55,7 @@ public class FairnessAuditQueryService(IFairnessAuditRepository audits, IJobPost
                 result.InsufficientPower));
 
         var pairs = run.Pairs
-            .OrderBy(pair => pair.Attribute is null)
-            .ThenBy(pair => pair.Attribute)
+            .OrderBy(pair => pair.Position)
             .Select(pair => new CounterfactualPairDto(
                 pair.Id,
                 pair.Attribute,

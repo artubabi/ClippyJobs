@@ -106,7 +106,7 @@ public class FairnessAuditRun : Entity<Guid>, IAggregateRoot
         }
 
         var pair = CounterfactualPair.Create(attribute, baseApplicationId, variantApplicationId, baseValue, variantValue);
-        pair.AssignTo(Id);
+        pair.AssignTo(Id, _pairs.Count);
         _pairs.Add(pair);
         return pair;
     }

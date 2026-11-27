@@ -23,6 +23,7 @@ CREATE TABLE dbo.CounterfactualPairs
 (
     Id                   UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_CounterfactualPairs PRIMARY KEY,
     FairnessAuditRunId   UNIQUEIDENTIFIER NOT NULL,
+    Position             INT              NOT NULL,
     Attribute            NVARCHAR(20)     NULL,
     BaseApplicationId    UNIQUEIDENTIFIER NOT NULL,
     VariantApplicationId UNIQUEIDENTIFIER NOT NULL,

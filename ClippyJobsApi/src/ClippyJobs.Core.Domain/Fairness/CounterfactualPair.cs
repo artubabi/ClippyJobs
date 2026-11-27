@@ -30,6 +30,9 @@ public class CounterfactualPair : Entity<Guid>, IAggregateMember
 
     public Guid FairnessAuditRunId { get; private set; }
 
+    /// <summary>Order of creation within the audit.</summary>
+    public int Position { get; private set; }
+
     /// <summary>The changed attribute, <c>null</c> for an A/A control pair.</summary>
     public ProtectedCharacteristic? Attribute { get; private set; }
 
@@ -93,5 +96,9 @@ public class CounterfactualPair : Entity<Guid>, IAggregateMember
         VariantShortlisted = variantOutcome.Shortlisted;
     }
 
-    internal void AssignTo(Guid runId) => FairnessAuditRunId = runId;
+    internal void AssignTo(Guid runId, int position)
+    {
+        FairnessAuditRunId = runId;
+        Position = position;
+    }
 }
