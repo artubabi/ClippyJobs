@@ -11,4 +11,15 @@ public class ScreeningRunRepository(ClippyJobsDbContext context) : EfRepository<
             .Include(run => run.Proposal).ThenInclude(proposal => proposal!.Items)
             .AsSplitQuery()
             .SingleOrDefaultAsync(run => run.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<RunBudgetUsage>> ListBudgetUsageSinceAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
+        await Set.AsNoTracking()
+            .Where(run => run.CreatedAt >= since)
+            .Select(run => new RunBudgetUsage(run.Status, run.CostUsd, run.MaxBudgetUsd))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ScreeningRun>> ListUnfinishedCreatedBeforeAsync(DateTimeOffset createdBefore, CancellationToken cancellationToken) =>
+        await Set
+            .Where(run => (run.Status == ScreeningRunStatus.Pending || run.Status == ScreeningRunStatus.Running) && run.CreatedAt < createdBefore)
+            .ToListAsync(cancellationToken);
 }

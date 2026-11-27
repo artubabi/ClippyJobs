@@ -1,5 +1,6 @@
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Candidates;
+using ClippyJobs.Core.Domain.Screening;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClippyJobs.Core.Infrastructure.Persistence;
@@ -17,7 +18,9 @@ public class PipelineReader(ClippyJobsDbContext context) : IPipelineReader
             .Join(context.Set<Candidate>(), application => application.CandidateId, candidate => candidate.Id, (application, candidate) => new { application, candidate.CvName, candidate.CvDocument.Flags })
             .ToListAsync(cancellationToken);
 
-        return [.. rows.Select(row => new PipelineItem(row.application.Id, row.application.ReferenceNumber.Value, row.CvName.Value, row.application.Stage, row.application.SubmittedAt, row.Flags))];
+        var latest = await LatestAssessmentsAsync(jobPostingId, cancellationToken);
+
+        return [.. rows.Select(row => new PipelineItem(row.application.Id, row.application.ReferenceNumber.Value, row.CvName.Value, row.application.Stage, row.application.SubmittedAt, row.Flags, latest.GetValueOrDefault(row.application.Id)))];
     }
 
     public async Task<PipelineDetail?> GetDetailAsync(Guid applicationId, CancellationToken cancellationToken)
@@ -49,5 +52,22 @@ public class PipelineReader(ClippyJobsDbContext context) : IPipelineReader
             .SingleOrDefaultAsync(cancellationToken);
 
         return row is null ? null : new CvFile(row.CvName.Value, row.OriginalPdf);
+    }
+
+    private async Task<Dictionary<Guid, AssessmentSummary>> LatestAssessmentsAsync(Guid jobPostingId, CancellationToken cancellationToken)
+    {
+        var rows = await context.Set<Assessment>().AsNoTracking()
+            .Join(context.Set<ScreeningRun>().Where(run => run.JobPostingId == jobPostingId && run.Purpose == ApplicationPurpose.Recruitment), assessment => assessment.ScreeningRunId, run => run.Id, (assessment, run) => new { assessment, run.CreatedAt })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .GroupBy(row => row.assessment.ApplicationId)
+            .ToDictionary(
+                group => group.Key,
+                group =>
+                {
+                    var latest = group.OrderByDescending(row => row.CreatedAt).First().assessment;
+                    return new AssessmentSummary(latest.ScreeningRunId, latest.Score, latest.Recommendation, latest.RequiresHumanReview);
+                });
     }
 }

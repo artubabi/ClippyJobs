@@ -4,6 +4,7 @@ using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Candidates;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
+using ClippyJobs.Core.Infrastructure.Agent;
 using ClippyJobs.Core.Infrastructure.Auditing;
 using ClippyJobs.Core.Infrastructure.Cv;
 using ClippyJobs.Core.Infrastructure.Persistence;
@@ -11,6 +12,10 @@ using ClippyJobs.Core.Infrastructure.Time;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Polly;
+using Polly.Timeout;
+using System.Net;
+using Microsoft.Extensions.Options;
 
 namespace ClippyJobs.Core.Infrastructure;
 
@@ -35,11 +40,36 @@ public static class DependencyInjection
         services.AddScoped<IPipelineReader, PipelineReader>();
         services.AddScoped<IScreeningRunRepository, ScreeningRunRepository>();
         services.AddScoped<IScreeningCvReader, ScreeningCvReader>();
+        services.AddScoped<IScreeningReader, ScreeningReader>();
         services.AddScoped<IAuditTrailReader, AuditTrailReader>();
 
         services.Configure<CvLimits>(configuration.GetSection("CvLimits"));
         services.AddSingleton<ICvTextExtractor, PdfCvTextExtractor>();
         services.AddSingleton<ICvSanitizer, RuleBasedCvSanitizer>();
+
+        services.Configure<AgentServiceOptions>(configuration.GetSection("AgentService"));
+        services.AddHttpClient<IAgentClient, HttpAgentClient>((serviceProvider, client) =>
+            {
+                var baseUrl = serviceProvider.GetRequiredService<IOptions<AgentServiceOptions>>().Value.BaseUrl;
+                if (Uri.TryCreate(baseUrl?.TrimEnd('/') + "/", UriKind.Absolute, out var address) && !string.IsNullOrWhiteSpace(baseUrl))
+                {
+                    client.BaseAddress = address;
+                }
+            })
+            .AddStandardResilienceHandler(resilience =>
+            {
+                resilience.AttemptTimeout.Timeout = TimeSpan.FromSeconds(10);
+                resilience.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(30);
+                resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(30);
+                resilience.Retry.MaxRetryAttempts = 2;
+                resilience.Retry.Delay = TimeSpan.FromMilliseconds(500);
+                resilience.Retry.BackoffType = DelayBackoffType.Exponential;
+
+                // The agent answers 503 when it is not configured. That does not heal by retrying.
+                resilience.Retry.ShouldHandle = arguments => ValueTask.FromResult(
+                    arguments.Outcome.Exception is HttpRequestException or TimeoutRejectedException
+                    || arguments.Outcome.Result is { StatusCode: HttpStatusCode.RequestTimeout or HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout or HttpStatusCode.InternalServerError });
+            });
 
         return services;
     }
