@@ -39,6 +39,7 @@ app.MapJobPostings();
 app.MapPipeline();
 app.MapScreening();
 app.MapShortlist();
+app.MapFairness();
 app.MapPublicEndpoints();
 app.MapAgentEndpoints();
 

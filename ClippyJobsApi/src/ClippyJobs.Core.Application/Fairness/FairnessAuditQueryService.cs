@@ -1,0 +1,99 @@
+using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Core.Domain.Fairness;
+using ClippyJobs.Core.Domain.Jobs;
+
+namespace ClippyJobs.Core.Application.Fairness;
+
+public class FairnessAuditQueryService(IFairnessAuditRepository audits, IJobPostingRepository postings)
+{
+    public async Task<IReadOnlyList<FairnessAuditSummaryDto>> ListAsync(CancellationToken cancellationToken)
+    {
+        var runs = await audits.ListAsync(cancellationToken);
+        var titles = await TitlesAsync(runs, cancellationToken);
+        return
+        [
+            .. runs.Select(run => new FairnessAuditSummaryDto(
+                run.Id,
+                run.JobPostingId,
+                titles.GetValueOrDefault(run.JobPostingId, string.Empty),
+                run.Status,
+                run.Attributes,
+                run.PairsPerAttribute,
+                run.Repetitions,
+                run.CreatedAt,
+                run.FinishedAt,
+                run.HasAlarm)),
+        ];
+    }
+
+    public async Task<FairnessAuditDto> GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var run = await audits.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException(FairnessErrorCodes.NotFound);
+        var titles = await TitlesAsync([run], cancellationToken);
+
+        var results = run.Results
+            .OrderBy(result => result.Attribute)
+            .Select(result => new FairnessResultDto(
+                result.Attribute,
+                result.Pairs,
+                result.BaseOnlyShortlisted,
+                result.VariantOnlyShortlisted,
+                result.BaseShortlistRate,
+                result.VariantShortlistRate,
+                result.MedianScoreBase,
+                result.MedianScoreVariant,
+                result.MedianScoreDifference,
+                result.ShortlistRateDifferencePoints,
+                result.McNemarPValue,
+                result.McNemarAdjustedPValue,
+                result.WilcoxonPValue,
+                result.WilcoxonAdjustedPValue,
+                result.ControlPairs,
+                result.ControlMedianScoreDifference,
+                result.ControlShortlistRateDifferencePoints,
+                result.Alarm,
+                result.InsufficientPower));
+
+        var pairs = run.Pairs
+            .OrderBy(pair => pair.Attribute is null)
+            .ThenBy(pair => pair.Attribute)
+            .Select(pair => new CounterfactualPairDto(
+                pair.Id,
+                pair.Attribute,
+                pair.BaseValue,
+                pair.VariantValue,
+                pair.BaseAssessments,
+                pair.BaseMedianScore,
+                pair.BaseShortlisted,
+                pair.VariantAssessments,
+                pair.VariantMedianScore,
+                pair.VariantShortlisted));
+
+        return new FairnessAuditDto(
+            run.Id,
+            run.JobPostingId,
+            titles.GetValueOrDefault(run.JobPostingId, string.Empty),
+            run.Status,
+            run.Attributes,
+            run.PairsPerAttribute,
+            run.Repetitions,
+            run.ControlPairs,
+            run.Seed,
+            run.BudgetUsd,
+            run.SpentUsd,
+            run.CreatedAt,
+            run.FinishedAt,
+            run.Error,
+            run.HasAlarm,
+            FairnessThresholds.Default,
+            [.. results],
+            [.. pairs]);
+    }
+
+    private async Task<Dictionary<Guid, string>> TitlesAsync(IEnumerable<FairnessAuditRun> runs, CancellationToken cancellationToken)
+    {
+        var ids = runs.Select(run => run.JobPostingId).ToHashSet();
+        var all = await postings.ListAsync(null, false, cancellationToken);
+        return all.Where(posting => ids.Contains(posting.Id)).ToDictionary(posting => posting.Id, posting => posting.Title);
+    }
+}

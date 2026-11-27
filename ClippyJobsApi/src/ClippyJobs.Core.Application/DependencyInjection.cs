@@ -1,5 +1,6 @@
 using ClippyJobs.Core.Application.Applications;
 using ClippyJobs.Core.Application.Candidates;
+using ClippyJobs.Core.Application.Fairness;
 using ClippyJobs.Core.Application.JobPostings;
 using ClippyJobs.Core.Application.Pipeline;
 using ClippyJobs.Core.Application.Screening;
@@ -21,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<IStaleRunTimeouts>(serviceProvider => serviceProvider.GetRequiredService<ScreeningRunService>());
         services.AddScoped<ScreeningRunQueryService>();
         services.AddScoped<ShortlistReviewService>();
+        services.AddScoped<FairnessAuditQueryService>();
         return services;
     }
 }

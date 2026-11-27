@@ -15,6 +15,13 @@ public class ApplicationSubmissionService(
 {
     public async Task<ApplicationSubmissionResult> ApplyAsync(Guid postingId, string? cvName, ApplicationPurpose purpose, CancellationToken cancellationToken)
     {
+        var application = await SubmitAsync(postingId, cvName, purpose, cancellationToken);
+        return new ApplicationSubmissionResult(application.ReferenceNumber.Value);
+    }
+
+    /// <summary>Submits the application and returns it, for callers that need its id (the fairness audit). The public API only returns the reference number.</summary>
+    public async Task<JobApplication> SubmitAsync(Guid postingId, string? cvName, ApplicationPurpose purpose, CancellationToken cancellationToken)
+    {
         var name = CvName.Create(cvName ?? string.Empty);
 
         var posting = await postings.GetByIdAsync(postingId, cancellationToken);
@@ -42,6 +49,6 @@ public class ApplicationSubmissionService(
             throw new ConflictException(ApplicationErrorCodes.AlreadySubmitted);
         }
 
-        return new ApplicationSubmissionResult(application.ReferenceNumber.Value);
+        return application;
     }
 }
