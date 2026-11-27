@@ -1,0 +1,165 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using ClippyJobs.Api.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ClippyJobs.Api.IntegrationTests;
+
+/// <summary>
+/// Task 17 (QS-2, QS-8): every mapped endpoint has exactly one access rule and answers anonymous, recruiter and agent callers accordingly.
+/// A new endpoint without a policy fails here.
+/// </summary>
+[Collection(ApiHostDefinition.Name)]
+public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
+{
+    private IReadOnlyList<EndpointPolicyAudit.Finding> AuditMappedEndpoints()
+    {
+        using var client = factory.CreateClient();
+        return EndpointPolicyAudit.Audit(factory.Services.GetRequiredService<EndpointDataSource>().Endpoints);
+    }
+
+    [Fact]
+    public void Every_mapped_endpoint_declares_exactly_one_allowed_access_rule()
+    {
+        var findings = AuditMappedEndpoints();
+
+        Assert.Empty(findings.Where(finding => finding.Violation is not null).Select(finding => $"{finding.Method} {finding.Pattern} {finding.Violation}"));
+        Assert.Contains(findings, finding => finding.Pattern == "/agent/runs/{runId:guid}/assessments" && finding.Access == EndpointAccess.Agent);
+        Assert.Contains(findings, finding => finding.Pattern == "/applications/{id:guid}/reject" && finding.Access == EndpointAccess.Recruiter);
+        Assert.Contains(findings, finding => finding.Pattern == "/public/cvs" && finding.Access == EndpointAccess.Anonymous);
+        Assert.Contains(findings, finding => finding.Pattern == "/health" && finding.Access == EndpointAccess.Anonymous);
+    }
+
+    [Fact]
+    public async Task Every_endpoint_answers_anonymous_recruiter_and_agent_callers_as_its_policy_demands()
+    {
+        var findings = AuditMappedEndpoints();
+        Assert.True(findings.Count > 30, "the audit found suspiciously few endpoints");
+        var failures = new List<string>();
+
+        foreach (var finding in findings)
+        {
+            foreach (var (caller, token) in Callers())
+            {
+                var expected = Expectation(finding.Access!.Value, caller);
+                var status = await CallAsync(finding, token);
+                var allowed = expected == Expect.Allowed;
+
+                var correct = allowed
+                    ? status is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests) && (int)status < 500
+                    : status == (expected == Expect.Unauthenticated ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden);
+                if (!correct)
+                {
+                    failures.Add($"{finding.Method} {finding.Pattern} as {caller}: expected {expected}, got {(int)status}");
+                }
+            }
+        }
+
+        Assert.Empty(failures);
+    }
+
+    [Theory]
+    [InlineData("/secret", false, 0, "no AllowAnonymous and no policy")]
+    [InlineData("/secret", true, 0, "not /, /health or under /public/")]
+    [InlineData("/public/x", true, 1, "AllowAnonymous and an authorization requirement")]
+    [InlineData("/secret", false, 2, "instead of exactly Recruiter or Agent")]
+    [InlineData("/secret", false, 3, "instead of exactly Recruiter or Agent")]
+    public void The_audit_rejects_endpoints_with_a_missing_or_wrong_rule(string pattern, bool anonymous, int policyCase, string expected)
+    {
+        var builder = new RouteEndpointBuilder(_ => Task.CompletedTask, RoutePatternFactory.Parse(pattern), 0);
+        builder.Metadata.Add(new HttpMethodMetadata(["GET"]));
+        if (anonymous)
+        {
+            builder.Metadata.Add(new AllowAnonymousAttribute());
+        }
+
+        switch (policyCase)
+        {
+            case 1:
+                builder.Metadata.Add(new AuthorizeAttribute(PolicyNames.Recruiter));
+                break;
+            case 2:
+                builder.Metadata.Add(new AuthorizeAttribute());
+                break;
+            case 3:
+                builder.Metadata.Add(new AuthorizeAttribute(PolicyNames.Recruiter));
+                builder.Metadata.Add(new AuthorizeAttribute(PolicyNames.Agent));
+                break;
+        }
+
+        var finding = Assert.Single(EndpointPolicyAudit.Audit([builder.Build()]));
+
+        Assert.Contains(expected, finding.Violation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_audit_accepts_the_three_allowed_rules()
+    {
+        Endpoint Build(string pattern, params object[] metadata)
+        {
+            var builder = new RouteEndpointBuilder(_ => Task.CompletedTask, RoutePatternFactory.Parse(pattern), 0);
+            foreach (var item in metadata)
+            {
+                builder.Metadata.Add(item);
+            }
+
+            return builder.Build();
+        }
+
+        var findings = EndpointPolicyAudit.Audit(
+        [
+            Build("/health", new AllowAnonymousAttribute()),
+            Build("/x", new AuthorizeAttribute(PolicyNames.Recruiter)),
+            Build("/y", new AuthorizeAttribute(PolicyNames.Agent)),
+        ]);
+
+        Assert.All(findings, finding => Assert.Null(finding.Violation));
+        Assert.Equal([EndpointAccess.Anonymous, EndpointAccess.Recruiter, EndpointAccess.Agent], findings.Select(finding => finding.Access!.Value));
+    }
+
+    private enum Expect
+    {
+        Allowed,
+        Unauthenticated,
+        Forbidden,
+    }
+
+    private static IEnumerable<(string Caller, string? Token)> Callers()
+    {
+        yield return ("anonymous", null);
+        yield return (PolicyNames.Recruiter, TestTokens.Create(PolicyNames.Recruiter));
+        yield return (PolicyNames.Agent, TestTokens.Create(PolicyNames.Agent));
+    }
+
+    private static Expect Expectation(EndpointAccess access, string caller) => (access, caller) switch
+    {
+        (EndpointAccess.Anonymous, _) => Expect.Allowed,
+        (_, "anonymous") => Expect.Unauthenticated,
+        (EndpointAccess.Recruiter, PolicyNames.Recruiter) => Expect.Allowed,
+        (EndpointAccess.Agent, PolicyNames.Agent) => Expect.Allowed,
+        _ => Expect.Forbidden,
+    };
+
+    private async Task<HttpStatusCode> CallAsync(EndpointPolicyAudit.Finding finding, string? token)
+    {
+        using var client = factory.CreateClient();
+        if (token is not null)
+        {
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        using var request = new HttpRequestMessage(new HttpMethod(finding.Method == "(any)" ? "GET" : finding.Method), EndpointPolicyAudit.Concrete(finding.Pattern));
+        if (finding.Method is "POST" or "PUT" or "PATCH")
+        {
+            request.Content = JsonContent.Create(new { });
+        }
+
+        using var response = await client.SendAsync(request, CancellationToken.None);
+        return response.StatusCode;
+    }
+}
