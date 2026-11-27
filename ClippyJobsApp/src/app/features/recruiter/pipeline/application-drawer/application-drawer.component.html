@@ -1,0 +1,117 @@
+<div class="scrim" (click)="closed.emit()" aria-hidden="true"></div>
+<aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+  <header class="top">
+    <h2 id="drawer-title">
+      @if (detail(); as application) {
+        {{ application.referenceNumber }}
+      } @else {
+        {{ 'pipeline.drawer.title' | transloco }}
+      }
+    </h2>
+    <button #close type="button" class="close" (click)="closed.emit()">
+      {{ 'pipeline.drawer.close' | transloco }}
+    </button>
+  </header>
+
+  <div class="content" aria-live="polite">
+    @if (detail(); as application) {
+      <dl class="meta">
+        <div>
+          <dt>{{ 'pipeline.drawer.cv' | transloco }}</dt>
+          <dd>{{ application.cvName }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'pipeline.drawer.stage' | transloco }}</dt>
+          <dd [class]="'stage stage-' + application.stage.toLowerCase()">
+            {{ 'pipeline.stage.' + application.stage | transloco }}
+          </dd>
+        </div>
+      </dl>
+
+      <app-cv-flags [flags]="application.flags" [explain]="true" />
+
+      @if (application.rejectionReason) {
+        <section class="rejection">
+          <h3>{{ 'pipeline.drawer.rejectionReason' | transloco }}</h3>
+          <p>{{ application.rejectionReason }}</p>
+        </section>
+      }
+
+      <app-application-actions
+        [stage]="application.stage"
+        [busy]="busy()"
+        (shortlist)="shortlist.emit()"
+        (move)="move.emit($event)"
+        (reject)="reject.emit()"
+      />
+
+      <section>
+        <h3>{{ 'pipeline.drawer.originalCv' | transloco }}</h3>
+        @if (cv(); as source) {
+          <iframe
+            class="pdf"
+            [src]="source"
+            [title]="'pipeline.drawer.pdfTitle' | transloco"
+          ></iframe>
+          @if (cvLink(); as link) {
+            <a [href]="link" target="_blank" rel="noopener">
+              {{ 'pipeline.drawer.openPdf' | transloco }}
+            </a>
+          }
+        } @else if (cvFailed()) {
+          <p class="problem">{{ 'pipeline.drawer.cvFailed' | transloco }}</p>
+        } @else {
+          <p class="muted">{{ 'pipeline.drawer.cvLoading' | transloco }}</p>
+        }
+      </section>
+
+      <section>
+        <h3>{{ 'pipeline.drawer.sanitisedText' | transloco }}</h3>
+        <p class="muted">{{ 'pipeline.drawer.sanitisedHint' | transloco }}</p>
+        <pre class="text">{{ application.sanitizedText }}</pre>
+      </section>
+
+      <section>
+        <h3>{{ 'pipeline.drawer.history' | transloco }}</h3>
+        <ol class="history">
+          @for (row of history(); track $index) {
+            <li>
+              <p class="what">
+                @if (row.description?.kind === 'created') {
+                  {{ 'pipeline.history.created' | transloco }}
+                } @else if (row.description; as description) {
+                  @if (description.kind === 'stageChanged') {
+                    {{
+                      'pipeline.history.stageChanged'
+                        | transloco
+                          : {
+                              from: 'pipeline.stage.' + description.from | transloco,
+                              to: 'pipeline.stage.' + description.to | transloco,
+                            }
+                    }}
+                  }
+                } @else {
+                  {{ row.entry.action }}
+                }
+              </p>
+              <p class="who">
+                {{ 'pipeline.actor.' + row.entry.actor | transloco }},
+                <time [attr.datetime]="row.entry.occurredAt">{{ time(row.entry) }}</time>
+              </p>
+              @if (row.entry.reason) {
+                <p class="reason">
+                  <span class="reason-label">{{ 'pipeline.drawer.reason' | transloco }}</span>
+                  {{ row.entry.reason }}
+                </p>
+              }
+            </li>
+          }
+        </ol>
+      </section>
+    } @else if (detailFailed()) {
+      <p class="problem">{{ 'pipeline.drawer.loadFailed' | transloco }}</p>
+    } @else {
+      <p class="muted">{{ 'pipeline.drawer.loading' | transloco }}</p>
+    }
+  </div>
+</aside>

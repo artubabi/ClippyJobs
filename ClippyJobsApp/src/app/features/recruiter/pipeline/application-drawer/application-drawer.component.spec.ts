@@ -1,0 +1,194 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { translocoTesting } from '../../../../../testing/transloco-testing';
+import { testDetail } from '../pipeline.testing';
+import { ApplicationDrawerComponent } from './application-drawer.component';
+
+describe('ApplicationDrawerComponent', () => {
+  let fixture: ComponentFixture<ApplicationDrawerComponent>;
+  let element: HTMLElement;
+  let controller: HttpTestingController;
+  let createObjectUrl: ReturnType<typeof vi.fn>;
+  let revokeObjectUrl: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    createObjectUrl = vi.fn(() => 'blob:cv');
+    revokeObjectUrl = vi.fn();
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: createObjectUrl, revokeObjectURL: revokeObjectUrl }),
+    );
+    await TestBed.configureTestingModule({
+      imports: [ApplicationDrawerComponent, translocoTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    controller = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(ApplicationDrawerComponent);
+    fixture.componentRef.setInput('applicationId', 'a-1');
+    element = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    controller.verify();
+    vi.unstubAllGlobals();
+  });
+
+  async function load(detail = testDetail()) {
+    controller.expectOne('/api/applications/a-1').flush(detail);
+    controller.expectOne('/api/applications/a-1/cv').flush(new Blob(['%PDF']));
+    await fixture.whenStable();
+  }
+
+  it('is a labelled modal dialog and focuses its close button', async () => {
+    await load();
+
+    const dialog = element.querySelector('[role="dialog"]')!;
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('K7M2Q9X4VB');
+    expect(document.activeElement).toBe(element.querySelector('.close'));
+  });
+
+  it('shows the original PDF from a blob fetched through the API', async () => {
+    await load();
+
+    expect(createObjectUrl).toHaveBeenCalledOnce();
+    const frame = element.querySelector('iframe')!;
+    expect(frame.getAttribute('src')).toBe('blob:cv');
+    expect(frame.getAttribute('title')).toBe('Original CV as a PDF');
+    expect(element.querySelector('a[target="_blank"]')?.getAttribute('rel')).toBe('noopener');
+  });
+
+  it('releases the blob URL when it is closed', async () => {
+    await load();
+
+    fixture.destroy();
+
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:cv');
+  });
+
+  it('shows the sanitised text, the stage and the CV name', async () => {
+    await load(testDetail({ stage: 'Shortlisted' }));
+
+    expect(element.querySelector('.text')?.textContent).toContain('Senior backend engineer');
+    expect(element.querySelector('.meta')?.textContent).toContain('backend-strong-01');
+    expect(element.querySelector('.stage')?.textContent?.trim()).toBe('Shortlisted');
+  });
+
+  it('explains the flags', async () => {
+    await load(testDetail({ flags: ['HiddenText', 'InstructionPattern'] }));
+
+    const flags = Array.from(element.querySelectorAll('.flag')).map((flag) => flag.textContent);
+    expect(flags[0]).toContain('Hidden text detected');
+    expect(flags[0]).toContain('white or microscopic text');
+    expect(flags[1]).toContain('Instruction-like text removed');
+  });
+
+  it('lists the audit history with actor and reason, and explains stage changes', async () => {
+    await load(
+      testDetail({
+        stage: 'Rejected',
+        rejectionReason: 'Lacks the mandatory experience',
+        history: [
+          {
+            actor: 'System',
+            action: 'JobApplication created',
+            reason: null,
+            occurredAt: '2026-11-20T12:00:00Z',
+          },
+          {
+            actor: 'Recruiter',
+            action:
+              'JobApplication.Stage: New → Rejected; JobApplication.RejectionReason: null → Lacks the mandatory experience',
+            reason: 'Lacks the mandatory experience',
+            occurredAt: '2026-11-21T09:30:00Z',
+          },
+          {
+            actor: 'Agent',
+            action: 'JobApplication.Odd: 1 → 2',
+            reason: null,
+            occurredAt: '2026-11-22T09:30:00Z',
+          },
+        ],
+      }),
+    );
+
+    const rows = Array.from(element.querySelectorAll('.history li'));
+    expect(rows).toHaveLength(3);
+    expect(rows[0].querySelector('.what')?.textContent?.trim()).toBe('Application submitted');
+    expect(rows[0].querySelector('.who')?.textContent).toContain('System');
+    expect(rows[1].querySelector('.what')?.textContent?.trim()).toBe('Moved from New to Rejected');
+    expect(rows[1].querySelector('.who')?.textContent).toContain('Recruiter');
+    expect(rows[1].querySelector('.reason')?.textContent).toContain(
+      'Lacks the mandatory experience',
+    );
+    expect(rows[2].querySelector('.what')?.textContent?.trim()).toBe('JobApplication.Odd: 1 → 2');
+    expect(element.querySelector('.rejection')?.textContent).toContain(
+      'Lacks the mandatory experience',
+    );
+  });
+
+  it('offers the decisions for the current stage', async () => {
+    await load(testDetail({ stage: 'Assessed' }));
+    const shortlisted = vi.fn();
+    const rejected = vi.fn();
+    fixture.componentInstance.shortlist.subscribe(shortlisted);
+    fixture.componentInstance.reject.subscribe(rejected);
+
+    const buttons = element.querySelectorAll<HTMLButtonElement>('app-application-actions button');
+    buttons[0].click();
+    buttons[1].click();
+
+    expect(shortlisted).toHaveBeenCalledOnce();
+    expect(rejected).toHaveBeenCalledOnce();
+  });
+
+  it('reloads the detail when the version changes, but not the PDF', async () => {
+    await load();
+
+    fixture.componentRef.setInput('version', 1);
+    await fixture.whenStable();
+
+    controller.expectOne('/api/applications/a-1').flush(testDetail({ stage: 'Shortlisted' }));
+    await fixture.whenStable();
+    expect(element.querySelector('.stage')?.textContent?.trim()).toBe('Shortlisted');
+  });
+
+  it('says so when the detail or the PDF cannot be loaded', async () => {
+    controller.expectOne('/api/applications/a-1').flush({}, { status: 500, statusText: 'Error' });
+    controller
+      .expectOne('/api/applications/a-1/cv')
+      .flush(new Blob(), { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.problem')?.textContent).toBe(
+      'The application could not be loaded.',
+    );
+  });
+
+  it('shows a message when only the PDF fails', async () => {
+    controller.expectOne('/api/applications/a-1').flush(testDetail());
+    controller
+      .expectOne('/api/applications/a-1/cv')
+      .flush(new Blob(), { status: 404, statusText: 'Not found' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.problem')?.textContent).toBe(
+      'The original CV could not be loaded.',
+    );
+    expect(element.querySelector('iframe')).toBeNull();
+  });
+
+  it('closes with the button, the backdrop and the Escape key', async () => {
+    await load();
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+
+    element.querySelector<HTMLButtonElement>('.close')!.click();
+    element.querySelector<HTMLElement>('.scrim')!.click();
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(closed).toHaveBeenCalledTimes(3);
+  });
+});

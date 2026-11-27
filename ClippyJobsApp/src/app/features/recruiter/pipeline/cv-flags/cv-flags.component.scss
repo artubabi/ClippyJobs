@@ -1,0 +1,38 @@
+:host {
+  display: block;
+}
+
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  padding: 0 var(--space-2) 0 var(--space-1);
+  border: 1px solid var(--color-alert);
+  border-radius: var(--radius);
+  background: var(--color-sheet);
+  color: var(--color-alert);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.explanation {
+  flex-basis: 100%;
+  color: var(--color-ink);
+  font-weight: 400;
+}

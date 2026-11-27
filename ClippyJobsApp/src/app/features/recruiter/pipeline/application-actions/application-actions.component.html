@@ -1,0 +1,19 @@
+@if (showShortlist() || forward() || showReject()) {
+  <div class="actions">
+    @if (showShortlist()) {
+      <button type="button" class="action primary" [disabled]="busy()" (click)="shortlist.emit()">
+        {{ 'pipeline.actions.shortlist' | transloco }}
+      </button>
+    }
+    @if (forward(); as target) {
+      <button type="button" class="action primary" [disabled]="busy()" (click)="move.emit(target)">
+        {{ 'pipeline.actions.moveTo.' + target | transloco }}
+      </button>
+    }
+    @if (showReject()) {
+      <button type="button" class="action reject" [disabled]="busy()" (click)="reject.emit()">
+        {{ 'pipeline.actions.reject' | transloco }}
+      </button>
+    }
+  </div>
+}
