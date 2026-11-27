@@ -4,6 +4,7 @@ namespace ClippyJobs.Core.Domain.Screening;
 
 public class RequirementEvidence : Entity<Guid>
 {
+    public const int CvQuoteMinLength = 10;
     public const int CvQuoteMaxLength = 500;
 
     private RequirementEvidence()

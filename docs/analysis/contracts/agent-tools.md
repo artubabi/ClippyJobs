@@ -13,7 +13,7 @@ Conventions: paths are as the API sees them (the agent calls `http://api:8080/ag
 | `GET /agent/runs/{runId}/applications/{applicationId}/cv` | – | `200` `{ applicationId, cvText, flags: [..] }`. `cvText` is the `SanitizedText`, `flags` are names of `HiddenText`, `InstructionPattern`, `InvisibleCharacters`. The response is `Cache-Control: no-store`. |
 | `POST /agent/runs/{runId}/assessments` | `{ applicationId, score, recommendation, rationale, evidence: [{ requirementId, level, cvQuote }] }` (`recommendation`: `Shortlist`\|`Hold`\|`NotRecommended`, `level`: `Met`\|`Partial`\|`NotMet`) | `201` `{ applicationId }`, or `422` |
 | `POST /agent/runs/{runId}/shortlist-proposal` | `{ items: [{ applicationId, rank, justification }], summary }` | `201` `{ proposalId }`, or `422` |
-| `POST /agent/runs/{runId}/completion` | `{ status, turns, costUsd, error? }` (`status`: `Completed`\|`LimitExceeded`\|`Failed`) | `204` |
+| `POST /agent/runs/{runId}/completion` | `{ status, turns, costUsd, error? }` (`status`: `Completed`\|`LimitExceeded`\|`Failed`; `status`, `turns` and `costUsd` are required) | `204`, or `422` |
 
 Example of a rejected assessment (`422`):
 

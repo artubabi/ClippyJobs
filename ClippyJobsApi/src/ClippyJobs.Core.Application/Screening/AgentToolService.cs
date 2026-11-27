@@ -44,6 +44,7 @@ public class AgentToolService(
     {
         var run = await LoadActiveRunAsync(runId, cancellationToken);
         EnsureIncluded(run, submission.ApplicationId);
+        run.EnsureNotAssessed(submission.ApplicationId);
 
         var posting = await LoadPostingAsync(run, cancellationToken);
         var cv = await LoadCvAsync(submission.ApplicationId, cancellationToken);
@@ -53,10 +54,7 @@ public class AgentToolService(
 
         var application = await applications.GetByIdAsync(submission.ApplicationId, cancellationToken)
             ?? throw new NotFoundException(ScreeningErrorCodes.ApplicationNotFound);
-        if (application.Stage == PipelineStage.New)
-        {
-            application.MarkAssessed();
-        }
+        application.MarkAssessed();
 
         await SaveAsync(cancellationToken);
         return new AssessmentAcceptedDto(submission.ApplicationId);
@@ -66,8 +64,9 @@ public class AgentToolService(
     {
         var run = await LoadActiveRunAsync(runId, cancellationToken);
 
-        var items = (submission.Items ?? []).Select(item => ShortlistProposalItem.Create(item.ApplicationId, item.Rank, item.Justification ?? string.Empty));
-        var proposal = ShortlistProposal.Create(items, submission.Summary ?? string.Empty);
+        run.EnsureCanPropose();
+
+        var proposal = ShortlistProposalValidator.Validate(submission, run);
         run.ProposeShortlist(proposal);
 
         await SaveAsync(cancellationToken);
@@ -78,7 +77,7 @@ public class AgentToolService(
     {
         var run = await LoadActiveRunAsync(runId, cancellationToken);
 
-        run.Complete(request.Status ?? default, request.Turns, request.CostUsd, clock, request.Error);
+        run.Complete(request.Status, request.Turns, request.CostUsd, clock, request.Error);
 
         await SaveAsync(cancellationToken);
     }

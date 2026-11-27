@@ -63,42 +63,69 @@ public sealed class AuditSaveChangesInterceptor(
         _ => DescribeModifiedProperties(entry, $"{entry.Metadata.ClrType.Name}."),
     };
 
-    private static string DescribeMember(EntityEntry entry)
+    private static string DescribeMember(DbContext context, EntityEntry entry, IForeignKey rootKey)
     {
         var typeName = entry.Metadata.ClrType.Name;
         return entry.State switch
         {
-            EntityState.Added => $"{typeName} added: {DescribeValues(entry)}",
-            EntityState.Deleted => $"{typeName} removed: {DescribeValues(entry)}",
+            EntityState.Added => $"{typeName} added: {DescribeValues(context, entry, rootKey)}",
+            EntityState.Deleted => $"{typeName} removed: {DescribeValues(context, entry, rootKey)}",
             _ => DescribeModifiedProperties(entry, $"{typeName}."),
         };
     }
 
     private static string DescribeModifiedProperties(EntityEntry entry, string prefix) =>
-        string.Join("; ", entry.Properties.Where(property => property.IsModified).Select(property =>
-            $"{prefix}{property.Metadata.Name}: {FormatValue(property.OriginalValue)} → {FormatValue(property.CurrentValue)}"));
+        string.Join("; ", entry.Properties
+            .Where(property => property.IsModified && property.Metadata.FindAnnotation(AuditAnnotations.Ignore) is null)
+            .Select(property => $"{prefix}{property.Metadata.Name}: {FormatValue(property.OriginalValue)} → {FormatValue(property.CurrentValue)}"));
 
-    private static string DescribeValues(EntityEntry entry) =>
-        string.Join(", ", entry.Properties
-            .Where(property => !property.Metadata.IsPrimaryKey() && !property.Metadata.IsForeignKey())
-            .Select(property => $"{property.Metadata.Name}={FormatValue(property.CurrentValue)}"));
-
-    private static (AggregateKey Key, EntityEntry? Root)? FindRoot(DbContext context, EntityEntry member)
+    // Lists the values of a member, including foreign keys to other aggregates (which application was assessed) and the
+    // changed parts of the member that are neither roots nor members themselves (the items of a proposal).
+    private static string DescribeValues(DbContext context, EntityEntry entry, IForeignKey ownerKey)
     {
-        foreach (var foreignKey in member.Metadata.GetForeignKeys())
-        {
-            if (foreignKey.DeleteBehavior != DeleteBehavior.Cascade || !typeof(IAggregateRoot).IsAssignableFrom(foreignKey.PrincipalEntityType.ClrType))
-            {
-                continue;
-            }
+        var values = entry.Properties
+            .Where(property => !property.Metadata.IsPrimaryKey() && !ownerKey.Properties.Contains(property.Metadata))
+            .Select(property => $"{property.Metadata.Name}={FormatValue(property.CurrentValue)}")
+            .ToList();
 
-            var rootId = string.Join(",", foreignKey.Properties.Select(property => member.Property(property.Name).CurrentValue));
-            var root = context.ChangeTracker.Entries().FirstOrDefault(candidate =>
-                candidate.Metadata == foreignKey.PrincipalEntityType && KeyOf(candidate, foreignKey.PrincipalKey) == rootId);
-            return (new AggregateKey(foreignKey.PrincipalEntityType.ClrType, rootId), root);
+        foreach (var group in context.ChangeTracker.Entries()
+                     .Where(candidate => candidate.State is EntityState.Added or EntityState.Deleted && candidate.Entity is not (IAggregateRoot or IAggregateMember))
+                     .Select(candidate => (Entry: candidate, Key: OwnerKeyOf(candidate, entry)))
+                     .Where(pair => pair.Key is not null)
+                     .GroupBy(pair => pair.Entry.Metadata.ClrType.Name))
+        {
+            var parts = group.Select(pair => string.Join(" ", pair.Entry.Properties
+                .Where(property => !property.Metadata.IsPrimaryKey() && !pair.Key!.Properties.Contains(property.Metadata))
+                .Select(property => $"{property.Metadata.Name}={FormatValue(property.CurrentValue)}")));
+            values.Add($"{group.Key}s=[{string.Join("; ", parts)}]");
         }
 
-        return null;
+        return string.Join(", ", values);
+    }
+
+    private static IForeignKey? OwnerKeyOf(EntityEntry part, EntityEntry owner) =>
+        part.Metadata.GetForeignKeys().FirstOrDefault(foreignKey =>
+            foreignKey.DeleteBehavior == DeleteBehavior.Cascade
+            && foreignKey.PrincipalEntityType == owner.Metadata
+            && string.Join(",", foreignKey.Properties.Select(property => part.Property(property.Name).CurrentValue)) == KeyOf(owner, foreignKey.PrincipalKey));
+
+    private static (AggregateKey Key, EntityEntry? Root, IForeignKey RootKey) FindRoot(DbContext context, EntityEntry member)
+    {
+        var rootKeys = member.Metadata.GetForeignKeys()
+            .Where(foreignKey => foreignKey.DeleteBehavior == DeleteBehavior.Cascade && typeof(IAggregateRoot).IsAssignableFrom(foreignKey.PrincipalEntityType.ClrType))
+            .ToList();
+
+        if (rootKeys.Count != 1)
+        {
+            throw new InvalidOperationException(
+                $"{member.Metadata.ClrType.Name} is an {nameof(IAggregateMember)} and needs exactly one cascading foreign key to an {nameof(IAggregateRoot)} to be audited, but has {rootKeys.Count}.");
+        }
+
+        var foreignKey = rootKeys[0];
+        var rootId = string.Join(",", foreignKey.Properties.Select(property => member.Property(property.Name).CurrentValue));
+        var root = context.ChangeTracker.Entries().FirstOrDefault(candidate =>
+            candidate.Metadata == foreignKey.PrincipalEntityType && KeyOf(candidate, foreignKey.PrincipalKey) == rootId);
+        return (new AggregateKey(foreignKey.PrincipalEntityType.ClrType, rootId), root, foreignKey);
     }
 
     private void AddAuditEntries(DbContext? context)
@@ -124,10 +151,8 @@ public sealed class AuditSaveChangesInterceptor(
 
         foreach (var entry in changed.Where(entry => entry.Entity is IAggregateMember))
         {
-            if (FindRoot(context, entry) is var (key, root))
-            {
-                Record(changes, key, root, DescribeMember(entry));
-            }
+            var (key, root, rootKey) = FindRoot(context, entry);
+            Record(changes, key, root, DescribeMember(context, entry, rootKey));
         }
 
         var actor = actorAccessor.Current;

@@ -58,12 +58,10 @@ public class JobApplication : Entity<Guid>, IAggregateRoot, IHasAuditReason
 
     public void MarkAssessed()
     {
-        if (Stage != PipelineStage.New)
+        if (Stage == PipelineStage.New)
         {
-            throw new ConflictException(PipelineErrorCodes.TransitionNotAllowed);
+            Stage = PipelineStage.Assessed;
         }
-
-        Stage = PipelineStage.Assessed;
     }
 
     public void Shortlist(Actor actor)

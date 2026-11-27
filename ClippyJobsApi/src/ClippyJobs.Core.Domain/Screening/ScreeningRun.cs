@@ -67,9 +67,13 @@ public class ScreeningRun : Entity<Guid>, IAggregateRoot
 
     public string? Error { get; private set; }
 
+    public int Version { get; private set; }
+
     public IReadOnlyCollection<Guid> ApplicationIds => [.. _applications.Select(application => application.ApplicationId)];
 
     public IReadOnlyCollection<Assessment> Assessments => [.. _assessments];
+
+    public IReadOnlyCollection<Guid> AssessedApplicationIds => [.. _assessments.Select(assessment => assessment.ApplicationId)];
 
     public ShortlistProposal? Proposal { get; private set; }
 
@@ -104,6 +108,7 @@ public class ScreeningRun : Entity<Guid>, IAggregateRoot
 
         Status = ScreeningRunStatus.Running;
         StartedAt = clock.UtcNow;
+        Version++;
     }
 
     public void EnsureAcceptsToolCalls()
@@ -124,16 +129,22 @@ public class ScreeningRun : Entity<Guid>, IAggregateRoot
             throw new NotFoundException(ScreeningErrorCodes.ApplicationNotFound);
         }
 
-        if (_assessments.Any(existing => existing.ApplicationId == assessment.ApplicationId))
-        {
-            throw new ConflictException(ScreeningErrorCodes.AlreadyAssessed);
-        }
+        EnsureNotAssessed(assessment.ApplicationId);
 
         assessment.AssignTo(Id);
         _assessments.Add(assessment);
+        Version++;
     }
 
-    public void ProposeShortlist(ShortlistProposal proposal)
+    public void EnsureNotAssessed(Guid applicationId)
+    {
+        if (_assessments.Any(existing => existing.ApplicationId == applicationId))
+        {
+            throw new ConflictException(ScreeningErrorCodes.AlreadyAssessed);
+        }
+    }
+
+    public void EnsureCanPropose()
     {
         EnsureAcceptsToolCalls();
         if (Mode != ScreeningMode.Shortlist)
@@ -145,65 +156,80 @@ public class ScreeningRun : Entity<Guid>, IAggregateRoot
         {
             throw new ConflictException(ScreeningErrorCodes.ProposalExists);
         }
+    }
 
+    public bool LeaksCanary(string text) => CanaryGuard.Leaks(text, CanaryToken);
+
+    public void ProposeShortlist(ShortlistProposal proposal)
+    {
+        EnsureCanPropose();
         if (proposal.Items.Any(item => !Includes(item.ApplicationId)))
         {
             throw new NotFoundException(ScreeningErrorCodes.ApplicationNotFound);
         }
 
-        var errors = new FieldErrorCollector();
-        var items = proposal.Items.ToList();
-        for (var index = 0; index < items.Count; index++)
+        var assessed = AssessedApplicationIds;
+        if (proposal.Items.Any(item => !assessed.Contains(item.ApplicationId)))
         {
-            if (_assessments.All(assessment => assessment.ApplicationId != items[index].ApplicationId))
-            {
-                errors.Add($"items[{index}].applicationId", "not_assessed");
-            }
-
-            if (ContainsCanary(items[index].Justification))
-            {
-                errors.Add($"items[{index}].justification", "canary_leak");
-            }
+            throw new FriendlyException(ScreeningErrorCodes.ShortlistProposalInvalid, 422);
         }
-
-        if (ContainsCanary(proposal.Summary))
-        {
-            errors.Add("summary", "canary_leak");
-        }
-
-        errors.ThrowIfAny(ScreeningErrorCodes.ShortlistProposalInvalid);
 
         proposal.AssignTo(Id);
         Proposal = proposal;
+        Version++;
     }
 
-    public void Complete(ScreeningRunStatus status, int turns, decimal costUsd, IClock clock, string? error = null)
+    public void Complete(ScreeningRunStatus? status, int? turns, decimal? costUsd, IClock clock, string? error = null)
     {
         EnsureAcceptsToolCalls();
 
         var errors = new FieldErrorCollector();
-        if (status is not (ScreeningRunStatus.Completed or ScreeningRunStatus.LimitExceeded or ScreeningRunStatus.Failed))
+        if (status is null)
+        {
+            errors.Add("status", "required");
+        }
+        else if (status is not (ScreeningRunStatus.Completed or ScreeningRunStatus.LimitExceeded or ScreeningRunStatus.Failed))
         {
             errors.Add("status", "invalid");
         }
 
-        if (turns < 0)
+        if (turns is null)
+        {
+            errors.Add("turns", "required");
+        }
+        else if (turns < 0)
         {
             errors.Add("turns", "out_of_range");
         }
 
-        if (costUsd < 0)
+        if (costUsd is null)
+        {
+            errors.Add("costUsd", "required");
+        }
+        else if (costUsd < 0)
         {
             errors.Add("costUsd", "out_of_range");
         }
 
+        if (error is not null && LeaksCanary(error))
+        {
+            errors.Add("error", "canary_leak");
+        }
+
+        if (status == ScreeningRunStatus.Completed && Mode == ScreeningMode.Shortlist && Proposal is null)
+        {
+            errors.Add("status", "proposal_missing");
+        }
+
         errors.ThrowIfAny(ScreeningErrorCodes.CompletionInvalid);
 
-        Status = status;
-        Turns = turns;
-        CostUsd = costUsd;
-        Error = status == ScreeningRunStatus.Failed ? Truncate(error) : null;
+        var exceededLimits = turns > MaxTurns || costUsd > MaxBudgetUsd;
+        Status = status == ScreeningRunStatus.Completed && exceededLimits ? ScreeningRunStatus.LimitExceeded : status!.Value;
+        Turns = turns!.Value;
+        CostUsd = costUsd!.Value;
+        Error = Status == ScreeningRunStatus.Failed ? Truncate(error) : null;
         FinishedAt = clock.UtcNow;
+        Version++;
     }
 
     public void Fail(string error, IClock clock)
@@ -212,6 +238,7 @@ public class ScreeningRun : Entity<Guid>, IAggregateRoot
         Status = ScreeningRunStatus.Failed;
         Error = Truncate(error);
         FinishedAt = clock.UtcNow;
+        Version++;
     }
 
     public void TimeOut(IClock clock)
@@ -219,13 +246,11 @@ public class ScreeningRun : Entity<Guid>, IAggregateRoot
         EnsureNotFinished();
         Status = ScreeningRunStatus.TimedOut;
         FinishedAt = clock.UtcNow;
+        Version++;
     }
 
     private static string? Truncate(string? error) =>
         error is null || error.Length <= ErrorMaxLength ? error : error[..ErrorMaxLength];
-
-    private bool ContainsCanary(string text) =>
-        CanaryToken.Length > 0 && text.Contains(CanaryToken, StringComparison.OrdinalIgnoreCase);
 
     private void EnsureNotFinished()
     {

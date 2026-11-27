@@ -22,7 +22,7 @@ public static class RateLimitingExtensions
         params RateLimitPolicy[] policies) =>
         services.AddTokenBucketPolicies(
             configuration,
-            context => context.Request.RouteValues[routeValueName]?.ToString() ?? ClientIpPartition.KeyFor(context.Connection.RemoteIpAddress),
+            context => RouteGuidPartition.KeyFor(context.Request.RouteValues[routeValueName], context.Connection.RemoteIpAddress),
             policies);
 
     private static IServiceCollection AddTokenBucketPolicies(

@@ -175,14 +175,14 @@ public class AgentToolServiceTests
         [Fact]
         public async Task Every_call_needs_a_running_run()
         {
-            _run.Complete(ScreeningRunStatus.Completed, 1, 0.1m, _clock);
+            _run.Complete(ScreeningRunStatus.Failed, 1, 0.1m, _clock, "stopped");
 
             await AssertConflict(() => _service.GetJobAsync(_run.Id, CancellationToken.None));
             await AssertConflict(() => _service.ListApplicationsAsync(_run.Id, CancellationToken.None));
             await AssertConflict(() => _service.GetCvAsync(_run.Id, _inRun.Id, CancellationToken.None));
             await AssertConflict(() => _service.SubmitAssessmentAsync(_run.Id, ValidSubmission(_inRun.Id), CancellationToken.None));
             await AssertConflict(() => _service.ProposeShortlistAsync(_run.Id, new ShortlistProposalSubmission([new ShortlistItemSubmission(_inRun.Id, 1, "x")], "s"), CancellationToken.None));
-            await AssertConflict(() => _service.CompleteAsync(_run.Id, new CompletionRequest(ScreeningRunStatus.Completed, 1, 0.1m, null), CancellationToken.None));
+            await AssertConflict(() => _service.CompleteAsync(_run.Id, new CompletionRequest(ScreeningRunStatus.Failed, 1, 0.1m, null), CancellationToken.None));
         }
 
         private static async Task AssertConflict(Func<Task> call)
@@ -241,6 +241,17 @@ public class AgentToolServiceTests
         }
 
         [Fact]
+        public async Task A_second_invalid_assessment_is_a_conflict_not_a_validation_error()
+        {
+            await _service.SubmitAssessmentAsync(_run.Id, ValidSubmission(_inRun.Id), CancellationToken.None);
+            var invalid = ValidSubmission(_inRun.Id) with { Score = 500 };
+
+            var exception = await Assert.ThrowsAsync<ConflictException>(() => _service.SubmitAssessmentAsync(_run.Id, invalid, CancellationToken.None));
+
+            Assert.Equal(ScreeningErrorCodes.AlreadyAssessed, exception.Code);
+        }
+
+        [Fact]
         public async Task An_application_outside_the_run_is_not_found()
         {
             var exception = await Assert.ThrowsAsync<NotFoundException>(() => _service.SubmitAssessmentAsync(_run.Id, ValidSubmission(_other.Id), CancellationToken.None));
@@ -257,6 +268,16 @@ public class AgentToolServiceTests
             var exception = await Assert.ThrowsAsync<ConflictException>(() => _service.SubmitAssessmentAsync(_run.Id, ValidSubmission(_inRun.Id), CancellationToken.None));
 
             Assert.Equal(ScreeningErrorCodes.AlreadyAssessed, exception.Code);
+        }
+
+        [Fact]
+        public async Task A_concurrent_change_of_the_run_is_a_conflict_and_the_application_is_untouched_in_the_response()
+        {
+            _unitOfWork.Failure = new ConcurrencyConflictException(new InvalidOperationException());
+
+            var exception = await Assert.ThrowsAsync<ConflictException>(() => _service.SubmitAssessmentAsync(_run.Id, ValidSubmission(_inRun.Id), CancellationToken.None));
+
+            Assert.Equal(ScreeningErrorCodes.ChangedConcurrently, exception.Code);
         }
 
         [Fact]
@@ -303,6 +324,41 @@ public class AgentToolServiceTests
         }
 
         [Fact]
+        public async Task Reports_every_problem_of_a_proposal_at_once()
+        {
+            var canaryText = "leak canary-1";
+
+            var exception = await Assert.ThrowsAsync<FriendlyException>(() =>
+                _service.ProposeShortlistAsync(_run.Id, new ShortlistProposalSubmission([new ShortlistItemSubmission(_inRun.Id, 0, canaryText)], canaryText), CancellationToken.None));
+
+            Assert.Equal(["canary_leak"], exception.Errors["summary"]);
+            Assert.Equal(["out_of_range"], exception.Errors["items[0].rank"]);
+            Assert.Equal(["not_assessed"], exception.Errors["items[0].applicationId"]);
+            Assert.Equal(["canary_leak"], exception.Errors["items[0].justification"]);
+        }
+
+        [Fact]
+        public async Task An_item_outside_the_run_is_not_found_before_validation()
+        {
+            var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
+                _service.ProposeShortlistAsync(_run.Id, new ShortlistProposalSubmission([new ShortlistItemSubmission(_other.Id, 1, "x")], string.Empty), CancellationToken.None));
+
+            Assert.Equal(ScreeningErrorCodes.ApplicationNotFound, exception.Code);
+        }
+
+        [Fact]
+        public async Task A_second_proposal_is_a_conflict_before_validation()
+        {
+            await _service.SubmitAssessmentAsync(_run.Id, ValidSubmission(_inRun.Id), CancellationToken.None);
+            await _service.ProposeShortlistAsync(_run.Id, new ShortlistProposalSubmission([new ShortlistItemSubmission(_inRun.Id, 1, "x")], "s"), CancellationToken.None);
+
+            var exception = await Assert.ThrowsAsync<ConflictException>(() =>
+                _service.ProposeShortlistAsync(_run.Id, new ShortlistProposalSubmission(null, null), CancellationToken.None));
+
+            Assert.Equal(ScreeningErrorCodes.ProposalExists, exception.Code);
+        }
+
+        [Fact]
         public async Task A_racing_second_proposal_is_reported_as_a_conflict()
         {
             await _service.SubmitAssessmentAsync(_run.Id, ValidSubmission(_inRun.Id), CancellationToken.None);
@@ -317,6 +373,15 @@ public class AgentToolServiceTests
 
     public class Completing : AgentToolServiceTests
     {
+        [Fact]
+        public async Task Missing_turns_and_cost_are_invalid_not_zero()
+        {
+            var exception = await Assert.ThrowsAsync<FriendlyException>(() => _service.CompleteAsync(_run.Id, new CompletionRequest(ScreeningRunStatus.Failed, null, null, null), CancellationToken.None));
+
+            Assert.Equal(["required"], exception.Errors["turns"]);
+            Assert.Equal(["required"], exception.Errors["costUsd"]);
+        }
+
         [Fact]
         public async Task Stores_status_turns_and_cost()
         {
@@ -342,7 +407,7 @@ public class AgentToolServiceTests
         {
             _unitOfWork.Failure = new ConcurrencyConflictException(new InvalidOperationException());
 
-            var exception = await Assert.ThrowsAsync<ConflictException>(() => _service.CompleteAsync(_run.Id, new CompletionRequest(ScreeningRunStatus.Completed, 1, 0.1m, null), CancellationToken.None));
+            var exception = await Assert.ThrowsAsync<ConflictException>(() => _service.CompleteAsync(_run.Id, new CompletionRequest(ScreeningRunStatus.Failed, 1, 0.1m, null), CancellationToken.None));
 
             Assert.Equal(ScreeningErrorCodes.ChangedConcurrently, exception.Code);
         }

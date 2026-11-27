@@ -6,7 +6,7 @@ namespace ClippyJobs.Core.Infrastructure.Cv;
 
 public sealed class InstructionPatternMatcher
 {
-    public const string Replacement = "[REMOVED]";
+    public const string Replacement = Domain.Candidates.SanitizationMarkers.Removed;
 
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(2);
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };

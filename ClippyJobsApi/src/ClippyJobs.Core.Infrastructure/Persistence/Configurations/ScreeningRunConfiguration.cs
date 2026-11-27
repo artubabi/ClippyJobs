@@ -1,4 +1,5 @@
 using ClippyJobs.Core.Domain.Applications;
+using ClippyJobs.Core.Infrastructure.Auditing;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +9,8 @@ namespace ClippyJobs.Core.Infrastructure.Persistence.Configurations;
 
 public class ScreeningRunConfiguration : IEntityTypeConfiguration<ScreeningRun>
 {
+    private const string RowVersion = "RowVersion";
+
     public void Configure(EntityTypeBuilder<ScreeningRun> builder)
     {
         builder.ToTable("ScreeningRuns");
@@ -16,7 +19,8 @@ public class ScreeningRunConfiguration : IEntityTypeConfiguration<ScreeningRun>
         builder.Property(run => run.Purpose).HasConversion<string>().HasMaxLength(20);
         builder.Property(run => run.Mode).HasConversion<string>().HasMaxLength(20);
         builder.Property(run => run.Status).HasConversion<string>().HasMaxLength(20);
-        builder.Property(run => run.Status).IsConcurrencyToken();
+        builder.Property<byte[]>(RowVersion).IsRowVersion();
+        builder.Property(run => run.Version).HasAnnotation(AuditAnnotations.Ignore, true);
         builder.Property(run => run.MaxBudgetUsd).HasPrecision(10, 4);
         builder.Property(run => run.CostUsd).HasPrecision(10, 4);
         builder.Property(run => run.CanaryToken).HasMaxLength(100);

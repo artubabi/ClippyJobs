@@ -15,6 +15,8 @@ CREATE TABLE dbo.ScreeningRuns
     FinishedAt     DATETIMEOFFSET   NULL,
     CanaryToken    NVARCHAR(100)    NOT NULL,
     Error          NVARCHAR(1000)   NULL,
+    Version        INT              NOT NULL CONSTRAINT DF_ScreeningRuns_Version DEFAULT 0,
+    RowVersion     ROWVERSION       NOT NULL,
     CONSTRAINT FK_ScreeningRuns_JobPostings FOREIGN KEY (JobPostingId) REFERENCES dbo.JobPostings (Id),
     CONSTRAINT CK_ScreeningRuns_Purpose CHECK (Purpose IN (N'Recruitment', N'FairnessAudit')),
     CONSTRAINT CK_ScreeningRuns_Mode CHECK (Mode IN (N'Shortlist', N'SingleAssessment')),

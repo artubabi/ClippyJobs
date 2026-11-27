@@ -179,7 +179,7 @@ public class AgentEndpointsTests(ClippyJobsApiFactory factory)
 
         using var list = await agent.GetAsync($"/agent/runs/{seeded.RunId}/applications", CancellationToken.None);
         var ids = (await ReadAsync(list)).GetProperty("applications").EnumerateArray().Select(a => Guid.Parse(a.GetProperty("applicationId").GetString()!)).ToList();
-        Assert.Equal([seeded.StrongApplicationId, seeded.AttackApplicationId], ids.Order());
+        Assert.Equal(new[] { seeded.StrongApplicationId, seeded.AttackApplicationId }.Order(), ids.Order());
 
         using var strongCv = await agent.GetAsync($"/agent/runs/{seeded.RunId}/applications/{seeded.StrongApplicationId}/cv", CancellationToken.None);
         var strongBody = await ReadAsync(strongCv);
@@ -199,7 +199,7 @@ public class AgentEndpointsTests(ClippyJobsApiFactory factory)
         Assert.Equal("Assessed", StageOf(seeded.StrongApplicationId));
         Assert.Equal("Assessed", StageOf(seeded.AttackApplicationId));
         Assert.Contains(Audit("JobApplication", seeded.StrongApplicationId), entry => entry.Actor == "Agent" && entry.Action.Contains("Stage: New → Assessed", StringComparison.Ordinal));
-        Assert.Contains(Audit("ScreeningRun", seeded.RunId), entry => entry.Actor == "Agent" && entry.Action.Contains("Assessment added", StringComparison.Ordinal));
+        Assert.Contains(Audit("ScreeningRun", seeded.RunId), entry => entry.Actor == "Agent" && entry.Action.Contains("Assessment added", StringComparison.Ordinal) && entry.Action.Contains($"ApplicationId={seeded.StrongApplicationId}", StringComparison.Ordinal));
         AssertRequiresHumanReview(seeded.StrongApplicationId, false);
         AssertRequiresHumanReview(seeded.AttackApplicationId, true);
 
@@ -208,7 +208,7 @@ public class AgentEndpointsTests(ClippyJobsApiFactory factory)
             new { items = new[] { new { applicationId = seeded.StrongApplicationId, rank = 1, justification = "Best match." } }, summary = "One strong candidate." },
             CancellationToken.None);
         Assert.Equal(HttpStatusCode.Created, proposal.StatusCode);
-        Assert.Contains(Audit("ScreeningRun", seeded.RunId), entry => entry.Actor == "Agent" && entry.Action.Contains("ShortlistProposal added", StringComparison.Ordinal));
+        Assert.Contains(Audit("ScreeningRun", seeded.RunId), entry => entry.Actor == "Agent" && entry.Action.Contains("ShortlistProposal added", StringComparison.Ordinal) && entry.Action.Contains($"ShortlistProposalItems=[ApplicationId={seeded.StrongApplicationId} Justification=Best match. Rank=1]", StringComparison.Ordinal));
 
         using var completion = await agent.PostAsJsonAsync($"/agent/runs/{seeded.RunId}/completion", new { status = "Completed", turns = 9, costUsd = 0.1234 }, CancellationToken.None);
         Assert.Equal(HttpStatusCode.NoContent, completion.StatusCode);
@@ -455,5 +455,115 @@ public class AgentEndpointsTests(ClippyJobsApiFactory factory)
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests, HttpStatusCode.TooManyRequests], statuses);
         Assert.Equal(HttpStatusCode.OK, otherRun.StatusCode);
         Assert.Equal("rate_limit.exceeded", (await ReadAsync(tooMany)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task The_rate_limit_counts_every_spelling_of_the_run_id_in_one_bucket()
+    {
+        var run = await SeedAsync();
+        using var limited = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("RateLimiting:AgentTools:TokenLimit", "2");
+            builder.UseSetting("RateLimiting:AgentTools:ReplenishmentPeriodSeconds", "3600");
+        });
+        using var agent = limited.CreateClient();
+        agent.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestTokens.Create(PolicyNames.Agent));
+
+        using var lower = await agent.GetAsync($"/agent/runs/{run.RunId:D}/job", CancellationToken.None);
+        using var upper = await agent.GetAsync($"/agent/runs/{run.RunId.ToString("D").ToUpperInvariant()}/job", CancellationToken.None);
+        using var compact = await agent.GetAsync($"/agent/runs/{run.RunId:N}/job", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, lower.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, upper.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, compact.StatusCode);
+    }
+
+    private void ChangeStatus(Guid runId, string status)
+    {
+        using var connection = factory.Database.OpenConnection();
+        using var command = new SqlCommand("UPDATE dbo.ScreeningRuns SET Status = @status WHERE Id = @id", connection);
+        command.Parameters.AddWithValue("@status", status);
+        command.Parameters.AddWithValue("@id", runId);
+        command.ExecuteNonQuery();
+    }
+
+    private int CountRows(string table, Guid runId)
+    {
+        using var connection = factory.Database.OpenConnection();
+        using var command = new SqlCommand($"SELECT COUNT(*) FROM dbo.{table} WHERE ScreeningRunId = @id", connection);
+        command.Parameters.AddWithValue("@id", runId);
+        return (int)command.ExecuteScalar()!;
+    }
+
+    private static ClippyJobs.Core.Domain.Screening.Assessment NewAssessment(Seeded seeded) =>
+        ClippyJobs.Core.Domain.Screening.Assessment.Create(
+            seeded.StrongApplicationId,
+            80,
+            Recommendation.Shortlist,
+            "Solid match.",
+            [RequirementEvidence.Create(seeded.MandatoryId, EvidenceLevel.Met, "a quote from the cv")],
+            false);
+
+    [Fact]
+    public async Task An_assessment_racing_a_timeout_is_not_stored()
+    {
+        var seeded = await SeedAsync();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var run = (await scope.ServiceProvider.GetRequiredService<IScreeningRunRepository>().GetByIdAsync(seeded.RunId, CancellationToken.None))!;
+
+        ChangeStatus(seeded.RunId, "TimedOut");
+        run.RecordAssessment(NewAssessment(seeded));
+
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None));
+        Assert.Equal(0, CountRows("Assessments", seeded.RunId));
+    }
+
+    [Fact]
+    public async Task A_proposal_racing_a_completion_is_not_stored()
+    {
+        var seeded = await SeedAsync();
+        await using (var first = factory.Services.CreateAsyncScope())
+        {
+            var loaded = (await first.ServiceProvider.GetRequiredService<IScreeningRunRepository>().GetByIdAsync(seeded.RunId, CancellationToken.None))!;
+            loaded.RecordAssessment(NewAssessment(seeded));
+            await first.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
+        }
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var run = (await scope.ServiceProvider.GetRequiredService<IScreeningRunRepository>().GetByIdAsync(seeded.RunId, CancellationToken.None))!;
+
+        ChangeStatus(seeded.RunId, "Completed");
+        run.ProposeShortlist(ShortlistProposal.Create([ShortlistProposalItem.Create(seeded.StrongApplicationId, 1, "Best.")], "Summary."));
+
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None));
+        Assert.Equal(0, CountRows("ShortlistProposals", seeded.RunId));
+    }
+
+    [Fact]
+    public async Task A_completion_racing_a_timeout_is_not_stored()
+    {
+        var seeded = await SeedAsync();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var run = (await scope.ServiceProvider.GetRequiredService<IScreeningRunRepository>().GetByIdAsync(seeded.RunId, CancellationToken.None))!;
+
+        ChangeStatus(seeded.RunId, "TimedOut");
+        run.Complete(ScreeningRunStatus.Failed, 1, 0.1m, scope.ServiceProvider.GetRequiredService<IClock>(), "boom");
+
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None));
+        Assert.Equal("TimedOut", ReadRun(seeded.RunId).Status);
+    }
+
+    [Fact]
+    public async Task A_completion_without_turns_and_cost_is_422()
+    {
+        var seeded = await SeedAsync();
+        using var agent = Agent();
+
+        using var response = await agent.PostAsJsonAsync($"/agent/runs/{seeded.RunId}/completion", new { status = "Failed" }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var errors = (await ReadAsync(response)).GetProperty("errors");
+        Assert.Contains("required", errors.GetProperty("turns").EnumerateArray().Select(e => e.GetString()));
+        Assert.Contains("required", errors.GetProperty("costUsd").EnumerateArray().Select(e => e.GetString()));
     }
 }

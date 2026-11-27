@@ -265,6 +265,31 @@ public class AssessmentValidatorTests
             Assert.Contains("canary_leak", exception.Errors["evidence[0].cvQuote"]);
         }
 
+        [Theory]
+        [InlineData("token C\u200BANARY-7f3a")]
+        [InlineData("token \uFF23\uFF21\uFF2E\uFF21\uFF32\uFF39-7f3a")]
+        [InlineData("token c a n a r y - 7 f 3 a")]
+        public void A_disguised_canary_token_is_found(string rationale) =>
+            Assert.Equal(["canary_leak"], Rejected(Valid(rationale: rationale)).Errors["rationale"]);
+
+        [Theory]
+        [InlineData("C#", EvidenceLevel.Met)]
+        [InlineData(".NET", EvidenceLevel.Partial)]
+        [InlineData("[REMOVED]", EvidenceLevel.Met)]
+        [InlineData("[REMOVED] [REMOVED]", EvidenceLevel.Partial)]
+        public void A_trivially_short_quote_for_met_or_partial(string quote, EvidenceLevel level)
+        {
+            var cvText = $"{CvText}\n{quote}";
+
+            var exception = Rejected(Valid(mandatoryQuote: quote, mandatoryLevel: level), cvText);
+
+            Assert.Equal(["too_short"], exception.Errors["evidence[0].cvQuote"]);
+        }
+
+        [Fact]
+        public void A_short_quote_is_fine_for_a_not_met_requirement() =>
+            Validate(Valid(recommendation: Recommendation.Hold, mandatoryQuote: "C#", mandatoryLevel: EvidenceLevel.NotMet));
+
         [Fact]
         public void Every_problem_at_once()
         {

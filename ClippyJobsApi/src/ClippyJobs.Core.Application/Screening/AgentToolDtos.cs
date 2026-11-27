@@ -21,4 +21,4 @@ public sealed record ShortlistProposalSubmission(IReadOnlyList<ShortlistItemSubm
 
 public sealed record ShortlistProposalAcceptedDto(Guid ProposalId);
 
-public sealed record CompletionRequest(ScreeningRunStatus? Status, int Turns, decimal CostUsd, string? Error);
+public sealed record CompletionRequest(ScreeningRunStatus? Status, int? Turns, decimal? CostUsd, string? Error);

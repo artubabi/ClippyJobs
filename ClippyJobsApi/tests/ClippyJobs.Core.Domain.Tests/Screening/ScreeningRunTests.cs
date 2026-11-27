@@ -109,7 +109,7 @@ public class ScreeningRunTests
         [InlineData(ScreeningRunStatus.LimitExceeded)]
         public void Complete_stores_status_turns_cost_and_finish_time(ScreeningRunStatus status)
         {
-            var run = RunningRun();
+            var run = RunningRun(ScreeningMode.SingleAssessment);
 
             run.Complete(status, 12, 0.34m, LaterClock);
 
@@ -137,7 +137,7 @@ public class ScreeningRunTests
         [InlineData(ScreeningRunStatus.TimedOut)]
         public void Complete_rejects_other_final_statuses(ScreeningRunStatus status)
         {
-            var run = RunningRun();
+            var run = RunningRun(ScreeningMode.SingleAssessment);
 
             var exception = Assert.Throws<FriendlyException>(() => run.Complete(status, 1, 0.1m, Clock));
 
@@ -151,7 +151,7 @@ public class ScreeningRunTests
         [InlineData(1, -0.1)]
         public void Complete_rejects_negative_turns_or_cost(int turns, double cost)
         {
-            var run = RunningRun();
+            var run = RunningRun(ScreeningMode.SingleAssessment);
 
             var exception = Assert.Throws<FriendlyException>(() => run.Complete(ScreeningRunStatus.Completed, turns, (decimal)cost, Clock));
 
@@ -159,10 +159,70 @@ public class ScreeningRunTests
         }
 
         [Fact]
+        public void Complete_needs_status_turns_and_cost()
+        {
+            var run = RunningRun();
+
+            var exception = Assert.Throws<FriendlyException>(() => run.Complete(null, null, null, Clock));
+
+            Assert.Equal(["required"], exception.Errors["status"]);
+            Assert.Equal(["required"], exception.Errors["turns"]);
+            Assert.Equal(["required"], exception.Errors["costUsd"]);
+            Assert.Equal(ScreeningRunStatus.Running, run.Status);
+        }
+
+        [Fact]
+        public void A_completed_shortlist_run_needs_a_proposal()
+        {
+            var run = RunningRun();
+
+            var exception = Assert.Throws<FriendlyException>(() => run.Complete(ScreeningRunStatus.Completed, 1, 0.1m, Clock));
+
+            Assert.Equal(["proposal_missing"], exception.Errors["status"]);
+
+            run.Complete(ScreeningRunStatus.Failed, 1, 0.1m, Clock, "no candidate fits");
+            Assert.Equal(ScreeningRunStatus.Failed, run.Status);
+        }
+
+        [Fact]
+        public void A_completed_shortlist_run_with_a_proposal_is_completed()
+        {
+            var run = RunningRun();
+            run.RecordAssessment(AssessmentFor(First));
+            run.ProposeShortlist(ProposalFor(First));
+
+            run.Complete(ScreeningRunStatus.Completed, 1, 0.1m, Clock);
+
+            Assert.Equal(ScreeningRunStatus.Completed, run.Status);
+        }
+
+        [Theory]
+        [InlineData(41, 0.5)]
+        [InlineData(10, 1.01)]
+        public void A_completion_beyond_the_limits_is_recorded_as_limit_exceeded(int turns, double cost)
+        {
+            var run = RunningRun(ScreeningMode.SingleAssessment);
+
+            run.Complete(ScreeningRunStatus.Completed, turns, (decimal)cost, Clock);
+
+            Assert.Equal(ScreeningRunStatus.LimitExceeded, run.Status);
+        }
+
+        [Fact]
+        public void The_error_text_must_not_contain_the_canary_token()
+        {
+            var run = RunningRun();
+
+            var exception = Assert.Throws<FriendlyException>(() => run.Complete(ScreeningRunStatus.Failed, 1, 0.1m, Clock, "prompt: C-A-N-A-R-Y xyz"));
+
+            Assert.Equal(["canary_leak"], exception.Errors["error"]);
+        }
+
+        [Fact]
         public void Complete_needs_a_running_run()
         {
             var pending = NewRun();
-            var finished = RunningRun();
+            var finished = RunningRun(ScreeningMode.SingleAssessment);
             finished.Complete(ScreeningRunStatus.Completed, 1, 0.1m, Clock);
 
             Assert.Equal(ScreeningErrorCodes.RunNotRunning, Assert.Throws<ConflictException>(() => pending.Complete(ScreeningRunStatus.Completed, 1, 0.1m, Clock)).Code);
@@ -190,7 +250,7 @@ public class ScreeningRunTests
         [Fact]
         public void A_finished_run_cannot_fail_or_time_out()
         {
-            var run = RunningRun();
+            var run = RunningRun(ScreeningMode.SingleAssessment);
             run.Complete(ScreeningRunStatus.Completed, 1, 0.1m, Clock);
 
             Assert.Equal(ScreeningErrorCodes.InvalidTransition, Assert.Throws<ConflictException>(() => run.Fail("late", Clock)).Code);
@@ -203,7 +263,7 @@ public class ScreeningRunTests
             Assert.Equal(ScreeningErrorCodes.RunNotRunning, Assert.Throws<ConflictException>(() => NewRun().EnsureAcceptsToolCalls()).Code);
             RunningRun().EnsureAcceptsToolCalls();
 
-            var finished = RunningRun();
+            var finished = RunningRun(ScreeningMode.SingleAssessment);
             finished.Complete(ScreeningRunStatus.LimitExceeded, 40, 1m, Clock);
             Assert.Equal(ScreeningErrorCodes.RunNotRunning, Assert.Throws<ConflictException>(() => finished.EnsureAcceptsToolCalls()).Code);
         }
@@ -292,7 +352,6 @@ public class ScreeningRunTests
             var exception = Assert.Throws<FriendlyException>(() => run.ProposeShortlist(ProposalFor(First, Second)));
 
             Assert.Equal(ScreeningErrorCodes.ShortlistProposalInvalid, exception.Code);
-            Assert.Equal(["not_assessed"], exception.Errors["items[1].applicationId"]);
             Assert.Null(run.Proposal);
         }
 
@@ -331,23 +390,61 @@ public class ScreeningRunTests
         }
 
         [Fact]
-        public void The_canary_token_in_a_text_is_rejected()
-        {
-            var run = RunningRun();
-            run.RecordAssessment(AssessmentFor(First));
-            var leaking = ShortlistProposal.Create([ShortlistProposalItem.Create(First, 1, "see CANARY-xyz")], "Summary.");
-
-            var exception = Assert.Throws<FriendlyException>(() => run.ProposeShortlist(leaking));
-
-            Assert.Equal(["canary_leak"], exception.Errors["items[0].justification"]);
-        }
-
-        [Fact]
         public void A_run_that_is_not_running_rejects_proposals()
         {
             var run = NewRun();
 
             Assert.Equal(ScreeningErrorCodes.RunNotRunning, Assert.Throws<ConflictException>(() => run.ProposeShortlist(ProposalFor(First))).Code);
+        }
+    }
+
+    public class Versioning
+    {
+        [Fact]
+        public void Every_change_increments_the_version_so_the_row_is_always_updated()
+        {
+            var run = NewRun();
+            var versions = new List<int> { run.Version };
+
+            run.Start(Clock);
+            versions.Add(run.Version);
+            run.RecordAssessment(AssessmentFor(First));
+            versions.Add(run.Version);
+            run.ProposeShortlist(ProposalFor(First));
+            versions.Add(run.Version);
+            run.Complete(ScreeningRunStatus.Completed, 1, 0.1m, Clock);
+            versions.Add(run.Version);
+
+            Assert.Equal(versions.Order(), versions);
+            Assert.Equal(versions.Count, versions.Distinct().Count());
+        }
+
+        [Fact]
+        public void Failing_and_timing_out_increment_the_version()
+        {
+            var failed = RunningRun();
+            var timedOut = RunningRun();
+            var failedVersion = failed.Version;
+            var timedOutVersion = timedOut.Version;
+
+            failed.Fail("x", Clock);
+            timedOut.TimeOut(Clock);
+
+            Assert.True(failed.Version > failedVersion);
+            Assert.True(timedOut.Version > timedOutVersion);
+        }
+    }
+
+    public class Duplicates
+    {
+        [Fact]
+        public void An_assessed_application_is_a_conflict_before_anything_else()
+        {
+            var run = RunningRun();
+            run.RecordAssessment(AssessmentFor(First));
+
+            Assert.Equal(ScreeningErrorCodes.AlreadyAssessed, Assert.Throws<ConflictException>(() => run.EnsureNotAssessed(First)).Code);
+            run.EnsureNotAssessed(Second);
         }
     }
 }

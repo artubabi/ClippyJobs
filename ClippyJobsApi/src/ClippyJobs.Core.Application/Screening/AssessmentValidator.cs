@@ -97,7 +97,7 @@ public static class AssessmentValidator
             errors.Add("rationale", "too_long");
         }
 
-        if (ContainsCanary(rationale, canaryToken))
+        if (CanaryGuard.Leaks(rationale, canaryToken))
         {
             errors.Add("rationale", "canary_leak");
         }
@@ -166,9 +166,14 @@ public static class AssessmentValidator
             errors.Add(field, "too_long");
         }
 
-        if (ContainsCanary(quote, canaryToken))
+        if (CanaryGuard.Leaks(quote, canaryToken))
         {
             errors.Add(field, "canary_leak");
+        }
+
+        if (level is EvidenceLevel.Met or EvidenceLevel.Partial && IsTooShort(quote))
+        {
+            errors.Add(field, "too_short");
         }
 
         if (!normalizedCv.Contains(NormalizeForMatching(quote), StringComparison.Ordinal))
@@ -195,6 +200,6 @@ public static class AssessmentValidator
         }
     }
 
-    private static bool ContainsCanary(string text, string canaryToken) =>
-        canaryToken.Length > 0 && text.Contains(canaryToken, StringComparison.OrdinalIgnoreCase);
+    private static bool IsTooShort(string quote) =>
+        NormalizeForMatching(quote.Replace(SanitizationMarkers.Removed, string.Empty, StringComparison.Ordinal)).Length < RequirementEvidence.CvQuoteMinLength;
 }
