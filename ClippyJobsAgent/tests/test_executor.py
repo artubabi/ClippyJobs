@@ -1,18 +1,20 @@
+import asyncio
 import json
 from collections.abc import AsyncIterator
+from typing import Any, cast
 
 import httpx
 import pytest
 import respx
-from claude_agent_sdk import ClaudeAgentOptions, Message, ResultMessage
+from claude_agent_sdk import ClaudeAgentOptions, Message, ResultError, ResultMessage
+from mcp import Client
 
 from clippyjobs_agent.api_client import ClippyJobsApiClient
 from clippyjobs_agent.executor import RunExecutor, map_result
 from clippyjobs_agent.models import CompletionStatus, ScreeningMode
 from clippyjobs_agent.settings import Settings
-from clippyjobs_agent.tools import build_tools
 
-from .conftest import API_URL, APPLICATION_ID, RUN_ID, make_request, make_run
+from .conftest import API_URL, APPLICATION_ID, RUN_ID, make_request
 
 BASE = f"{API_URL}/agent/runs/{RUN_ID}"
 
@@ -57,9 +59,24 @@ def completion_body(route: respx.Route) -> dict[str, object]:
     return json.loads(route.calls.last.request.content)  # type: ignore[no-any-return]
 
 
-async def test_full_run_with_stubbed_sdk_calls_tools_and_reports_completion(
-    settings: Settings, api: ClippyJobsApiClient, mock_api: respx.MockRouter
-) -> None:
+def configured_server(options: ClaudeAgentOptions) -> Any:
+    assert isinstance(options.mcp_servers, dict)
+    return cast(Any, options.mcp_servers["clippyjobs"])["instance"]
+
+
+async def call_tool(options: ClaudeAgentOptions, name: str, arguments: dict[str, object]) -> bool:
+    """Calls a tool on the MCP server that RunExecutor configured. Returns is_error."""
+    async with Client(configured_server(options)) as client:
+        result = await client.call_tool(name, arguments)
+    return bool(result.is_error)
+
+
+async def listed_tools(options: ClaudeAgentOptions) -> set[str]:
+    async with Client(configured_server(options)) as client:
+        return {t.name for t in (await client.list_tools()).tools}
+
+
+def stub_screening_api(mock_api: respx.MockRouter) -> dict[str, respx.Route]:
     mock_api.get(f"{BASE}/job").mock(
         return_value=httpx.Response(
             200,
@@ -83,44 +100,94 @@ async def test_full_run_with_stubbed_sdk_calls_tools_and_reports_completion(
             json={"applicationId": str(APPLICATION_ID), "cvText": "Ten years of C#", "flags": []},
         )
     )
-    assessment = mock_api.post(f"{BASE}/assessments").mock(
-        return_value=httpx.Response(201, json={})
-    )
-    proposal = mock_api.post(f"{BASE}/shortlist-proposal").mock(
-        return_value=httpx.Response(201, json={"proposalId": "p"})
-    )
-    completion = mock_api.post(f"{BASE}/completion").mock(return_value=httpx.Response(204))
+    return {
+        "assessment": mock_api.post(f"{BASE}/assessments").mock(
+            return_value=httpx.Response(201, json={})
+        ),
+        "proposal": mock_api.post(f"{BASE}/shortlist-proposal").mock(
+            return_value=httpx.Response(201, json={"proposalId": "p"})
+        ),
+        "completion": mock_api.post(f"{BASE}/completion").mock(return_value=httpx.Response(204)),
+    }
+
+
+ASSESSMENT = {
+    "applicationId": str(APPLICATION_ID),
+    "score": 90,
+    "recommendation": "Shortlist",
+    "rationale": "ok",
+    "evidence": [{"requirementId": "r1", "level": "Met", "cvQuote": "Ten years of C#"}],
+}
+
+
+async def test_full_shortlist_run_uses_the_server_the_executor_configured(
+    settings: Settings, api: ClippyJobsApiClient, mock_api: respx.MockRouter
+) -> None:
+    routes = stub_screening_api(mock_api)
     seen_options: list[ClaudeAgentOptions] = []
 
     async def fake_sdk(prompt: str, options: ClaudeAgentOptions) -> AsyncIterator[Message]:
         seen_options.append(options)
-        tools = {t.name: t.handler for t in build_tools(api, make_run())}
-        await tools["get_job_requirements"]({})
-        await tools["list_candidates"]({})
-        await tools["get_candidate_cv"]({"applicationId": str(APPLICATION_ID)})
-        await tools["submit_assessment"](
-            {
-                "applicationId": str(APPLICATION_ID),
-                "score": 90,
-                "recommendation": "Shortlist",
-                "rationale": "ok",
-                "evidence": [{"requirementId": "r1", "level": "Met", "cvQuote": "Ten years of C#"}],
-            }
-        )
-        await tools["propose_shortlist"](
-            {
-                "items": [{"applicationId": str(APPLICATION_ID), "rank": 1, "justification": "j"}],
-                "summary": "s",
-            }
-        )
+        assert await listed_tools(options) == {
+            n.removeprefix("mcp__clippyjobs__") for n in options.allowed_tools
+        }
+        import traceback
+
+        try:
+            await listed_tools(options)
+        except BaseException:
+            traceback.print_exc()
+            raise
+        errors = [
+            await call_tool(options, "get_job_requirements", {}),
+            await call_tool(options, "list_candidates", {}),
+            await call_tool(options, "get_candidate_cv", {"applicationId": str(APPLICATION_ID)}),
+            await call_tool(options, "submit_assessment", ASSESSMENT),
+            await call_tool(
+                options,
+                "propose_shortlist",
+                {
+                    "items": [
+                        {"applicationId": str(APPLICATION_ID), "rank": 1, "justification": "j"}
+                    ],
+                    "summary": "s",
+                },
+            ),
+        ]
+        assert errors == [False] * 5
         yield result()
 
     await RunExecutor(settings, api, fake_sdk).execute(make_request(), "corr-1")
 
-    assert assessment.call_count == 1
-    assert proposal.call_count == 1
-    assert completion_body(completion) == {"status": "Completed", "turns": 7, "costUsd": 0.42}
+    assert routes["assessment"].call_count == 1
+    assert routes["proposal"].call_count == 1
+    assert completion_body(routes["completion"]) == {
+        "status": "Completed",
+        "turns": 7,
+        "costUsd": 0.42,
+    }
     assert seen_options[0].max_turns == 40
+
+
+async def test_single_assessment_run_has_no_shortlist_tool_on_the_server(
+    settings: Settings, api: ClippyJobsApiClient, mock_api: respx.MockRouter
+) -> None:
+    routes = stub_screening_api(mock_api)
+    mode = ScreeningMode.SINGLE_ASSESSMENT
+
+    async def fake_sdk(prompt: str, options: ClaudeAgentOptions) -> AsyncIterator[Message]:
+        tools = await listed_tools(options)
+        assert "propose_shortlist" not in tools
+        assert len(tools) == 4
+        assert await call_tool(options, "submit_assessment", ASSESSMENT) is False
+        assert await call_tool(options, "propose_shortlist", {"items": [], "summary": "s"})
+        yield result()
+
+    await RunExecutor(settings, api, fake_sdk).execute(make_request(mode), "corr-1")
+
+    assert routes["assessment"].call_count == 1
+    assert routes["proposal"].call_count == 0
+    assert completion_body(routes["completion"])["status"] == "Completed"
 
 
 async def test_exception_in_the_loop_reports_failed(
@@ -197,3 +264,60 @@ async def test_sdk_exception_after_an_error_result_keeps_the_real_outcome(
     await RunExecutor(settings, api, sdk).execute(make_request(), "corr-1")
 
     assert completion_body(completion) == {"status": "LimitExceeded", "turns": 12, "costUsd": 0.42}
+
+
+async def test_sdk_result_error_without_a_result_message_keeps_turns_and_cost(
+    settings: Settings, api: ClippyJobsApiClient, mock_api: respx.MockRouter
+) -> None:
+    completion = mock_api.post(f"{BASE}/completion").mock(return_value=httpx.Response(204))
+
+    async def sdk(prompt: str, options: ClaudeAgentOptions) -> AsyncIterator[Message]:
+        raise ResultError("failed", data={"num_turns": 5, "total_cost_usd": 0.31})
+        yield  # pragma: no cover
+
+    await RunExecutor(settings, api, sdk).execute(make_request(), "corr-1")
+
+    assert completion_body(completion) == {
+        "status": "Failed",
+        "turns": 5,
+        "costUsd": 0.31,
+        "error": "ResultError",
+    }
+
+
+async def test_wall_clock_timeout_reports_failed_timeout(
+    settings: Settings, api: ClippyJobsApiClient, mock_api: respx.MockRouter
+) -> None:
+    completion = mock_api.post(f"{BASE}/completion").mock(return_value=httpx.Response(204))
+    short = settings.model_copy(update={"agent_run_timeout_seconds": 0.05})
+
+    async def hanging_sdk(prompt: str, options: ClaudeAgentOptions) -> AsyncIterator[Message]:
+        await asyncio.sleep(30)
+        yield result()
+
+    await RunExecutor(short, api, hanging_sdk).execute(make_request(), "corr-1")
+
+    body = completion_body(completion)
+    assert (body["status"], body["error"]) == ("Failed", "timeout")
+
+
+async def test_cancellation_still_reports_failed_cancelled_and_propagates(
+    settings: Settings, api: ClippyJobsApiClient, mock_api: respx.MockRouter
+) -> None:
+    completion = mock_api.post(f"{BASE}/completion").mock(return_value=httpx.Response(204))
+    started = asyncio.Event()
+
+    async def hanging_sdk(prompt: str, options: ClaudeAgentOptions) -> AsyncIterator[Message]:
+        started.set()
+        await asyncio.sleep(30)
+        yield result()
+
+    task = asyncio.create_task(RunExecutor(settings, api, hanging_sdk).execute(make_request(), "c"))
+    await started.wait()
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    body = completion_body(completion)
+    assert (body["status"], body["error"]) == ("Failed", "cancelled")

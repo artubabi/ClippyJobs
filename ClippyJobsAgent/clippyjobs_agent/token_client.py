@@ -5,6 +5,8 @@ from collections.abc import Callable
 import httpx
 
 _REFRESH_MARGIN_SECONDS = 30
+# Used when the IdP omits expires_in, so a missing value never means a token request per call.
+_DEFAULT_LIFETIME_SECONDS = 300
 
 
 class TokenClient:
@@ -47,4 +49,4 @@ class TokenClient:
         response.raise_for_status()
         body = response.json()
         self._token = str(body["access_token"])
-        self._expires_at = self._clock() + float(body.get("expires_in", 0))
+        self._expires_at = self._clock() + float(body.get("expires_in", _DEFAULT_LIFETIME_SECONDS))

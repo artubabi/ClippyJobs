@@ -32,3 +32,4 @@
 | D5 | Fairness audit only on template-based synthetic CVs | Results do not transfer directly to real CVs |
 | D6 | No CAPTCHA in the portal | Spam applications are possible (R12) |
 | D7 | No interview scheduling | Interviews are organised outside the system. The recruiter only records the `Interviewed` stage. |
+| D8 | Compose networks separate the agent only: `app`, `api` and `idp` have Internet access through `default` | A compromised front-end container could call out. Acceptable for the local demo ([7.1](07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment)). |

@@ -16,7 +16,7 @@ IDP_URL = "http://idp.test"
 RUN_ID = UUID("11111111-1111-1111-1111-111111111111")
 APPLICATION_ID = UUID("22222222-2222-2222-2222-222222222222")
 CANARY = "canary-9f3a7c21"
-SERVICE_KEY = "service-key-for-tests"
+SERVICE_KEY = "service-key-for-tests-0123456789abcdef"
 
 
 @pytest.fixture

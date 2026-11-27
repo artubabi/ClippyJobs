@@ -5,6 +5,8 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    networks:
+      - backend
     volumes:
       - mssql-data:/var/opt/mssql
     healthcheck:
@@ -25,6 +27,8 @@ services:
       ConnectionStrings__ClippyJobs: Server=mssql;Database=ClippyJobs;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
       IDP_DB_PASSWORD: ${IDP_DB_PASSWORD:?Set IDP_DB_PASSWORD in .env}
       SEED_SYNTHETIC_DATA: ${SEED_SYNTHETIC_DATA:-false}
+    networks:
+      - backend
     volumes:
       - logs:/app/logs
     depends_on:
@@ -51,6 +55,9 @@ services:
       Idp__Clients__0__ClientId: ${AGENT_CLIENT_ID:?Set AGENT_CLIENT_ID in .env}
       Idp__Clients__0__ClientSecret: ${AGENT_CLIENT_SECRET:?Set AGENT_CLIENT_SECRET in .env}
       Idp__Clients__0__Roles__0: Agent
+    networks:
+      - default
+      - backend
     ports:
       - "5001:8080"
     volumes:
@@ -74,6 +81,9 @@ services:
       Jwt__Audience: clippyjobs-api
       Jwt__RequireHttpsMetadata: "false"
       ForwardedHeaders__KnownProxies__0: 172.29.250.10
+    networks:
+      - default
+      - backend
     ports:
       - "5000:8080"
     volumes:
@@ -92,15 +102,19 @@ services:
     image: clippyjobs-agent
     container_name: clippyjobs-agent
     environment:
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Set ANTHROPIC_API_KEY in .env}
-      AGENT_MODEL: ${AGENT_MODEL:-claude-sonnet-5-5}
-      AGENT_MAX_TURNS: ${AGENT_MAX_TURNS:-40}
-      AGENT_MAX_BUDGET_USD: ${AGENT_MAX_BUDGET_USD:-1.00}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AGENT_MODEL: ${AGENT_MODEL:-}
+      AGENT_MAX_TURNS: ${AGENT_MAX_TURNS:-}
+      AGENT_MAX_BUDGET_USD: ${AGENT_MAX_BUDGET_USD:-}
+      AGENT_RUN_TIMEOUT_SECONDS: ${AGENT_RUN_TIMEOUT_SECONDS:-}
       CLIPPYJOBS_API_URL: http://api:8080
       IDP_URL: http://idp:8080
       AGENT_CLIENT_ID: ${AGENT_CLIENT_ID:?Set AGENT_CLIENT_ID in .env}
       AGENT_CLIENT_SECRET: ${AGENT_CLIENT_SECRET:?Set AGENT_CLIENT_SECRET in .env}
-      AGENT_SERVICE_API_KEY: ${AGENT_SERVICE_API_KEY:?Set AGENT_SERVICE_API_KEY in .env}
+      AGENT_SERVICE_API_KEY: ${AGENT_SERVICE_API_KEY:-}
+    networks:
+      - backend
+      - egress
     depends_on:
       - api
       - idp
@@ -127,7 +141,13 @@ volumes:
   mssql-data:
 
 networks:
+  # app, api and idp (host ports, reverse proxy). Has Internet access.
   default:
     ipam:
       config:
         - subnet: 172.29.250.0/24
+  # No route to the host or the Internet: mssql, migrator, api, idp and agent talk to each other here.
+  backend:
+    internal: true
+  # Outbound Internet for the agent only (Anthropic API).
+  egress:

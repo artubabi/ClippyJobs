@@ -83,3 +83,47 @@ async def test_invalid_body_is_rejected(settings: Settings) -> None:
         response = await client.post("/runs", json={**BODY, "mode": "Nope"}, headers=HEADERS)
 
     assert response.status_code == 422
+
+
+def degraded(settings: Settings, **overrides: object) -> Settings:
+    return Settings.model_validate({**settings.model_dump(), **overrides})
+
+
+async def test_openapi_and_docs_pages_are_not_served(settings: Settings) -> None:
+    async with client_for(settings, []) as client:
+        paths = ["/docs", "/redoc", "/openapi.json"]
+        statuses = [(await client.get(path)).status_code for path in paths]
+
+    assert statuses == [404, 404, 404]
+
+
+async def test_missing_model_key_degrades_health_and_refuses_runs_with_503(
+    settings: Settings,
+) -> None:
+    calls: list[ClaudeAgentOptions] = []
+    unconfigured = degraded(settings, anthropic_api_key=None)
+    async with client_for(unconfigured, calls) as client:
+        health = await client.get("/health")
+        run = await client.post("/runs", json=BODY, headers=HEADERS)
+
+    assert health.json() == {"status": "ok", "model": "unconfigured"}
+    assert (run.status_code, run.json()) == (503, {"code": "agent.not_configured"})
+    assert calls == []
+
+
+async def test_missing_service_key_never_opens_the_endpoint(settings: Settings) -> None:
+    calls: list[ClaudeAgentOptions] = []
+    unconfigured = degraded(settings, agent_service_api_key=None)
+    async with client_for(unconfigured, calls) as client:
+        without_header = await client.post("/runs", json=BODY)
+        empty_header = await client.post("/runs", json=BODY, headers={"X-Service-Key": ""})
+
+    assert (without_header.status_code, empty_header.status_code) == (503, 503)
+    assert calls == []
+
+
+async def test_an_empty_service_key_header_is_unauthorized(settings: Settings) -> None:
+    async with client_for(settings, []) as client:
+        response = await client.post("/runs", json=BODY, headers={"X-Service-Key": ""})
+
+    assert response.status_code == 401

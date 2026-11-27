@@ -170,7 +170,7 @@ The general conventions are listed in [2.4](02-architecture-constraints.md#24-co
 | Anonymous endpoints | Only the `/api/public/*` group (published postings, CV names, application submission), explicitly marked `AllowAnonymous` and rate limited per IP. There are no public endpoints for reading applications or CV content. `GET /` and `GET /health` are explicitly anonymous. |
 | Fallback | The fallback policy also applies to unmatched routes, so an anonymous request to an unknown path gets `401` instead of `404`. `GET /me` (`Recruiter` policy) returns the roles of the token. |
 | Role separation | `/api/agent/*` accepts only `Agent`, recruiter endpoints accept only `Recruiter`. An agent token cannot be used on decision endpoints (e.g. `reject`). |
-| API → agent | `POST /runs` requests are authenticated with a shared service key (header), internal network only. |
+| API → agent | `POST /runs` requests are authenticated with a shared service key (header), internal network only. The key must be at least 32 characters, see [7.2](07-deployment-view.md#72-configuration-and-secrets). |
 
 ## 8.4 Agent Security
 
@@ -205,7 +205,9 @@ Defence in depth, where no single layer is the only safeguard:
 | Personal data | The agent processes the full sanitised CV ([2.3](02-architecture-constraints.md#23-assumptions)). `list_candidates` returns identifiers only. |
 | Writes | Proposals only (`Assessment`, `ShortlistProposal`). No operations that change the pipeline or postings. |
 | Identity | Separate client credentials with the `Agent` role and a short-lived token. |
-| Network | The agent container can reach only the API, the IdP and the Anthropic API. No host port. |
+| Network | `backend` and `egress` networks, no host port ([7.1](07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment)). |
+| Secrets | The Claude Code CLI subprocess inherits the service's environment, so the service removes its secrets from it after start-up and hands the CLI only the model key ([5.3](05-building-block-view.md#agent-service-implementation)). |
+| Data at rest | The CLI writes no session transcripts, so CV text and model output are not stored in the container ([5.3](05-building-block-view.md#agent-service-implementation)). |
 
 ### 8.4.3 Human Approval
 
@@ -219,6 +221,7 @@ This is the single list of limits and their defaults (all configurable, see [7.2
 |-------|-------------|---------|
 | `max_turns` | Agent SDK run | 40 |
 | `max_budget_usd` | Agent SDK run | 1.00 USD |
+| Wall-clock time of a run | Agent service (`AGENT_RUN_TIMEOUT_SECONDS`), below the run timeout of the API | 600 s |
 | CVs per run | API (`Screening__MaxApplicationsPerRun`) | 50 |
 | Daily budget | API (`Screening__DailyBudgetUsd`) | 10.00 USD |
 | Run timeout | API background service (`Screening__RunTimeoutMinutes`) | 15 min |

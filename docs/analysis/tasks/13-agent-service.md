@@ -20,7 +20,7 @@
 
 ### Agent
 1. Project `ClippyJobsAgent/` with `pyproject.toml` (Python 3.12+, pinned dependencies: `claude-agent-sdk`, `fastapi`, `uvicorn`, `httpx`, `pydantic-settings`; dev: `pytest`, `pytest-asyncio`, `respx`, `ruff`, `mypy`). Use `uv` or `pip-tools` with a lock file.
-2. **Settings** (`pydantic-settings`): `ANTHROPIC_API_KEY`, `AGENT_MODEL` (default `claude-sonnet-5-5`), `AGENT_MAX_TURNS`, `AGENT_MAX_BUDGET_USD` (defaults in [arc42 8.4.4](../../arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)), `CLIPPYJOBS_API_URL` (`http://api:8080`), `IDP_URL`, `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET`, `AGENT_SERVICE_API_KEY`. Fail fast when a value is missing.
+2. **Settings** (`pydantic-settings`): `ANTHROPIC_API_KEY`, `AGENT_MODEL` (default `claude-sonnet-5-5`), `AGENT_MAX_TURNS`, `AGENT_MAX_BUDGET_USD` (defaults in [arc42 8.4.4](../../arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)), `CLIPPYJOBS_API_URL` (`http://api:8080`), `IDP_URL`, `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET`, `AGENT_SERVICE_API_KEY`. Missing identity or IdP values and a short service key fail fast, a missing model or service key starts the service degraded ([arc42 7.2](../../arc42/07-deployment-view.md#72-configuration-and-secrets)).
 3. **HTTP API** (FastAPI):
    - `POST /runs` with body `{ runId, mode, canaryToken, maxTurns?, maxBudgetUsd? }`, header `X-Service-Key` compared in constant time with `AGENT_SERVICE_API_KEY`, and `X-Correlation-Id`. Returns 202 and runs the loop as a background task. Duplicate `runId` → 409.
    - `GET /health`.

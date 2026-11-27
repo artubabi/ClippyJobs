@@ -80,3 +80,13 @@ def test_system_prompt_contains_the_run_canary(
     options = build_options(settings, api, make_run(), make_request())
 
     assert "canary-9f3a7c21" in str(options.system_prompt)
+
+
+def test_cli_gets_no_telemetry_and_writes_no_session_transcript(
+    settings: Settings, api: ClippyJobsApiClient
+) -> None:
+    options = build_options(settings, api, make_run(), make_request())
+
+    assert options.env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] == "1"
+    assert options.env["ANTHROPIC_API_KEY"] == "sk-test"
+    assert options.extra_args == {"no-session-persistence": None}

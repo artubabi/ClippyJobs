@@ -26,3 +26,14 @@ def configure_logging() -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(logging.INFO)
+    # uvicorn installs its own handlers. Route them through the JSON handler instead and drop
+    # the access log (it carries paths of every request).
+    for name in ("uvicorn", "uvicorn.error"):
+        logger = logging.getLogger(name)
+        logger.handlers = []
+        logger.propagate = True
+    access = logging.getLogger("uvicorn.access")
+    access.handlers = []
+    access.propagate = False
+    # The SDK logs str(error) at ERROR, which can carry CLI output.
+    logging.getLogger("claude_agent_sdk").setLevel(logging.CRITICAL)

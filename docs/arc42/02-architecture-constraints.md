@@ -15,7 +15,7 @@
 | Agent: Claude Agent SDK | The agent is built on the Claude Agent SDK (Python) with custom tools, not a single model call. Model: Claude Sonnet. |
 | Logging: Serilog | Logs go to the console and to a daily rolling file with 30-day retention. |
 | Authentication | Separate IdP built on OpenIddict ([ADR-005](adr/ADR-005-openiddict-idp-jwt-roles.md)). Candidates use the careers portal without signing in. |
-| Free packages only | Only NuGet and npm packages that are free for any use under an OSI-approved licence (MIT, Apache-2.0, BSD). No dual-licensed or commercial packages (e.g. QuestPDF, FluentAssertions ≥ 8, commercial versions of MediatR or AutoMapper). Check the licence before adding a package. |
+| Free packages only | Only NuGet, npm and PyPI packages that are free for any use under an OSI-approved licence (MIT, Apache-2.0, BSD). No dual-licensed or commercial packages (e.g. QuestPDF, FluentAssertions ≥ 8, commercial versions of MediatR or AutoMapper). Check the licence before adding a package. Python dependencies are pinned in `pyproject.toml` (runtime) and `uv.lock` (everything, including the dev group). Explicit exceptions: (1) `claude-agent-sdk` is MIT, but its wheel bundles the native Claude Code CLI, which is used under Anthropic's terms, as sanctioned by [ADR-002](adr/ADR-002-agent-python-claude-agent-sdk.md). (2) `certifi` (MPL-2.0) is used unmodified as a transitive dependency of `httpx`, so only file-level copyleft applies. |
 | Containerisation | The whole system runs with `docker compose`. |
 
 ## 2.2 Organisational Constraints

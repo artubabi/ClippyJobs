@@ -39,3 +39,21 @@ async def test_invalidate_forces_a_new_token(mock_api: respx.MockRouter) -> None
     await client.get_token()
 
     assert mock_api.routes[0].call_count == 2
+
+
+async def test_missing_expires_in_uses_a_conservative_lifetime() -> None:
+    now = [0.0]
+    with respx.mock() as router:
+        route = router.post(f"{IDP_URL}/connect/token").mock(
+            return_value=httpx.Response(200, json={"access_token": "tok"})
+        )
+        client = TokenClient(httpx.AsyncClient(), IDP_URL, "agent", "secret", clock=lambda: now[0])
+
+        await client.get_token()
+        now[0] = 200
+        await client.get_token()
+
+        assert route.call_count == 1
+        now[0] = 280
+        await client.get_token()
+        assert route.call_count == 2

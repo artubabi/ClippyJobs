@@ -32,6 +32,8 @@ def effective_limits(settings: Settings, request: RunRequest) -> tuple[int, floa
 def build_options(
     settings: Settings, api: ClippyJobsApiClient, run: RunContext, request: RunRequest
 ) -> ClaudeAgentOptions:
+    if settings.anthropic_api_key is None:
+        raise ValueError("ANTHROPIC_API_KEY is not configured")
     max_turns, max_budget_usd = effective_limits(settings, request)
     return ClaudeAgentOptions(
         model=settings.agent_model,
@@ -45,5 +47,12 @@ def build_options(
         setting_sources=[],
         max_turns=max_turns,
         max_budget_usd=max_budget_usd,
-        env={"ANTHROPIC_API_KEY": settings.anthropic_api_key.get_secret_value()},
+        # The process environment of the service holds no secrets (see main.create), so the
+        # key reaches the CLI only through here.
+        env={
+            "ANTHROPIC_API_KEY": settings.anthropic_api_key.get_secret_value(),
+            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+        },
+        # Transcripts would hold CV text and model output on disk.
+        extra_args={"no-session-persistence": None},
     )

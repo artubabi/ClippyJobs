@@ -7,16 +7,19 @@
 ```mermaid
 flowchart TB
     subgraph host["Developer host (Docker)"]
-        subgraph front["network: frontend"]
+        subgraph def["network: default (host ports, Internet access)"]
             app["app<br/>clippyjobs-app<br/>nginx + Angular<br/>:8080 → 80"]
-        end
-        subgraph back["network: backend (internal)"]
             api["api<br/>clippyjobs-api<br/>:5000 → 8080"]
             idp["idp<br/>clippyjobs-idp<br/>:5001 → 8080"]
-            agent["agent<br/>clippyjobs-agent<br/>isolated, no host port"]
+        end
+        subgraph back["network: backend (internal, no Internet)"]
+            agent["agent<br/>clippyjobs-agent<br/>no host port"]
             mssql[("mssql<br/>mcr.microsoft.com/mssql/server<br/>volume mssql-data<br/>schemas dbo + idp")]
             migr["migrator<br/>clippyjobs-dbmigrator<br/>one-off job"]
             audit["fairness-audit<br/>clippyjobs-fairness-audit<br/>on demand (profile)"]
+        end
+        subgraph eg["network: egress"]
+            agent_e["agent"]
         end
         logs[["volume logs<br/>Serilog files"]]
     end
@@ -28,7 +31,7 @@ flowchart TB
     api --> agent
     agent --> api
     agent --> idp
-    agent --> internet
+    agent_e --> internet
     api --> mssql
     idp --> mssql
     audit --> mssql
@@ -40,12 +43,14 @@ flowchart TB
     migr -.-> logs
 ```
 
+**Networks.** `backend` is `internal: true`: `mssql`, `migrator`, `api`, `idp`, `agent` and `fairness-audit` talk to each other there, and it has no route to the host or the Internet. `api` and `idp` publish host ports and `app` must reach them, so they are also on `default`. `app` is on `default` only, so it cannot reach `agent` or `mssql`. `agent` is on `backend` and on `egress`, the only network that carries its outbound traffic (Anthropic API). Known gap: `app`, `api` and `idp` still have outbound Internet access through `default` ([D8](11-risks-and-technical-debt.md#112-technical-debt-deliberate-simplifications)).
+
 | Service | Image / project | Host port | Notes |
 |---------|-----------------|-----------|-------|
 | `app` | `ClippyJobsApp` (Angular build, nginx) | 8080 | Proxies `/api/` → `api` and `/idp/` → `idp` (prefixes stripped). Has the fixed address `172.29.250.10` in the compose network (subnet `172.29.250.0/24`), because `api` and `idp` trust only this address for `X-Forwarded-For`. |
 | `api` | `ClippyJobs.Api` | 5000 | Starts after `migrator` completes (`depends_on: service_completed_successfully`). Anonymous `GET /health` includes a database check. Also runs the run-timeout background service. Writes Serilog files to the `logs` volume (mounted at `/app/logs`). |
 | `idp` | `ClippyJobs.IdentityProvider.Api` (`Dockerfile.idp`) | 5001 | Separate container. Starts after `migrator`. Uses the `idp` schema through the `clippyjobs_idp` login. Provisions the configured users and clients at start-up. Writes Serilog files to the `logs` volume. |
-| `agent` | `clippyjobs-agent` (`ClippyJobsAgent/`, Python) | – | Listens on 8080 inside the compose network only. Starts after `api` and `idp`. Reachable only on the internal network. The only container with the Anthropic API key and the only one with outbound Internet access. |
+| `agent` | `clippyjobs-agent` (`ClippyJobsAgent/`, Python) | – | Listens on 8080 on the `backend` network only ([networks](#71-infrastructure--docker-compose-local--demo-environment)). Starts after `api` and `idp`. The only container with the Anthropic API key and the only one whose Internet access is intended. Starts even without `ANTHROPIC_API_KEY` or `AGENT_SERVICE_API_KEY`, then in degraded mode ([7.2](#72-configuration-and-secrets)). |
 | `mssql` | MS SQL Server 2022 (container, image pinned to a specific tag) | 1433 (dev only) | Data in the `mssql-data` volume, `sqlcmd` health check |
 | `migrator` | `ClippyJobs.DbMigrator` (`Dockerfile.migrator`) | – | Starts after `mssql` is healthy. Runs the DbUp scripts (Core and `idp` schemas), then the seeder (when `SEED_SYNTHETIC_DATA=true`), and exits. Writes Serilog files to the `logs` volume. |
 | `fairness-audit` | `ClippyJobs.FairnessAudit` | – | `audit` profile: `docker compose run fairness-audit --posting <id> ...` |
@@ -70,11 +75,11 @@ All secrets are passed as environment variables (an `.env` file outside version 
 | `Screening__DailyBudgetUsd`, `Screening__MaxApplicationsPerRun`, `Screening__RunTimeoutMinutes`, `Screening__TimeoutCheckIntervalSeconds` | api | Screening limits and the timeout check interval |
 | `RateLimiting__<Policy>__TokenLimit`, `RateLimiting__<Policy>__TokensPerPeriod`, `RateLimiting__<Policy>__ReplenishmentPeriodSeconds` | api, idp | Token bucket parameters per policy (`PublicSubmissions`, `AgentTools`, `Token`) |
 | `CvLimits__MaxSizeMb`, `CvLimits__MaxPages`, `CvLimits__ParseTimeoutSeconds` | migrator, fairness-audit | PDF limits applied when CVs are registered (defaults 5, 10, 10) |
-| `ANTHROPIC_API_KEY` | agent | Model API key |
+| `ANTHROPIC_API_KEY` | agent | Model API key. Optional for starting the system: when it is missing the agent starts **degraded**, `GET /health` returns `{"status":"ok","model":"unconfigured"}` and `POST /runs` returns `503` with `{"code":"agent.not_configured"}`. The service reads the key at start-up and removes it from its process environment. |
 | `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET` | agent | Client credentials for obtaining a token from the IdP (the same values the IdP provisions) |
 | `CLIPPYJOBS_API_URL`, `IDP_URL` | agent | Addresses of the API (default `http://api:8080`) and the IdP (`http://idp:8080` in compose) |
-| `AGENT_SERVICE_API_KEY` | agent | Key used by the API to authenticate run requests |
-| `AGENT_MAX_TURNS`, `AGENT_MAX_BUDGET_USD` | agent | Run limits, upper bound for the limits of a run request ([5.3](05-building-block-view.md#agent-service-implementation)) |
+| `AGENT_SERVICE_API_KEY` | agent | Key used by the API to authenticate run requests, at least 32 characters (a shorter value stops the agent at start-up). Unset has the same degraded behaviour as a missing model key: runs are refused (`503`), never accepted without a key. |
+| `AGENT_MAX_TURNS`, `AGENT_MAX_BUDGET_USD`, `AGENT_RUN_TIMEOUT_SECONDS` | agent | Run limits and wall-clock limit of one run, upper bound for the limits of a run request ([5.3](05-building-block-view.md#agent-service-implementation)). Defaults in [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits). An empty value counts as unset, so compose passes `${VAR:-}` and the default of the code applies. |
 | `AGENT_MODEL` | agent | Model used for runs, default Claude Sonnet (`claude-sonnet-5-5`) |
 | `SEED_SYNTHETIC_DATA` | migrator | Enables the synthetic data seeder (`false` when unset, `.env.example` sets `true`). Running the migrator again does not duplicate data. |
 
