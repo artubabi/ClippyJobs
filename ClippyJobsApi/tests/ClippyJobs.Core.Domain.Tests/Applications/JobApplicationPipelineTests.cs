@@ -131,6 +131,8 @@ public class JobApplicationPipelineTests
     {
         public static TheoryData<PipelineStage, PipelineStage> Allowed => new()
         {
+            { PipelineStage.New, PipelineStage.Shortlisted },
+            { PipelineStage.Assessed, PipelineStage.Shortlisted },
             { PipelineStage.Shortlisted, PipelineStage.Interviewed },
             { PipelineStage.Interviewed, PipelineStage.Offer },
         };
@@ -153,7 +155,9 @@ public class JobApplicationPipelineTests
         }
 
         private static bool IsAllowedMove(PipelineStage from, PipelineStage to) =>
-            (from, to) is (PipelineStage.Shortlisted, PipelineStage.Interviewed) or (PipelineStage.Interviewed, PipelineStage.Offer);
+            (from, to) is (PipelineStage.New or PipelineStage.Assessed, PipelineStage.Shortlisted)
+                or (PipelineStage.Shortlisted, PipelineStage.Interviewed)
+                or (PipelineStage.Interviewed, PipelineStage.Offer);
 
         [Theory]
         [MemberData(nameof(Allowed))]
