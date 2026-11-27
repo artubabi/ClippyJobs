@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Infrastructure.Auditing;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 
 namespace ClippyJobs.Core.Infrastructure.Tests;
@@ -43,5 +44,30 @@ public class CurrentActorAccessorTests
     public void Agent_role_maps_to_agent()
     {
         Assert.Equal(Actor.Agent, ActorFor(ContextWithRoles("Agent")));
+    }
+
+    private static DefaultHttpContext AnonymousEndpointContext(params string[] roles)
+    {
+        var context = ContextWithRoles(roles);
+        context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new AllowAnonymousAttribute()), "public"));
+        return context;
+    }
+
+    [Theory]
+    [InlineData("Recruiter")]
+    [InlineData("Agent")]
+    [InlineData("Recruiter", "Agent")]
+    public void On_an_anonymous_endpoint_the_actor_is_a_candidate_even_when_a_token_is_sent(params string[] roles)
+    {
+        Assert.Equal(Actor.Candidate, ActorFor(AnonymousEndpointContext(roles)));
+    }
+
+    [Fact]
+    public void On_a_protected_endpoint_the_roles_still_decide()
+    {
+        var context = ContextWithRoles("Recruiter");
+        context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new AuthorizeAttribute()), "private"));
+
+        Assert.Equal(Actor.Recruiter, ActorFor(context));
     }
 }

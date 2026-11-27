@@ -9,8 +9,6 @@ namespace ClippyJobs.Hosting.RateLimiting;
 
 public static class RateLimitingExtensions
 {
-    private const string UnknownClient = "unknown";
-
     public static IServiceCollection AddClientIpTokenBucketPolicies(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -23,7 +21,7 @@ public static class RateLimitingExtensions
             {
                 var settings = ReadSettings(configuration, policy);
                 options.AddPolicy(policy.Name, context => RateLimitPartition.GetTokenBucketLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? UnknownClient,
+                    ClientIpPartition.KeyFor(context.Connection.RemoteIpAddress),
                     _ => new TokenBucketRateLimiterOptions
                     {
                         TokenLimit = settings.TokenLimit,

@@ -6,6 +6,7 @@ using ClippyJobs.Core.Application;
 using ClippyJobs.Core.Infrastructure;
 using ClippyJobs.Core.Infrastructure.Persistence;
 using ClippyJobs.Hosting;
+using ClippyJobs.Hosting.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,11 +17,13 @@ builder.Services.AddClippyJobsInfrastructure(builder.Configuration);
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddClippyJobsAuthentication(builder.Configuration);
+builder.Services.AddClientIpTokenBucketPolicies(builder.Configuration, new RateLimitPolicy(PublicEndpoints.SubmissionsRateLimitPolicy, 5, 1, 720));
 builder.Services.AddHealthChecks().AddDbContextCheck<ClippyJobsDbContext>();
 
 var app = builder.Build();
 
 app.UseClippyJobsHosting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -28,5 +31,6 @@ app.MapGet("/", () => "Hello there!").AllowAnonymous();
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapMe();
 app.MapJobPostings();
+app.MapPublicEndpoints();
 
 app.Run();

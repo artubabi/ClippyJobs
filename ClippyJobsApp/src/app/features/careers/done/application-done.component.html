@@ -1,0 +1,22 @@
+@if (referenceNumber) {
+  <app-sheet>
+    <h1 #heading tabindex="-1">{{ 'careers.done.title' | transloco }}</h1>
+    <p class="lead">
+      @if (postingTitle) {
+        {{ 'careers.done.lead' | transloco: { title: postingTitle } }}
+      } @else {
+        {{ 'careers.done.leadWithoutTitle' | transloco }}
+      }
+    </p>
+
+    <div class="receipt">
+      <p class="label" id="reference-label">{{ 'careers.done.referenceLabel' | transloco }}</p>
+      <p class="reference" aria-labelledby="reference-label">
+        <span>{{ referenceNumber }}</span>
+      </p>
+      <p class="note">{{ 'careers.done.note' | transloco }}</p>
+    </div>
+
+    <a class="button secondary" [routerLink]="listUrl">{{ 'careers.done.back' | transloco }}</a>
+  </app-sheet>
+}

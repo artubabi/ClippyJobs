@@ -1,4 +1,5 @@
 using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Candidates;
 using ClippyJobs.Core.Domain.Jobs;
@@ -29,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IJobPostingRepository, JobPostingRepository>();
         services.AddScoped<ICandidateRepository, CandidateRepository>();
+        services.AddScoped<IApplicationRepository, ApplicationRepository>();
 
         services.Configure<CvLimits>(configuration.GetSection("CvLimits"));
         services.AddSingleton<ICvTextExtractor, PdfCvTextExtractor>();

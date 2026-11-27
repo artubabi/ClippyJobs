@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ClippyJobs.Api\ClippyJobs.Api.csproj" />
     <ProjectReference Include="..\ClippyJobs.TestSupport\ClippyJobs.TestSupport.csproj" />
+    <ProjectReference Include="..\..\src\ClippyJobs.SyntheticData\ClippyJobs.SyntheticData.csproj" />
     <ProjectReference Include="..\..\src\ClippyJobs.DbMigrator\ClippyJobs.DbMigrator.csproj" />
   </ItemGroup>
 

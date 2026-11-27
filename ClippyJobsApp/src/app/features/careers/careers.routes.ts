@@ -9,13 +9,21 @@ export const CAREERS_ROUTES: Routes = [
       {
         path: '',
         loadComponent: () =>
-          import('../../shared/placeholder-page/placeholder-page.component').then(
-            (m) => m.PlaceholderPageComponent,
-          ),
-        data: {
-          titleKey: 'careers.nav.openPositions',
-          descriptionKey: 'placeholders.openPositions',
-        },
+          import('./list/careers-list.component').then((m) => m.CareersListComponent),
+      },
+      {
+        path: ':id',
+        loadComponent: () =>
+          import('./detail/posting-detail.component').then((m) => m.PostingDetailComponent),
+      },
+      {
+        path: ':id/apply',
+        loadComponent: () => import('./apply/apply.component').then((m) => m.ApplyComponent),
+      },
+      {
+        path: ':id/apply/done',
+        loadComponent: () =>
+          import('./done/application-done.component').then((m) => m.ApplicationDoneComponent),
       },
     ],
   },

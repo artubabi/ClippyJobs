@@ -1,0 +1,60 @@
+<a class="back-link" [routerLink]="backUrl()">{{ 'careers.apply.back' | transloco }}</a>
+
+<app-sheet>
+  @if (posting(); as current) {
+    <h1>{{ 'careers.apply.title' | transloco: { title: current.title } }}</h1>
+    <p class="intro">{{ 'careers.apply.intro' | transloco }}</p>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="field" [class.invalid]="submitted() && form.controls.cvName.invalid">
+        <label for="cv-name">{{ 'careers.apply.cvLabel' | transloco }}</label>
+        <select
+          id="cv-name"
+          formControlName="cvName"
+          aria-describedby="cv-hint cv-error"
+          [attr.aria-invalid]="submitted() && form.controls.cvName.invalid"
+        >
+          <option value="" disabled>{{ 'careers.apply.cvPlaceholder' | transloco }}</option>
+          @for (cv of cvs(); track cv.cvName) {
+            <option [value]="cv.cvName">{{ cv.cvName }}</option>
+          }
+        </select>
+        <p id="cv-hint" class="hint">{{ 'careers.apply.cvHint' | transloco }}</p>
+        <p
+          id="cv-error"
+          class="field-error"
+          [hidden]="!(submitted() && form.controls.cvName.invalid)"
+        >
+          {{ 'validation.required' | transloco }}
+        </p>
+      </div>
+
+      <div class="form-error" role="alert">
+        @if (error(); as current) {
+          <p>{{ current.key | transloco }}</p>
+          @if (current.correlationId) {
+            <p class="reference">
+              {{ 'common.correlationId' | transloco: { id: current.correlationId } }}
+            </p>
+          }
+        }
+      </div>
+
+      <button type="submit" class="button" [disabled]="submitting()">
+        {{ (submitting() ? 'careers.apply.submitting' : 'careers.apply.submit') | transloco }}
+      </button>
+    </form>
+  } @else if (notAvailable()) {
+    <h1>{{ 'careers.detail.notAvailableTitle' | transloco }}</h1>
+    <p>{{ 'careers.detail.notAvailableText' | transloco }}</p>
+  } @else if (loadFailed()) {
+    <div class="load-failed">
+      <p>{{ 'careers.apply.loadFailed' | transloco }}</p>
+      <button type="button" class="button secondary" (click)="retry()">
+        {{ 'careers.apply.retry' | transloco }}
+      </button>
+    </div>
+  } @else {
+    <p class="loading" aria-live="polite">{{ 'careers.detail.loading' | transloco }}</p>
+  }
+</app-sheet>

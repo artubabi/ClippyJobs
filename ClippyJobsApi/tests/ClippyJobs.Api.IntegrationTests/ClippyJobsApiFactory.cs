@@ -37,6 +37,7 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:ClippyJobs", Database.ConnectionString);
+        builder.UseSetting("RateLimiting:PublicSubmissions:TokenLimit", "1000");
         builder.UseSetting("Jwt:Authority", TestTokens.Issuer);
         builder.UseSetting("Jwt:Audience", TestTokens.Audience);
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "api-.log"));

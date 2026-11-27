@@ -1,0 +1,48 @@
+<a class="back-link" [routerLink]="listUrl">{{ 'careers.detail.back' | transloco }}</a>
+
+<app-sheet>
+  <div aria-live="polite">
+    @if (posting(); as current) {
+      <article>
+        <h1>{{ current.title }}</h1>
+        <p class="description">{{ current.description }}</p>
+
+        @if (mandatory().length > 0) {
+          <section>
+            <h2>{{ 'careers.detail.mustHave' | transloco }}</h2>
+            <ul>
+              @for (requirement of mandatory(); track $index) {
+                <li>{{ requirement.description }}</li>
+              }
+            </ul>
+          </section>
+        }
+
+        @if (niceToHave().length > 0) {
+          <section>
+            <h2>{{ 'careers.detail.niceToHave' | transloco }}</h2>
+            <ul>
+              @for (requirement of niceToHave(); track $index) {
+                <li>{{ requirement.description }}</li>
+              }
+            </ul>
+          </section>
+        }
+
+        <a class="button" [routerLink]="applyLink(current.id)">
+          {{ 'careers.detail.apply' | transloco }}
+        </a>
+      </article>
+    } @else if (unavailable()) {
+      <div class="unavailable">
+        <h1>{{ 'careers.detail.notAvailableTitle' | transloco }}</h1>
+        <p>{{ 'careers.detail.notAvailableText' | transloco }}</p>
+        <a class="button secondary" [routerLink]="listUrl">
+          {{ 'careers.detail.back' | transloco }}
+        </a>
+      </div>
+    } @else {
+      <p class="loading">{{ 'careers.detail.loading' | transloco }}</p>
+    }
+  </div>
+</app-sheet>

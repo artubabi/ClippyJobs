@@ -16,6 +16,44 @@
     "nav": {
       "label": "Careers",
       "openPositions": "Open positions"
+    },
+    "list": {
+      "title": "Open positions",
+      "intro": "Pick a role to read what we are looking for, then apply with one of the demo CVs.",
+      "loading": "Loading positions…",
+      "loadFailed": "The open positions could not be loaded.",
+      "retry": "Try again",
+      "emptyTitle": "No open positions right now",
+      "emptyText": "New roles appear here as soon as they are published. Check back soon."
+    },
+    "detail": {
+      "back": "All open positions",
+      "mustHave": "Must have",
+      "niceToHave": "Nice to have",
+      "apply": "Apply for this position",
+      "loading": "Loading position…",
+      "notAvailableTitle": "This position is not available",
+      "notAvailableText": "It may have been closed. See the positions that are open now."
+    },
+    "apply": {
+      "back": "Back to the position",
+      "title": "Apply for {{ title }}",
+      "intro": "This is a demo, so you do not upload a file or share personal data. Choose one of the prepared CVs and the application is sent with it.",
+      "cvLabel": "CV",
+      "cvPlaceholder": "Select a CV",
+      "cvHint": "The name shows the role and how well the profile fits it, for example backend-strong-01.",
+      "submit": "Send application",
+      "submitting": "Sending…",
+      "loadFailed": "The CVs could not be loaded.",
+      "retry": "Try again"
+    },
+    "done": {
+      "title": "Application sent",
+      "lead": "Your application for {{ title }} has been received.",
+      "leadWithoutTitle": "Your application has been received.",
+      "referenceLabel": "Reference number",
+      "note": "Quote this number if you have a question about your application.",
+      "back": "Back to open positions"
     }
   },
   "recruiter": {
@@ -45,7 +83,6 @@
     "backToCareers": "Back to open positions"
   },
   "placeholders": {
-    "openPositions": "Jobs that accept applications will be listed here.",
     "dashboard": "Postings, candidates and screening results will come together here.",
     "jobPostings": "Write, edit and publish job postings.",
     "pipeline": "Follow every application from first contact to decision.",
@@ -83,7 +120,12 @@
       "timeout": "The PDF took too long to process",
       "no_text_layer": "The PDF contains no readable text",
       "not_sanitised": "The CV has not been processed yet",
-      "already_sanitised": "The CV has already been processed"
+      "already_sanitised": "The CV has already been processed",
+      "not_found": "This CV is not available. Choose another one."
+    },
+    "application": {
+      "already_submitted": "You have already applied for this position with this CV. Choose another CV or another position.",
+      "posting_not_published": "This position no longer accepts applications."
     }
   },
   "jobPostings": {
