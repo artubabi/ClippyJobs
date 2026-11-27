@@ -31,6 +31,7 @@ app.MapGet("/", () => "Hello there!").AllowAnonymous();
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapMe();
 app.MapJobPostings();
+app.MapPipeline();
 app.MapPublicEndpoints();
 
 app.Run();

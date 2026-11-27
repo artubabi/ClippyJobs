@@ -31,6 +31,8 @@ public static class DependencyInjection
         services.AddScoped<IJobPostingRepository, JobPostingRepository>();
         services.AddScoped<ICandidateRepository, CandidateRepository>();
         services.AddScoped<IApplicationRepository, ApplicationRepository>();
+        services.AddScoped<IPipelineReader, PipelineReader>();
+        services.AddScoped<IAuditTrailReader, AuditTrailReader>();
 
         services.Configure<CvLimits>(configuration.GetSection("CvLimits"));
         services.AddSingleton<ICvTextExtractor, PdfCvTextExtractor>();
