@@ -1,0 +1,72 @@
+<app-sheet>
+  <div class="heading">
+    <h1>{{ 'fairness.list.title' | transloco }}</h1>
+    <p class="lead">{{ 'fairness.list.lead' | transloco }}</p>
+  </div>
+
+  <div aria-live="polite">
+    @if (audits(); as items) {
+      @if (items.length > 0) {
+        <table>
+          <caption class="visually-hidden">
+            {{
+              'fairness.list.title' | transloco
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'fairness.list.columnPosting' | transloco }}</th>
+              <th scope="col" class="created">{{ 'fairness.list.columnDate' | transloco }}</th>
+              <th scope="col">{{ 'fairness.list.columnStatus' | transloco }}</th>
+              <th scope="col">{{ 'fairness.list.columnAlarm' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (audit of items; track audit.id) {
+              <tr>
+                <th scope="row">
+                  <a [routerLink]="url(audit)">{{ audit.postingTitle }}</a>
+                  <span class="scope">
+                    {{
+                      'fairness.list.scope'
+                        | transloco
+                          : { pairs: audit.pairsPerAttribute, repetitions: audit.repetitions }
+                    }}
+                  </span>
+                </th>
+                <td class="created">{{ date(audit.createdAt) }}</td>
+                <td [class]="'status status-' + audit.status.toLowerCase()">
+                  {{ 'fairness.status.' + audit.status | transloco }}
+                </td>
+                <td>
+                  @if (audit.status === 'Running' || audit.status === 'Failed') {
+                    <span class="alarm alarm-none">{{ 'fairness.alarm.pending' | transloco }}</span>
+                  } @else if (audit.hasAlarm) {
+                    <span class="alarm alarm-yes">{{ 'fairness.alarm.yes' | transloco }}</span>
+                  } @else {
+                    <span class="alarm alarm-none">{{ 'fairness.alarm.no' | transloco }}</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <div class="empty">
+          <p class="empty-title">{{ 'fairness.list.emptyTitle' | transloco }}</p>
+          <p>{{ 'fairness.list.emptyText' | transloco }}</p>
+          <code>{{ 'fairness.list.emptyCommand' | transloco }}</code>
+        </div>
+      }
+    } @else if (failed()) {
+      <div class="empty">
+        <p>{{ 'fairness.loadFailed' | transloco }}</p>
+        <button type="button" class="button secondary" (click)="load()">
+          {{ 'fairness.retry' | transloco }}
+        </button>
+      </div>
+    } @else {
+      <p class="loading">{{ 'fairness.loading' | transloco }}</p>
+    }
+  </div>
+</app-sheet>

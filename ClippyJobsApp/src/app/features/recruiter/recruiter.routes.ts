@@ -39,11 +39,10 @@ export const RECRUITER_ROUTES: Routes = [
         path: 'screening',
         loadChildren: () => import('./screening/screening.routes').then((m) => m.SCREENING_ROUTES),
       },
-      placeholderRoute(
-        'fairness-audits',
-        'recruiter.nav.fairnessAudits',
-        'placeholders.fairnessAudits',
-      ),
+      {
+        path: 'fairness-audits',
+        loadChildren: () => import('./fairness/fairness.routes').then((m) => m.FAIRNESS_ROUTES),
+      },
     ],
   },
 ];

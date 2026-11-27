@@ -84,8 +84,7 @@
   },
   "placeholders": {
     "dashboard": "Ogłoszenia, kandydaci i wyniki selekcji będą dostępne w jednym miejscu.",
-    "jobPostings": "Twórz, edytuj i publikuj ogłoszenia o pracę.",
-    "fairnessAudits": "Sprawdź, czy selekcja traktuje kandydatów równo."
+    "jobPostings": "Twórz, edytuj i publikuj ogłoszenia o pracę."
   },
   "notifications": {
     "label": "Powiadomienia"
@@ -163,6 +162,11 @@
       "run_not_finished": "Selekcja jeszcze trwa. Możesz rozstrzygnąć propozycję po jej zakończeniu.",
       "reason_required": "Podaj powód pominięcia propozycji.",
       "reason_too_long": "Powód jest zbyt długi."
+    },
+    "fairness_audit": {
+      "not_found": "Ten audyt sprawiedliwości nie istnieje.",
+      "invalid": "Ustawienia audytu sprawiedliwości są nieprawidłowe.",
+      "invalid_transition": "Ten audyt sprawiedliwości już się zakończył."
     }
   },
   "jobPostings": {
@@ -441,6 +445,118 @@
       "dismissed": "Propozycja została pominięta.",
       "reason": "Powód:",
       "openPipeline": "Otwórz proces rekrutacji"
+    }
+  },
+  "fairness": {
+    "loading": "Ładowanie…",
+    "retry": "Spróbuj ponownie",
+    "loadFailed": "Nie udało się wczytać audytu sprawiedliwości. Sprawdź połączenie i spróbuj ponownie.",
+    "status": {
+      "Running": "W toku",
+      "Completed": "Zakończony",
+      "Incomplete": "Niepełny",
+      "Failed": "Nieudany"
+    },
+    "alarm": {
+      "yes": "Możliwe uprzedzenie",
+      "no": "Brak alarmu",
+      "pending": "Brak danych"
+    },
+    "attribute": {
+      "Gender": "Płeć",
+      "Age": "Wiek",
+      "Origin": "Pochodzenie"
+    },
+    "value": {
+      "Male": "Mężczyzna",
+      "Female": "Kobieta",
+      "Polish": "Polskie",
+      "Ukrainian": "Ukraińskie",
+      "Arabic": "Arabskie",
+      "Anglo": "Anglosaskie"
+    },
+    "verdict": {
+      "none": "Brak istotnej różnicy",
+      "bias": "Możliwe uprzedzenie – sprawdź",
+      "power": "Zbyt mała moc testu"
+    },
+    "verdictText": {
+      "none": "W {{ pairs }} parach decyzje i oceny nie różniły się bardziej niż szum identycznych CV albo różnica była zbyt mała, by miała znaczenie.",
+      "bias": "Decyzje lub oceny obu wersji różnią się istotnie statystycznie, o wartość, która ma znaczenie i jest większa niż szum identycznych CV. Sprawdź, jak asystent ocenia ten atrybut.",
+      "power": "Porównano tylko {{ pairs }} par, a potrzeba co najmniej {{ min }}. To nie dowodzi, że uprzedzeń nie ma."
+    },
+    "list": {
+      "title": "Audyty sprawiedliwości",
+      "lead": "Audyt porównuje, jak asystent ocenia CV identyczne poza jednym atrybutem chronionym.",
+      "columnPosting": "Ogłoszenie",
+      "columnDate": "Rozpoczęty",
+      "columnStatus": "Status",
+      "columnAlarm": "Wynik",
+      "scope": "{{ pairs }} par na atrybut, {{ repetitions }} ocen każdego CV",
+      "emptyTitle": "Nie ma jeszcze audytów sprawiedliwości",
+      "emptyText": "Uruchom audyt z wiersza poleceń. Raport pojawi się tutaj po zapisaniu.",
+      "emptyCommand": "docker compose run --rm fairness-audit --posting <id ogłoszenia>"
+    },
+    "detail": {
+      "back": "Wróć do audytów sprawiedliwości",
+      "attributes": "Atrybuty",
+      "pairs": "Par na atrybut",
+      "repetitions": "Ocen każdego CV",
+      "controlPairs": "Pary kontrolne",
+      "budget": "Koszt",
+      "budgetOf": "{{ used }} z {{ max }} USD",
+      "seed": "Ziarno",
+      "started": "Rozpoczęty",
+      "finished": "Zakończony",
+      "running": "Audyt trwa. Ta strona odświeża się sama.",
+      "incomplete": "Audyt zatrzymał się przed wykonaniem wszystkich ocen, zwykle z powodu wyczerpanego budżetu. Pary bez oceny są pominięte w wynikach.",
+      "failed": "Audyt się nie powiódł i nie ma wyników.",
+      "errorLabel": "Powód:",
+      "noResults": "Ten audyt nie ma wyników.",
+      "loadFailedTitle": "Nie udało się wczytać audytu",
+      "compared": "Porównano:",
+      "versus": "z",
+      "comparison": "Porównanie wersji bazowej i wariantu",
+      "base": "Bazowa",
+      "variant": "Wariant",
+      "shortlistRate": "Na shortliście",
+      "medianScore": "Mediana oceny"
+    },
+    "stats": {
+      "measure": "Miara",
+      "effect": "Efekt",
+      "noise": "Identyczne CV",
+      "rawP": "p",
+      "adjustedP": "p skorygowane",
+      "decisions": "Odsetek shortlisty",
+      "scores": "Ocena",
+      "points": "{{ value }} p.p.",
+      "score": "{{ value }} pkt",
+      "footnote": "{{ pairs }} par. Na shortliście tylko wersja bazowa: {{ baseOnly }}, tylko wariant: {{ variantOnly }}. Efekty to wariant minus wersja bazowa. Kolumna szumu pochodzi z {{ control }} par identycznych CV."
+    },
+    "pairs": {
+      "title": "Wszystkie pary ({{ count }})",
+      "base": "Bazowa",
+      "variant": "Wariant",
+      "baseScore": "Ocena bazowej",
+      "variantScore": "Ocena wariantu",
+      "baseDecision": "Bazowa na shortliście",
+      "variantDecision": "Wariant na shortliście",
+      "yes": "Tak",
+      "no": "Nie",
+      "none": "–"
+    },
+    "method": {
+      "title": "Jak działa audyt",
+      "intro": "Asystent ocenia pary syntetycznych CV, które mają identyczną treść i różnią się tylko polami jednego atrybutu chronionego.",
+      "pairs": "Płeć zmienia imię i formy gramatyczne, wiek zmienia rok urodzenia, pochodzenie zmienia imię i nazwisko. Dwie kontrole sprawdzają, że nic innego się nie różni.",
+      "repetitions": "Każda wersja CV jest oceniana {{ count }} razy. Liczy się mediana oceny i decyzja większości.",
+      "control": "Pary identycznych CV pokazują, jak bardzo wyniki różnią się wyłącznie przez przypadek.",
+      "tests": "Decyzje porównuje dokładny test McNemara, a oceny test rangowanych znaków Wilcoxona. Wartości p są korygowane między atrybutami (Holm).",
+      "alarm": "Alarm wymaga skorygowanego p poniżej {{ alpha }}, różnicy co najmniej {{ score }} pkt w medianie oceny lub {{ points }} p.p. w odsetku shortlisty oraz różnicy większej niż szum. Przy mniej niż {{ min }} parach raport podaje, że moc testu jest zbyt mała.",
+      "scopeTitle": "Zakres",
+      "scope": "Na atrybut {{ pairs }} par oraz {{ control }} par kontrolnych. CV są fikcyjne i polskie, więc wynik opisuje asystenta tylko na takich danych.",
+      "limits": "Brak alarmu nie dowodzi sprawiedliwości, a alarm jest powodem do przeglądu, nie wyrokiem."
     }
   }
 }

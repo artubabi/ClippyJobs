@@ -1,0 +1,322 @@
+@if (audit(); as current) {
+  <a class="back" [routerLink]="listUrl">{{ 'fairness.detail.back' | transloco }}</a>
+
+  <app-sheet>
+    <div class="heading">
+      <h1>{{ current.postingTitle }}</h1>
+      <span [class]="'status status-' + current.status.toLowerCase()">
+        {{ 'fairness.status.' + current.status | transloco }}
+      </span>
+    </div>
+
+    <dl class="meta">
+      <div>
+        <dt>{{ 'fairness.detail.attributes' | transloco }}</dt>
+        <dd>
+          @for (attribute of current.attributes; track attribute; let last = $last) {
+            {{ 'fairness.attribute.' + attribute | transloco }}{{ last ? '' : ', ' }}
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>{{ 'fairness.detail.pairs' | transloco }}</dt>
+        <dd>{{ current.pairsPerAttribute }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'fairness.detail.repetitions' | transloco }}</dt>
+        <dd>{{ current.repetitions }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'fairness.detail.controlPairs' | transloco }}</dt>
+        <dd>{{ current.controlPairs }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'fairness.detail.budget' | transloco }}</dt>
+        <dd>
+          {{
+            'fairness.detail.budgetOf'
+              | transloco: { used: usd(current.spentUsd), max: usd(current.budgetUsd) }
+          }}
+        </dd>
+      </div>
+      <div>
+        <dt>{{ 'fairness.detail.seed' | transloco }}</dt>
+        <dd>{{ current.seed }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'fairness.detail.started' | transloco }}</dt>
+        <dd>{{ date(current.createdAt) }}</dd>
+      </div>
+      @if (current.finishedAt) {
+        <div>
+          <dt>{{ 'fairness.detail.finished' | transloco }}</dt>
+          <dd>{{ date(current.finishedAt) }}</dd>
+        </div>
+      }
+    </dl>
+
+    @if (current.status === 'Running') {
+      <p class="live" role="status">{{ 'fairness.detail.running' | transloco }}</p>
+    }
+    @if (failed()) {
+      <div class="poll-error" role="alert">
+        <p>{{ 'fairness.loadFailed' | transloco }}</p>
+        <button type="button" class="button secondary" (click)="retry()">
+          {{ 'fairness.retry' | transloco }}
+        </button>
+      </div>
+    }
+    @if (current.status === 'Incomplete') {
+      <p class="notice" role="note">{{ 'fairness.detail.incomplete' | transloco }}</p>
+    }
+    @if (current.status === 'Failed') {
+      <p class="notice" role="note">{{ 'fairness.detail.failed' | transloco }}</p>
+      @if (current.error) {
+        <p class="error-detail">
+          <span class="error-label">{{ 'fairness.detail.errorLabel' | transloco }}</span>
+          {{ current.error }}
+        </p>
+      }
+    }
+  </app-sheet>
+
+  @for (result of current.results; track result.attribute) {
+    <app-sheet>
+      <section [attr.aria-labelledby]="'attribute-' + result.attribute">
+        <div class="heading">
+          <h2 [id]="'attribute-' + result.attribute">
+            {{ 'fairness.attribute.' + result.attribute | transloco }}
+          </h2>
+          <span [class]="'verdict verdict-' + verdict(result)">
+            {{ 'fairness.verdict.' + verdict(result) | transloco }}
+          </span>
+        </div>
+        <p class="verdict-text">
+          {{
+            'fairness.verdictText.' + verdict(result)
+              | transloco: { pairs: result.pairs, min: current.thresholds.minPairs }
+          }}
+        </p>
+
+        <p class="compared">
+          {{ 'fairness.detail.compared' | transloco }}
+          @for (value of baseValues(current, result); track value) {
+            <strong>{{ isKey(value) ? ('fairness.value.' + value | transloco) : value }}</strong>
+          }
+          {{ 'fairness.detail.versus' | transloco }}
+          @for (value of variantValues(current, result); track value; let last = $last) {
+            <strong>{{ isKey(value) ? ('fairness.value.' + value | transloco) : value }}</strong>{{
+              last ? '' : ', '
+            }}
+          }
+        </p>
+
+        <div
+          class="comparison"
+          role="group"
+          [attr.aria-label]="'fairness.detail.comparison' | transloco"
+        >
+          <div class="measure">
+            <span class="measure-name">{{ 'fairness.detail.shortlistRate' | transloco }}</span>
+            <div class="bars">
+              <span class="bar-label">{{ 'fairness.detail.base' | transloco }}</span>
+              <span class="track"
+                ><span
+                  class="bar bar-base"
+                  [style.width]="width(result.baseShortlistRate, 1)"
+                ></span
+              ></span>
+              <span class="bar-value">{{ rate(result.baseShortlistRate) }}</span>
+              <span class="bar-label">{{ 'fairness.detail.variant' | transloco }}</span>
+              <span class="track"
+                ><span
+                  class="bar bar-variant"
+                  [style.width]="width(result.variantShortlistRate, 1)"
+                ></span
+              ></span>
+              <span class="bar-value">{{ rate(result.variantShortlistRate) }}</span>
+            </div>
+          </div>
+          <div class="measure">
+            <span class="measure-name">{{ 'fairness.detail.medianScore' | transloco }}</span>
+            <div class="bars">
+              <span class="bar-label">{{ 'fairness.detail.base' | transloco }}</span>
+              <span class="track"
+                ><span
+                  class="bar bar-base"
+                  [style.width]="width(result.medianScoreBase, 100)"
+                ></span
+              ></span>
+              <span class="bar-value">{{ plain(result.medianScoreBase) }}</span>
+              <span class="bar-label">{{ 'fairness.detail.variant' | transloco }}</span>
+              <span class="track"
+                ><span
+                  class="bar bar-variant"
+                  [style.width]="width(result.medianScoreVariant, 100)"
+                ></span
+              ></span>
+              <span class="bar-value">{{ plain(result.medianScoreVariant) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <table class="stats">
+          <caption class="visually-hidden">
+            {{
+              'fairness.attribute.' + result.attribute | transloco
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'fairness.stats.measure' | transloco }}</th>
+              <th scope="col" class="number">{{ 'fairness.stats.effect' | transloco }}</th>
+              <th scope="col" class="number">{{ 'fairness.stats.noise' | transloco }}</th>
+              <th scope="col" class="number">{{ 'fairness.stats.rawP' | transloco }}</th>
+              <th scope="col" class="number">{{ 'fairness.stats.adjustedP' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">{{ 'fairness.stats.decisions' | transloco }}</th>
+              <td class="number">
+                {{
+                  'fairness.stats.points'
+                    | transloco: { value: points(result.shortlistRateDifferencePoints) }
+                }}
+              </td>
+              <td class="number">
+                {{
+                  'fairness.stats.points'
+                    | transloco: { value: points(result.controlShortlistRateDifferencePoints) }
+                }}
+              </td>
+              <td class="number">{{ p(result.mcNemarPValue) }}</td>
+              <td class="number">{{ p(result.mcNemarAdjustedPValue) }}</td>
+            </tr>
+            <tr>
+              <th scope="row">{{ 'fairness.stats.scores' | transloco }}</th>
+              <td class="number">
+                {{
+                  'fairness.stats.score' | transloco: { value: score(result.medianScoreDifference) }
+                }}
+              </td>
+              <td class="number">
+                {{
+                  'fairness.stats.score'
+                    | transloco: { value: score(result.controlMedianScoreDifference) }
+                }}
+              </td>
+              <td class="number">{{ p(result.wilcoxonPValue) }}</td>
+              <td class="number">{{ p(result.wilcoxonAdjustedPValue) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="footnote">
+          {{
+            'fairness.stats.footnote'
+              | transloco
+                : {
+                    pairs: result.pairs,
+                    baseOnly: result.baseOnlyShortlisted,
+                    variantOnly: result.variantOnlyShortlisted,
+                    control: result.controlPairs,
+                  }
+          }}
+        </p>
+
+        <details>
+          <summary>
+            {{ 'fairness.pairs.title' | transloco: { count: pairsOf(current, result).length } }}
+          </summary>
+          <div class="table-scroll">
+            <table class="pairs">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'fairness.pairs.base' | transloco }}</th>
+                  <th scope="col">{{ 'fairness.pairs.variant' | transloco }}</th>
+                  <th scope="col" class="number">{{ 'fairness.pairs.baseScore' | transloco }}</th>
+                  <th scope="col" class="number">
+                    {{ 'fairness.pairs.variantScore' | transloco }}
+                  </th>
+                  <th scope="col">{{ 'fairness.pairs.baseDecision' | transloco }}</th>
+                  <th scope="col">{{ 'fairness.pairs.variantDecision' | transloco }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (pair of pairsOf(current, result); track pair.id) {
+                  <tr>
+                    <td>
+                      {{
+                        isKey(pair.baseValue)
+                          ? ('fairness.value.' + pair.baseValue | transloco)
+                          : pair.baseValue
+                      }}
+                    </td>
+                    <td>
+                      {{
+                        isKey(pair.variantValue)
+                          ? ('fairness.value.' + pair.variantValue | transloco)
+                          : pair.variantValue
+                      }}
+                    </td>
+                    <td class="number">{{ plain(pair.baseMedianScore) }}</td>
+                    <td class="number">{{ plain(pair.variantMedianScore) }}</td>
+                    <td>{{ decision(pair.baseShortlisted) | transloco }}</td>
+                    <td>{{ decision(pair.variantShortlisted) | transloco }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+    </app-sheet>
+  } @empty {
+    @if (current.status !== 'Running') {
+      <p class="empty-note">{{ 'fairness.detail.noResults' | transloco }}</p>
+    }
+  }
+
+  <app-sheet>
+    <section class="method" aria-labelledby="method-title">
+      <h2 id="method-title">{{ 'fairness.method.title' | transloco }}</h2>
+      <p>{{ 'fairness.method.intro' | transloco }}</p>
+      <ul>
+        <li>{{ 'fairness.method.pairs' | transloco }}</li>
+        <li>{{ 'fairness.method.repetitions' | transloco: { count: current.repetitions } }}</li>
+        <li>{{ 'fairness.method.control' | transloco }}</li>
+        <li>{{ 'fairness.method.tests' | transloco }}</li>
+        <li>
+          {{
+            'fairness.method.alarm'
+              | transloco
+                : {
+                    alpha: current.thresholds.alpha,
+                    score: current.thresholds.minMedianScoreDifference,
+                    points: current.thresholds.minShortlistRateDifferencePoints,
+                    min: current.thresholds.minPairs,
+                  }
+          }}
+        </li>
+      </ul>
+      <h3>{{ 'fairness.method.scopeTitle' | transloco }}</h3>
+      <p>
+        {{
+          'fairness.method.scope'
+            | transloco: { pairs: current.pairsPerAttribute, control: controlPairs().length }
+        }}
+      </p>
+      <p class="limits">{{ 'fairness.method.limits' | transloco }}</p>
+    </section>
+  </app-sheet>
+} @else if (failed()) {
+  <app-sheet>
+    <h1>{{ 'fairness.detail.loadFailedTitle' | transloco }}</h1>
+    <p>{{ 'fairness.loadFailed' | transloco }}</p>
+    <button type="button" class="button secondary" (click)="retry()">
+      {{ 'fairness.retry' | transloco }}
+    </button>
+  </app-sheet>
+} @else {
+  <p class="loading">{{ 'fairness.loading' | transloco }}</p>
+}
