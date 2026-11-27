@@ -85,7 +85,6 @@
   "placeholders": {
     "dashboard": "Postings, candidates and screening results will come together here.",
     "jobPostings": "Write, edit and publish job postings.",
-    "screening": "Let the assistant assess CVs, then review its shortlist.",
     "fairnessAudits": "Check whether screening treats candidates equally."
   },
   "notifications": {
@@ -144,7 +143,11 @@
       "proposal_not_allowed": "This run does not take a shortlist proposal.",
       "proposal_exists": "This run already has a shortlist proposal.",
       "completion_invalid": "The completion report is invalid.",
-      "changed_concurrently": "This screening run was changed by someone else. Reload and try again."
+      "changed_concurrently": "This screening run was changed by someone else. Reload and try again.",
+      "invalid_count": "Choose a number of CVs that is within the limits and no more than the new applications available.",
+      "daily_budget_exceeded": "The daily screening budget is used up. Try again tomorrow or ask an administrator to raise it.",
+      "nothing_to_screen": "There are no new applications to screen for this posting.",
+      "agent_unavailable": "The screening assistant is not available right now (it may not be configured). Nothing was assessed, so try again later."
     },
     "assessment": {
       "invalid": "The assessment is invalid."
@@ -268,7 +271,9 @@
       }
     },
     "card": {
-      "open": "Open application {{ reference }}"
+      "open": "Open application {{ reference }}",
+      "assessment": "Latest assessment: score {{ score }}, {{ recommendation }}",
+      "review": "Needs human review"
     },
     "actions": {
       "shortlist": "Shortlist",
@@ -306,6 +311,91 @@
     "history": {
       "created": "Application submitted",
       "stageChanged": "Moved from {{ from }} to {{ to }}"
+    }
+  },
+  "screening": {
+    "title": "Screening",
+    "postingLabel": "Job posting",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "noPostingsTitle": "No postings to screen yet",
+    "noPostingsText": "Publish a posting and wait for applications, then let the assistant assess the CVs.",
+    "status": {
+      "Pending": "Starting",
+      "Running": "Running",
+      "Completed": "Completed",
+      "LimitExceeded": "Stopped at the limit",
+      "Failed": "Failed",
+      "TimedOut": "Timed out"
+    },
+    "recommendation": {
+      "Shortlist": "Recommend shortlisting",
+      "Hold": "Hold",
+      "NotRecommended": "Not recommended"
+    },
+    "level": {
+      "Met": "Met",
+      "Partial": "Partly met",
+      "NotMet": "Not met"
+    },
+    "panel": {
+      "title": "Screen CVs",
+      "none": "No new applications are waiting. Applications that arrive later can be screened here.",
+      "waiting": "Applications waiting for a first assessment: {{ count }}",
+      "countLabel": "How many CVs to screen",
+      "countHint": "The oldest applications go first. Enter 1 to {{ max }}.",
+      "countInvalid": "Enter a whole number from 1 to {{ max }}.",
+      "start": "Start screening",
+      "starting": "Starting…",
+      "loadFailed": "The screening details could not be loaded."
+    },
+    "history": {
+      "title": "Earlier runs",
+      "empty": "No screening runs yet.",
+      "open": "Open run",
+      "assessed": "{{ done }} of {{ total }} assessed"
+    },
+    "run": {
+      "title": "Screening run",
+      "back": "Back to the posting",
+      "loadFailedTitle": "The run could not be loaded",
+      "loadFailed": "Check your connection and try again.",
+      "progress": "Assessed {{ done }} of {{ total }} CVs",
+      "updating": "Updating every few seconds…",
+      "turns": "Turns",
+      "of": "{{ used }} of {{ max }}",
+      "cost": "Cost",
+      "costOf": "{{ used }} of {{ max }} USD",
+      "created": "Created",
+      "finished": "Finished",
+      "errorLabel": "Reported error:",
+      "notice": {
+        "LimitExceeded": "The run reached its turn or cost limit. The assessments below are partial.",
+        "Failed": "The run failed. Assessments made before the failure are kept.",
+        "TimedOut": "The assistant did not finish in time. Assessments made so far are kept."
+      },
+      "assessments": "Assessments",
+      "noAssessments": "No assessments yet."
+    },
+    "proposal": {
+      "title": "Shortlist proposal",
+      "empty": "The assistant proposed no candidates.",
+      "status": {
+        "PendingReview": "Waiting for your review",
+        "Accepted": "Accepted",
+        "Dismissed": "Dismissed"
+      }
+    },
+    "assessment": {
+      "score": "Score",
+      "humanReview": "Needs human review",
+      "rationale": "Rationale",
+      "evidence": "Evidence per requirement",
+      "requirement": "Requirement",
+      "level": "Level",
+      "quote": "Quote from the CV",
+      "unknownRequirement": "Requirement no longer available",
+      "open": "Open application {{ reference }}"
     }
   }
 }

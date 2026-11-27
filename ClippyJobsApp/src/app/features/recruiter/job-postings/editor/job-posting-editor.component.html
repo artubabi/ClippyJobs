@@ -223,4 +223,10 @@
       }
     </section>
   </app-sheet>
+
+  @if (current && current.status !== 'Draft') {
+    <app-sheet>
+      <app-screening-panel [postingId]="current.id" />
+    </app-sheet>
+  }
 }
