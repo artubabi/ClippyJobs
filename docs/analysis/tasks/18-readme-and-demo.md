@@ -37,9 +37,9 @@ A new team member can run the whole system from scratch following the README, an
 5. Fresh-clone test: clone into an empty folder, follow the README literally, record the time (QS-12: ≤ 15 min).
 
 ## Acceptance Criteria
-- [ ] Following the README on a clean machine results in a running system with demo data.
-- [ ] The demo walkthrough works end to end.
-- [ ] arc42 matches the code.
+- [ ] Following the README on a clean machine results in a running system with demo data. Not verified: no cold build and no timed fresh-clone run (QS-12, recipe step 5) has been done. Only `scripts/init-env.sh` was run in a scratch copy.
+- [ ] The demo walkthrough works end to end. Not verified: steps 3 and 5 need a real `ANTHROPIC_API_KEY` and were not run, the browser steps were not clicked through, and `scripts/init-env.ps1` was never run (no PowerShell available). Demo step 1 was checked against the seeder code only.
+- [x] arc42 matches the code (consistency check of 7.1 against `docker-compose.yml` done after review).
 
 ## Tests
 - Manual fresh-clone run, documented in the PR description.

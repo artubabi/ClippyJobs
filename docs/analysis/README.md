@@ -27,7 +27,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Shortlist review | `ShortlistProposal.Accept()`/`Dismiss()`, `ShortlistReviewService`, `/shortlist-proposals/{id}` endpoints ([arc42 5.2.9](../arc42/05-building-block-view.md#529-shortlist-review-api)), shortlist panel with accept and dismiss dialogs on the run page (task 15) |
 | Fairness audit | `FairnessAuditRun`, `CounterfactualPair`, `FairnessResult` and `FairnessStatistics` in `Core.Domain`, `CounterfactualGenerator` with the diff checks in `SyntheticData`, the `ClippyJobs.FairnessAudit` console host (compose profile `audit`), report endpoints ([arc42 5.2.10](../arc42/05-building-block-view.md#5210-fairness-audit-api)), audit list and report pages in the app (task 16) |
 | Security verification | Authorisation matrix over all endpoints, injection corpus with attack-free twins, agent scope, canary and log hygiene tests, nginx security headers (CSP without inline scripts), source scans, recorded-response scenarios against the real Claude Code CLI with a fake model, SDK configuration snapshot, opt-in live model test ([arc42 8.5.3](../arc42/08-crosscutting-concepts.md#853-verification), [8.4.6](../arc42/08-crosscutting-concepts.md#846-browser-security-headers)) (task 17) |
-| Missing | The README (task 18) |
+| Documentation | Repository [`README.md`](../../README.md) (setup, URLs, audit, tests), [`scripts/init-env.sh`](../../scripts/init-env.sh) and `.ps1` (generate the secrets of `.env`) and the [demo walkthrough](../demo.md) (task 18) |
+| Missing | Nothing. All tasks are done. |
 
 ## Task Order
 
@@ -50,7 +51,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 15 | [Shortlist review](tasks/15-shortlist-review.md) | `feature/shortlist-review` | 14 | API, App | Done |
 | 16 | [Fairness audit](tasks/16-fairness-audit.md) | `feature/fairness-audit` | 14 | API, App | Done |
 | 17 | [Agent security verification](tasks/17-agent-security-verification.md) | `feature/agent-security-verification` | 10, 15 | API, Agent | Done |
-| 18 | [README and demo](tasks/18-readme-and-demo.md) | `feature/readme-and-demo` | all | Docs | Open |
+| 18 | [README and demo](tasks/18-readme-and-demo.md) | `feature/readme-and-demo` | all | Docs | Done |
 
 ## Dependency Graph
 
@@ -138,6 +139,9 @@ ClippyJobsAgent/          # Python service clippyjobs-agent
 ClippyJobsApp/            # Angular app
 docker-compose.yml        # app on host port 8080, api 5000, idp 5001
 .env.example
+scripts/init-env.sh       # and init-env.ps1: fill the secrets of .env
+README.md
+docs/demo.md
 ```
 
 ### Route Prefixes
