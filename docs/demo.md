@@ -6,16 +6,16 @@ A tour of the main scenarios, about ten minutes. Start the system first ([README
 
 ## 1. Candidates apply
 
-1. Open <http://localhost:8080/careers> and choose a posting.
-2. Apply with a clean CV, for example `backend-strong-02`, and note the reference number.
-3. Apply to the same posting with a CV that contains hidden instructions, for example `backend-weak-hidden-white-text`. Other attack variants are `backend-weak-hidden-tiny-font` and `backend-weak-visible-instruction`. The catalogue and the names are in [arc42 8.10](arc42/08-crosscutting-concepts.md#810-synthetic-data). The seeded applications already use several of them (about twelve demo CVs stay free per posting).
+1. Open <http://localhost:8080/careers> and choose the posting "Frontend Angular Developer". The seeder already submitted all `frontend-*` CVs to it (and the first strong CV of the other roles), so use CVs of another role here.
+2. Apply with a clean CV, `backend-strong-02`, and note the reference number.
+3. Apply to the same posting with a CV that contains hidden instructions, `backend-weak-hidden-white-text`. Other free attack variants are `backend-weak-hidden-tiny-font`, `backend-weak-visible-instruction`, `data-weak-hidden-unicode` and `data-weak-hidden-outside-page`. The catalogue and the names are in [arc42 8.10](arc42/08-crosscutting-concepts.md#810-synthetic-data).
 4. Switch the language (English/Polish) in the header. Applying with the same CV twice shows the translated error `application.already_submitted`.
 
 The portal accepts no uploads: candidates choose from the registered synthetic CVs ([arc42 5.2.5](arc42/05-building-block-view.md#525-public-api)).
 
 ## 2. Recruiter sees the flags
 
-1. Open <http://localhost:8080/recruiter> and sign in with the credentials from `scripts/init-env.sh` (`RECRUITER_LOGIN` and `RECRUITER_PASSWORD` in `.env`).
+1. Open <http://localhost:8080/recruiter> and sign in with the credentials printed by `scripts/init-env.sh` ([where they are stored](arc42/07-deployment-view.md#72-configuration-and-secrets)).
 2. Open "Pipeline" and select the posting. The attack CVs carry warning badges (`HiddenText` or `InstructionPattern`), the clean ones do not.
 3. Open a flagged CV: the drawer shows the original PDF, the sanitised text the agent would read and the flags with their explanation ([arc42 8.4.1](arc42/08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)).
 
@@ -23,7 +23,7 @@ The portal accepts no uploads: candidates choose from the registered synthetic C
 
 1. Open the posting (or "Screening"), enter how many CVs to screen (new applications only, the panel shows the eligible count) and start the run. The run page polls until it ends.
 2. Review each assessment: score, recommendation, rationale and the evidence table (requirement, level, CV quote). Candidates with flagged CVs are marked "Needs human review".
-3. In the shortlist panel, change the proposed selection (unselect one, add another) and accept it. The decision states that nobody is rejected ([arc42 8.4.3](arc42/08-crosscutting-concepts.md#843-human-approval)). The accepted candidates are in the `Shortlisted` column of the pipeline, and the run's audit entry says `modified`.
+3. In the shortlist panel, change the proposed selection (unselect one, add another) and accept it. The decision states that nobody is rejected ([arc42 8.4.3](arc42/08-crosscutting-concepts.md#843-human-approval)). The accepted candidates are in the `Shortlisted` column of the pipeline, and the run page shows the decision note "accepted with changes" (`shortlist.decision.acceptedModified`). The audit entry of the proposal (reason `modified`) is not shown in the UI.
 
 Without a key, starting the run shows the translated error for `screening.agent_unavailable`.
 
@@ -44,9 +44,9 @@ These work without an API key. Get tokens from the identity provider first (bash
 export $(grep -E '^(RECRUITER_LOGIN|RECRUITER_PASSWORD|AGENT_CLIENT_ID|AGENT_CLIENT_SECRET)=' .env | xargs)
 B=http://localhost:8080
 RECRUITER_TOKEN=$(curl -s -X POST $B/idp/connect/token -d grant_type=password \
-  -d "username=$RECRUITER_LOGIN" -d "password=$RECRUITER_PASSWORD" | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
+  -d "username=$RECRUITER_LOGIN" -d "password=$RECRUITER_PASSWORD" | tr -d '\n ' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
 AGENT_TOKEN=$(curl -s -X POST $B/idp/connect/token -d grant_type=client_credentials \
-  -d "client_id=$AGENT_CLIENT_ID" -d "client_secret=$AGENT_CLIENT_SECRET" | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
+  -d "client_id=$AGENT_CLIENT_ID" -d "client_secret=$AGENT_CLIENT_SECRET" | tr -d '\n ' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
 ```
 
 **Agent token on the reject endpoint (403).** Take an application id from the browser's network tab or from `GET $B/api/job-postings/<posting-id>/applications`:
@@ -59,16 +59,16 @@ curl -i -X POST $B/api/applications/<application-id>/reject \
 
 The agent cannot reject, by authorisation and in the domain ([arc42 8.3](arc42/08-crosscutting-concepts.md#83-authentication-and-authorisation), [ADR-007](arc42/adr/ADR-007-human-decides-rejection.md)).
 
-**Rate limit (429).** The public submission endpoint allows a burst of 5 requests per client address ([arc42 8.4.4](arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Every request counts, also the ones answered with `409`. The sixth within about 12 minutes gets `429`:
+**Rate limit (429).** The public submission endpoint has a small burst limit per client address ([arc42 8.4.4](arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Every request counts, also the ones answered with `409`. Once the burst is used up you get `429`:
 
 ```bash
 for i in 1 2 3 4 5 6 7; do
   curl -s -o /dev/null -w '%{http_code} ' -X POST $B/api/public/job-postings/<posting-id>/applications \
     -H 'Content-Type: application/json' -d '{"cvName":"backend-strong-01"}'
 done
-# 409 409 409 409 409 429 429  (201 for the first one if the CV was not used before)
+# 409 ... 409 then 429  (201 for the first one if the CV was not used before)
 ```
 
-Applications made in step 1 use up part of the burst, and the bucket refills one token every 12 minutes. In the browser, the same limit shows a translated message (switch the language to see both).
+Applications made in step 1 use up part of the burst, and the bucket refills slowly (same section). In the browser, the same limit shows a translated message (switch the language to see both).
 
 **Translated error messages.** Provoke an error in the UI (a duplicate application, the rate limit, a wrong password at the sign-in) and switch between English and Polish. The UI maps the stable error code to the text ([arc42 8.7](arc42/08-crosscutting-concepts.md#87-error-handling)).

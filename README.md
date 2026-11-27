@@ -10,8 +10,8 @@ The agent only advises. It reads sanitised CV text through a small set of run-sc
 
 | Needed for | Tool |
 |------------|------|
-| Running the system | Docker with Compose v2 |
-| `scripts/init-env.sh` | bash and openssl, plus the .NET SDK (the password hash comes from the identity provider helper) |
+| Running the system and the [demo](docs/demo.md) | Docker with Compose v2, `curl` (for the security demos) |
+| `scripts/init-env.sh` | bash and openssl (and Docker: the password hash is computed in the identity provider image, so no local .NET SDK is needed). `scripts/init-env.ps1` needs PowerShell 7 and Docker |
 | Local development | .NET SDK of [`ClippyJobsApi/global.json`](ClippyJobsApi/global.json), Node.js LTS, Python 3.12 and [uv](https://docs.astral.sh/uv/) |
 | Screening runs and the fairness audit | An Anthropic API key (see [below](#what-needs-an-anthropic-api-key)) |
 
@@ -28,13 +28,13 @@ docker compose up --build
 
 `scripts/init-env.sh` copies [`.env.example`](.env.example) to `.env` when it is missing and fills every empty secret: the SQL Server passwords, the RS256 key of the identity provider, the recruiter login and password (and its hash), the agent client id and secret and the agent service key. Values that are already set are kept, so it is safe to run again. It prints the recruiter login and password at the end (they are also stored in `.env`). The meaning of every variable is in [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets).
 
-To enable the agent, put your key into `.env` before starting (or restart the `agent` container afterwards):
+To enable the agent, put your key into `.env` before starting, or afterwards run `docker compose up -d agent` (it recreates the container; a plain `restart` would keep the old environment):
 
 ```
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-The first start builds all images, migrates the database and seeds the demo data (`SEED_SYNTHETIC_DATA=true` in `.env.example`: three published postings, the demo CVs and 27 demo applications, see [arc42 8.10](docs/arc42/08-crosscutting-concepts.md#810-synthetic-data)).
+The first start builds all images, migrates the database and seeds the demo data (`SEED_SYNTHETIC_DATA=true`, contents: [arc42 8.10](docs/arc42/08-crosscutting-concepts.md#810-synthetic-data)).
 
 ### What needs an Anthropic API key
 
@@ -45,7 +45,7 @@ Everything except the agent works without a key: careers portal, sign-in, postin
 | What | URL |
 |------|-----|
 | Careers portal | <http://localhost:8080/careers> |
-| Recruiter panel | <http://localhost:8080/recruiter> (sign in with the login and password printed by `scripts/init-env.sh`, stored as `RECRUITER_LOGIN` and `RECRUITER_PASSWORD` in `.env`) |
+| Recruiter panel | <http://localhost:8080/recruiter> (sign in with the login and password printed by `scripts/init-env.sh`, see [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets)) |
 | API health | <http://localhost:8080/api/health> (directly: <http://localhost:5000/health>) |
 | Identity provider discovery | <http://localhost:8080/idp/.well-known/openid-configuration> (directly: <http://localhost:5001/.well-known/openid-configuration>) |
 
@@ -61,10 +61,10 @@ The audit is a console host in the compose profile `audit`, so `docker compose u
 
 ```bash
 docker compose --profile audit run --rm fairness-audit --posting <posting-id>
-# a small, cheaper run: add --pairs 5 --repetitions 2 --control-pairs 3
+# a small, cheaper run: add --pairs 30 --repetitions 2 --control-pairs 3
 ```
 
-All options: [arc42 7.1](docs/arc42/07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment) and [5.6](docs/arc42/05-building-block-view.md#56-level-2--clippyjobsfairnessaudit). The report appears under "Fairness audits" in the recruiter panel.
+All options: [arc42 7.1](docs/arc42/07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment) and [5.6](docs/arc42/05-building-block-view.md#56-level-2--clippyjobsfairnessaudit). A run with fewer than 30 pairs per attribute is reported as *Insufficient test power* ([arc42 8.8](docs/arc42/08-crosscutting-concepts.md#88-fairness-audit-concept)), so keep `--pairs` at 30 or more for a meaningful verdict. The report appears under "Fairness audits" in the recruiter panel.
 
 ## Running the tests
 
