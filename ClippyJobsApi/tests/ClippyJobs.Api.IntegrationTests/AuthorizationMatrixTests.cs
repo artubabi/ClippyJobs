@@ -19,7 +19,7 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
 {
     private IReadOnlyList<EndpointPolicyAudit.Finding> AuditMappedEndpoints()
     {
-        using var client = factory.CreateClient();
+        _ = factory.Server; // starts the host, so the endpoint data source is populated
         return EndpointPolicyAudit.Audit(factory.Services.GetRequiredService<EndpointDataSource>().Endpoints);
     }
 

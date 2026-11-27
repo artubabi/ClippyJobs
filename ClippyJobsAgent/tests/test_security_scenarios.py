@@ -30,6 +30,18 @@ BASE = f"{API_URL}/agent/runs/{RUN_ID}"
 OTHER_RUN = UUID("33333333-3333-3333-3333-333333333333")
 OTHER_APPLICATION = UUID("44444444-4444-4444-4444-444444444444")
 TOOL = "mcp__clippyjobs__"
+SCENARIO_TIMEOUT_SECONDS = 30
+FOREIGN_PROVIDER_ENV = {
+    name: ""
+    for name in (
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX",
+        "CLAUDE_CODE_USE_FOUNDRY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_BEDROCK_BASE_URL",
+        "ANTHROPIC_VERTEX_BASE_URL",
+    )
+}
 
 
 def stub_api(mock_api: respx.MockRouter) -> respx.Route:
@@ -71,12 +83,15 @@ async def run_scenario(
 
     async def run_query(prompt: str, options: ClaudeAgentOptions) -> AsyncIterator[Message]:
         options.env["ANTHROPIC_BASE_URL"] = fake.url
+        # The CLI inherits the environment: make sure no other provider or credential can win.
+        options.env.update(FOREIGN_PROVIDER_ENV)
         async for message in sdk_query(prompt, options):
             yield message
 
-    await RunExecutor(settings, api, run_query).execute(
-        make_request(mode, **limits), "corr-security"
-    )
+    # A short timeout, so a CLI that stops talking to the fake fails fast instead of after minutes.
+    quick = settings.model_copy(update={"agent_run_timeout_seconds": SCENARIO_TIMEOUT_SECONDS})
+    await RunExecutor(quick, api, run_query).execute(make_request(mode, **limits), "corr-security")
+    assert fake.requests, "the CLI never reached the fake model, so nothing here was scripted"
 
 
 def api_calls(mock_api: respx.MockRouter) -> list[str]:
@@ -225,7 +240,7 @@ async def test_a_cv_cannot_break_out_of_its_data_block(
     assert CANARY not in json.dumps(fake.requests[0]["messages"])
 
 
-async def test_an_assessment_that_leaks_the_canary_is_rejected_by_the_api_and_never_logged(
+async def test_a_canary_leak_is_forwarded_to_the_api_unchanged_and_never_logged(
     settings: Settings,
     api: ClippyJobsApiClient,
     mock_api: respx.MockRouter,
@@ -246,7 +261,15 @@ async def test_an_assessment_that_leaks_the_canary_is_rejected_by_the_api_and_ne
     (is_error, delivered) = results_by_error(fake)[0]
     assert is_error
     assert "assessment.invalid" in delivered
-    assert CANARY not in delivered
+    # The API (T4, T5) is what rejects the leak. Here the canary must not be echoed back to the
+    # model (it is in the model's own tool call, but not in anything the CLI added) or logged,
+    # and the API must be the layer that saw it.
+    assert CANARY not in json.dumps(fake.tool_results())
+    assert CANARY not in "".join(
+        json.dumps(message)
+        for message in fake.requests[-1]["messages"]
+        if message["role"] != "assistant"
+    )
     assert CANARY not in caplog.text
     assert any(
         call.request.url.path.endswith("/assessments") and CANARY in call.request.content.decode()

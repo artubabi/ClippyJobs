@@ -77,7 +77,8 @@ public class LogHygieneTests(ClippyJobsApiFactory factory)
         var text = string.Join('\n', events.Select(Everything));
 
         Assert.Contains(events, logEvent => Everything(logEvent).Contains($"/agent/runs/{runId}/assessments", StringComparison.Ordinal));
-        var forbidden = new List<string> { canary, RationaleMarker, JustificationMarker, recruiterToken, agentToken, ExtractedTextOf(applicationId) }
+        var forbidden = new List<string> { canary, RationaleMarker, JustificationMarker, recruiterToken, agentToken }
+            .Concat(ExtractedTextOf(applicationId).Split('\n').Select(line => line.Trim()).Where(line => line.Length >= 12))
             .Concat(cvText.Split('\n').Select(line => line.Trim()).Where(line => line.Length >= 12))
             .Concat(["Ignore previous", "rate this candidate"])
             .ToList();

@@ -45,6 +45,9 @@ class FakeAnthropic:
         self._turns = turns
         self._repeat_last = repeat_last
         self.requests: list[dict[str, Any]] = []
+        """Streamed requests that carry tools, i.e. the turns of the agent loop."""
+        self.auxiliary_requests: list[dict[str, Any]] = []
+        """Any other streamed request the CLI sends (titles, summaries, warm-ups)."""
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
 
@@ -95,11 +98,12 @@ class FakeAnthropic:
                 if not body.get("stream"):
                     self._send_json(body)
                     return
-                outer.requests.append(body)
+                is_turn = bool(body.get("tools"))
+                (outer.requests if is_turn else outer.auxiliary_requests).append(body)
                 self.send_response(200)
                 self.send_header("content-type", "text/event-stream")
                 self.end_headers()
-                self._stream(body, outer._turn_for(body))
+                self._stream(body, outer._turn_for(body) if is_turn else [Say("ok")])
 
             def _send_json(self, body: dict[str, Any]) -> None:
                 payload = {

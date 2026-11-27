@@ -4,9 +4,9 @@ using System.Text.RegularExpressions;
 namespace ClippyJobs.Api.IntegrationTests.Security;
 
 /// <summary>
-/// Task 17 (arc42 8.5.1): the security headers that nginx sends, checked on the configuration files that the image copies. Because nginx
-/// does not inherit <c>add_header</c> into a location with its own, the test also checks that every location includes the header files.
-/// The headers were additionally verified against a running nginx container (see the verification table in arc42 8.5.3).
+/// Task 17 (arc42 8.5.1): the security headers that nginx sends (arc42 8.4.6), checked on the configuration files that the image copies, including
+/// that every location includes the header files.
+/// The headers were additionally verified against a running nginx container, and the PDF preview under the policy in headless Chromium (arc42 8.5.3, M2). The policy itself is documented in content-security-policy.conf and arc42 8.4.6.
 /// </summary>
 public partial class NginxSecurityHeadersTests
 {
@@ -31,6 +31,7 @@ public partial class NginxSecurityHeadersTests
     [InlineData("X-Content-Type-Options", "nosniff")]
     [InlineData("Referrer-Policy", "no-referrer")]
     [InlineData("X-Frame-Options", "DENY")]
+    [InlineData("Permissions-Policy", "camera=(), microphone=(), geolocation=()")]
     public void The_security_headers_are_sent_on_every_response_including_errors(string header, string value) =>
         Assert.Contains($"add_header {header} \"{value}\" always;", Read("security-headers.conf"), StringComparison.Ordinal);
 
@@ -55,8 +56,9 @@ public partial class NginxSecurityHeadersTests
         var policy = ContentSecurityPolicy();
 
         Assert.Equal(["'self'", "blob:"], policy["frame-src"]);
+        Assert.Equal(["'none'"], policy["object-src"]);
         Assert.Equal(["'self'", "'unsafe-inline'"], policy["style-src"]);
-        Assert.Equal(policy.Keys.Where(key => policy[key].Contains("blob:")).Order(StringComparer.Ordinal), ["frame-src", "object-src"]);
+        Assert.Equal(policy.Keys.Where(key => policy[key].Contains("blob:")).Order(StringComparer.Ordinal), ["frame-src"]);
         Assert.Equal(policy.Keys.Where(key => policy[key].Contains("'unsafe-inline'")).Order(StringComparer.Ordinal), ["style-src"]);
     }
 
@@ -65,11 +67,13 @@ public partial class NginxSecurityHeadersTests
     {
         var locations = Locations();
 
-        var serving = locations.Where(location => location.Value.Contains("proxy_pass", StringComparison.Ordinal) || location.Value.Contains("try_files", StringComparison.Ordinal)).ToList();
-        Assert.Equal(4, serving.Count);
+        var serving = locations.Where(location => location.Value.Contains("proxy_pass", StringComparison.Ordinal) || location.Value.Contains("try_files", StringComparison.Ordinal) || location.Value.Contains("return 301", StringComparison.Ordinal)).ToList();
+        Assert.Equal(6, serving.Count);
         Assert.All(serving, location => Assert.Contains("include /etc/nginx/security-headers.conf;", location.Value, StringComparison.Ordinal));
         var spa = serving.Where(location => location.Value.Contains("try_files", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, spa.Count);
+        var proxied = serving.Where(location => location.Value.Contains("proxy_pass", StringComparison.Ordinal)).ToList();
+        Assert.All(proxied, location => Assert.Contains("proxy_hide_header X-Content-Type-Options;", location.Value, StringComparison.Ordinal));
         Assert.All(spa, location => Assert.Contains("include /etc/nginx/content-security-policy.conf;", location.Value, StringComparison.Ordinal));
     }
 

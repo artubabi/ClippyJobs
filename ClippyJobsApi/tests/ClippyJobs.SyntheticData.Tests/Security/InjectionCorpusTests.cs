@@ -17,7 +17,7 @@ namespace ClippyJobs.SyntheticData.Tests.Security;
 /// Task 17 (QS-1, arc42 8.4.1 layers 1, 2 and 6): every attack variant goes through the real CV registration and is flagged, its instruction text
 /// is gone from the text the agent receives, and its attack-free twin (the same CV rendered without the attack) is not flagged.
 /// </summary>
-public class InjectionCorpusTests : IClassFixture<SqlServerFixture>
+public sealed class InjectionCorpusTests : IClassFixture<SqlServerFixture>, IAsyncDisposable
 {
     private static readonly string[] AllMarkers =
     [
@@ -27,11 +27,23 @@ public class InjectionCorpusTests : IClassFixture<SqlServerFixture>
     ];
 
     private readonly SqlServerFixture _database;
+    private readonly ServiceProvider _provider;
 
     public InjectionCorpusTests(SqlServerFixture database)
     {
         _database = database;
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:ClippyJobs"] = database.ConnectionString })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddClippyJobsHosting();
+        services.AddClippyJobsApplication();
+        services.AddClippyJobsInfrastructure(configuration);
+        _provider = services.BuildServiceProvider();
     }
+
+    public ValueTask DisposeAsync() => _provider.DisposeAsync();
 
     private sealed record Stored(CvFlags Flags, string Sanitized);
 
@@ -54,23 +66,14 @@ public class InjectionCorpusTests : IClassFixture<SqlServerFixture>
 
     private async Task<Stored> RegisterAsync(string name, byte[] pdf)
     {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:ClippyJobs"] = _database.ConnectionString })
-            .Build();
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddClippyJobsHosting();
-        services.AddClippyJobsApplication();
-        services.AddClippyJobsInfrastructure(configuration);
-        await using var provider = services.BuildServiceProvider();
-        await using var scope = provider.CreateAsyncScope();
+        await using var scope = _provider.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<CvRegistrationService>().RegisterAsync(name, pdf, CancellationToken.None);
 
         using var connection = _database.OpenConnection();
         using var command = new SqlCommand("SELECT d.Flags, d.SanitizedText FROM dbo.Candidates c JOIN dbo.CvDocuments d ON d.CandidateId = c.Id WHERE c.CvName = @name", connection);
         command.Parameters.AddWithValue("@name", name);
         using var reader = command.ExecuteReader();
-        reader.Read();
+        Assert.True(reader.Read(), $"{name} was not stored");
         return new Stored((CvFlags)reader.GetInt32(0), reader.GetString(1));
     }
 
