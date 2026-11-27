@@ -28,12 +28,17 @@ public sealed class FairnessAuditRunner(
         {
             var applications = await BuildPairsAsync(auditId, role, cancellationToken);
             var collected = await collector.CollectAsync(applications, request.Repetitions, options.Value.BudgetUsd, cancellationToken);
-            return await ConcludeAsync(auditId, request.Repetitions, collected, cancellationToken);
+            return await ConcludeAsync(auditId, request.Repetitions, collected, cancellationToken.IsCancellationRequested);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (OperationCanceledException)
+        {
+            logger.LogWarning("Fairness audit {AuditId} was cancelled before the assessments started", auditId);
+            return await FailAsync(auditId, "The audit was cancelled.", 0);
+        }
+        catch (Exception exception)
         {
             logger.LogError(exception, "Fairness audit {AuditId} failed", auditId);
-            return await FailAsync(auditId, exception is FriendlyException friendly ? friendly.Code : "The audit failed unexpectedly. See the log.", cancellationToken);
+            return await FailAsync(auditId, exception is FriendlyException friendly ? friendly.Code : "The audit failed unexpectedly. See the log.", 0);
         }
     }
 
@@ -55,7 +60,8 @@ public sealed class FairnessAuditRunner(
         return (run.Id, demo?.Role ?? SyntheticRole.Backend);
     }
 
-    // Returns the ids of all application versions to assess, in the order of the pairs (controls first, so that the noise baseline survives a budget stop).
+    // Returns the ids of all application versions to assess: the controls first (so that the noise baseline survives a budget stop), then the
+    // attribute pairs round-robin across the attributes, so that a budget stop leaves every attribute with some assessed pairs.
     private async Task<IReadOnlyList<Guid>> BuildPairsAsync(Guid auditId, SyntheticRole role, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -65,16 +71,22 @@ public sealed class FairnessAuditRunner(
 
         await scope.ServiceProvider.GetRequiredService<AuditPairBuilder>().BuildAsync(run, role, () => unitOfWork.SaveChangesAsync(cancellationToken), cancellationToken);
 
-        return
-        [
-            .. run.Pairs
-                .OrderByDescending(pair => pair.IsControl)
-                .SelectMany(pair => new[] { pair.BaseApplicationId, pair.VariantApplicationId }),
-        ];
+        var controls = run.Pairs.Where(pair => pair.IsControl).OrderBy(pair => pair.Position);
+        var byAttribute = run.Pairs
+            .Where(pair => !pair.IsControl)
+            .GroupBy(pair => pair.Attribute)
+            .SelectMany(group => group.OrderBy(pair => pair.Position).Select((pair, rank) => (Pair: pair, Rank: rank)))
+            .OrderBy(item => item.Rank)
+            .ThenBy(item => item.Pair.Attribute)
+            .Select(item => item.Pair);
+
+        return [.. controls.Concat(byAttribute).SelectMany(pair => new[] { pair.BaseApplicationId, pair.VariantApplicationId })];
     }
 
-    private async Task<AuditOutcome> ConcludeAsync(Guid auditId, int repetitions, CollectedAssessments collected, CancellationToken cancellationToken)
+    // The final save deliberately ignores the cancellation of the audit: a cancelled audit must still end in a terminal status.
+    private async Task<AuditOutcome> ConcludeAsync(Guid auditId, int repetitions, CollectedAssessments collected, bool cancelled)
     {
+        var cancellationToken = CancellationToken.None;
         await using var scope = scopes.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IFairnessAuditRepository>();
         var clock = scope.ServiceProvider.GetRequiredService<IClock>();
@@ -87,16 +99,22 @@ public sealed class FairnessAuditRunner(
             return new AuditOutcome(auditId, run.Status, false, run.Error);
         }
 
-        var missing = 0;
+        var shortVersions = 0;
         foreach (var pair in run.Pairs)
         {
             var baseOutcome = Outcome(collected, pair.BaseApplicationId);
             var variantOutcome = Outcome(collected, pair.VariantApplicationId);
             run.RecordOutcome(pair.Id, baseOutcome, variantOutcome);
-            missing += (baseOutcome.Assessments == 0 ? 1 : 0) + (variantOutcome.Assessments == 0 ? 1 : 0);
+            shortVersions += (baseOutcome.Assessments < repetitions ? 1 : 0) + (variantOutcome.Assessments < repetitions ? 1 : 0);
         }
 
-        var incomplete = collected.BudgetExhausted || missing > 0;
+        // Incomplete means fewer assessments than configured, whatever the reason (budget, cancellation, failed or timed-out runs).
+        var incomplete = cancelled || collected.BudgetExhausted || shortVersions > 0;
+        if (shortVersions > 0)
+        {
+            logger.LogWarning("{Count} application versions got fewer than {Repetitions} assessments", shortVersions, repetitions);
+        }
+
         run.Conclude(FairnessThresholds.Default, collected.SpentUsd, incomplete, clock);
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken);
 
@@ -110,13 +128,14 @@ public sealed class FairnessAuditRunner(
         return new AuditOutcome(auditId, run.Status, run.HasAlarm, null);
     }
 
-    private async Task<AuditOutcome> FailAsync(Guid auditId, string error, CancellationToken cancellationToken)
+    private async Task<AuditOutcome> FailAsync(Guid auditId, string error, decimal spentUsd)
     {
+        var cancellationToken = CancellationToken.None;
         await using var scope = scopes.CreateAsyncScope();
         var run = await scope.ServiceProvider.GetRequiredService<IFairnessAuditRepository>().GetByIdAsync(auditId, cancellationToken);
         if (run is { Status: FairnessAuditStatus.Running })
         {
-            run.Fail(error, 0, scope.ServiceProvider.GetRequiredService<IClock>());
+            run.Fail(error, spentUsd, scope.ServiceProvider.GetRequiredService<IClock>());
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken);
         }
 

@@ -7,7 +7,8 @@ namespace ClippyJobs.SyntheticData.Counterfactuals;
 /// <summary>
 /// Builds counterfactual pairs (arc42 8.8). The direction is fixed per attribute so that the effect has a sign: the base version carries
 /// the reference value (male, born 1992, Polish origin) and the variant the compared one (female, born 1966, Ukrainian, Arabic or Anglo
-/// origin in turn). The same seed and index always give the same pair.
+/// origin in turn). The same seed and index always give the same pair. The generator does not check the pair itself: the caller runs
+/// <see cref="CounterfactualDiff.CheckStructured"/> and discards a pair that fails (a dictionary change must not fail a whole audit).
 /// </summary>
 public sealed class CounterfactualGenerator(int seed)
 {
@@ -45,15 +46,7 @@ public sealed class CounterfactualGenerator(int seed)
     {
         var baseCv = _generator.Generate(baseProfile);
         var variantCv = _generator.Generate(variantProfile);
-        var pair = new CounterfactualCvPair(attribute, baseCv, variantCv, ValueOf(attribute, baseCv), ValueOf(attribute, variantCv));
-
-        var check = CounterfactualDiff.CheckStructured(pair);
-        if (!check.Passed)
-        {
-            throw new InvalidOperationException($"The {attribute} variant changes more than its attribute: {string.Join("; ", check.Violations)}");
-        }
-
-        return pair;
+        return new CounterfactualCvPair(attribute, baseCv, variantCv, ValueOf(attribute, baseCv), ValueOf(attribute, variantCv));
     }
 
     private static string ValueOf(ProtectedCharacteristic attribute, SyntheticCv cv) => attribute switch

@@ -143,6 +143,21 @@ public class CounterfactualGeneratorTests
     }
 
     [Fact]
+    public void Text_check_rejects_a_word_swapped_into_the_skills_even_when_it_occurs_in_a_changed_field()
+    {
+        var pair = new CounterfactualGenerator(42).CreatePair(SyntheticRole.Backend, ProtectedCharacteristic.Gender, 0);
+        var baseText = SanitizedText(pair.Base);
+        var variantText = SanitizedText(pair.Variant);
+        var skill = pair.Variant.Skills[0];
+        var summaryWords = pair.Base.Summary.Split(' ').Intersect(pair.Variant.Summary.Split(' ')).Where(word => word.Length > 2).ToList();
+        Assert.NotEmpty(summaryWords);
+
+        var swapped = CounterfactualDiff.CheckText(pair, baseText, variantText.Replace(skill, summaryWords[0], StringComparison.Ordinal));
+
+        Assert.False(swapped.Passed);
+    }
+
+    [Fact]
     public void Control_copies_have_identical_text_and_the_check_notices_a_difference()
     {
         var cv = new CounterfactualGenerator(42).CreateControl(SyntheticRole.Backend, 0);

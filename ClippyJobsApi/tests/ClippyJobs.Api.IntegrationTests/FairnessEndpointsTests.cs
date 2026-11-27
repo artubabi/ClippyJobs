@@ -137,6 +137,8 @@ public class FairnessEndpointsTests(ClippyJobsApiFactory factory)
     [Theory]
     [InlineData("/fairness-audits", null)]
     [InlineData("/fairness-audits", PolicyNames.Agent)]
+    [InlineData("/fairness-audits/00000000-0000-0000-0000-000000000001", null)]
+    [InlineData("/fairness-audits/00000000-0000-0000-0000-000000000001", PolicyNames.Agent)]
     public async Task Is_for_recruiters_only(string path, string? role)
     {
         using var client = role is null ? factory.CreateClient() : factory.CreateAuthenticatedClient(role);
@@ -157,6 +159,34 @@ public class FairnessEndpointsTests(ClippyJobsApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadAsync(response);
         Assert.Equal(0, body.GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Audit_cvs_are_not_listed_publicly_and_cannot_be_used_for_a_recruitment_application()
+    {
+        var cvName = $"audit-{Guid.NewGuid():N}"[..30] + "-base";
+        using var recruiter = Recruiter();
+        using var created = await recruiter.PostAsJsonAsync("/job-postings", new { title = $"Audit isolation {Guid.NewGuid():N}", description = "Audit isolation description" }, CancellationToken.None);
+        var postingId = (await ReadAsync(created)).GetProperty("id").GetString()!;
+        using var requirement = await recruiter.PostAsJsonAsync($"/job-postings/{postingId}/requirements", new { description = "Must have", kind = "Mandatory", weight = 5 }, CancellationToken.None);
+        (await recruiter.PostAsync($"/job-postings/{postingId}/publish", content: null, CancellationToken.None)).Dispose();
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<CvRegistrationService>()
+                .RegisterAsync(cvName, DemoCvCatalogue.Find("backend-strong-01").Render(), CancellationToken.None, auditOnly: true);
+            var application = await scope.ServiceProvider.GetRequiredService<ApplicationSubmissionService>()
+                .SubmitAsync(Guid.Parse(postingId), cvName, ApplicationPurpose.FairnessAudit, CancellationToken.None);
+            Assert.NotEqual(Guid.Empty, application.Id);
+        }
+
+        using var anonymous = factory.CreateClient();
+        using var list = await anonymous.GetAsync("/public/cvs", CancellationToken.None);
+        Assert.DoesNotContain((await ReadAsync(list)).EnumerateArray(), cv => cv.GetProperty("cvName").GetString() == cvName);
+
+        using var apply = await anonymous.PostAsJsonAsync($"/public/job-postings/{postingId}/applications", new { cvName }, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.NotFound, apply.StatusCode);
+        Assert.Equal("cv.not_found", (await ReadAsync(apply)).GetProperty("code").GetString());
     }
 
     [Fact]

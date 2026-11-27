@@ -37,6 +37,9 @@ public sealed class AssessmentCollector(
     private int _consecutiveStartFailures;
     private string? _fatalError;
 
+    // Applications whose run did not finish in time: it may still be active in the API, so they get no further runs.
+    private readonly HashSet<Guid> _abandoned = [];
+
     public async Task<CollectedAssessments> CollectAsync(IReadOnlyList<Guid> applicationIds, int repetitions, decimal budgetUsd, CancellationToken cancellationToken)
     {
         var assessments = new Dictionary<Guid, List<(int, Recommendation)>>();
@@ -73,6 +76,12 @@ public sealed class AssessmentCollector(
                     return;
                 }
 
+                if (_abandoned.Contains(queue.Peek()))
+                {
+                    queue.Dequeue();
+                    continue;
+                }
+
                 var maxCost = screening.Value.MaxBudgetUsd;
                 if (_settled + _reserved + maxCost > budgetUsd)
                 {
@@ -93,23 +102,44 @@ public sealed class AssessmentCollector(
     {
         var reservation = screening.Value.MaxBudgetUsd;
         var cost = 0m;
+        var started = false;
+        var finished = false;
         var applicationLock = _locks[applicationId];
         await applicationLock.WaitAsync(stop.Token);
         try
         {
+            // The run that held the lock may just have timed out: then it can still be active and this repetition must not start.
+            lock (_gate)
+            {
+                if (_abandoned.Contains(applicationId))
+                {
+                    return;
+                }
+            }
+
+            started = true;
             var runId = await StartAsync(applicationId, stop.Token);
             if (runId is null)
             {
+                finished = true;
                 return;
             }
 
             var state = await WaitAsync(runId.Value, stop.Token);
             if (state is null)
             {
-                logger.LogWarning("Run {RunId} did not finish in time", runId);
+                logger.LogWarning("Run {RunId} did not finish in time, the remaining repetitions of its application are dropped", runId);
+                lock (_gate)
+                {
+                    _abandoned.Add(applicationId);
+                }
+
+                finished = true;
                 cost = reservation;
                 return;
             }
+
+            finished = true;
 
             // A run that was cut off may have spent its whole budget without reporting the cost.
             cost = state.Status is ScreeningRunStatus.TimedOut or ScreeningRunStatus.Failed && state.CostUsd == 0 ? state.MaxBudgetUsd : state.CostUsd;
@@ -128,8 +158,25 @@ public sealed class AssessmentCollector(
         catch (OperationCanceledException)
         {
         }
+        catch (Exception exception)
+        {
+            // Anything unexpected ends the audit: the other workers must not keep spending money on a broken audit.
+            logger.LogError(exception, "Assessing application {ApplicationId} failed, the audit stops", applicationId);
+            lock (_gate)
+            {
+                _fatalError ??= exception is FriendlyException friendly ? friendly.Code : "An assessment failed unexpectedly. See the log.";
+            }
+
+            await stop.CancelAsync();
+        }
         finally
         {
+            // A run that was started but not seen finishing (cancellation, error) may have spent up to its maximum.
+            if (started && !finished)
+            {
+                cost = reservation;
+            }
+
             applicationLock.Release();
             lock (_gate)
             {

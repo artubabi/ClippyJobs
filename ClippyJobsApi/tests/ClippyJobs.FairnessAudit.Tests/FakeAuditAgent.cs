@@ -23,6 +23,18 @@ public sealed class FakeAuditAgent(IServiceScopeFactory scopes, double femaleBon
 
     public bool Unavailable { get; set; }
 
+    /// <summary>Leaves every run unfinished, like an agent that hangs.</summary>
+    public bool LeaveRunning { get; set; }
+
+    /// <summary>Throws an unexpected exception when this run (1-based) is started.</summary>
+    public int? CrashOnStart { get; set; }
+
+    /// <summary>Ends this run (1-based) as failed without an assessment.</summary>
+    public int? FailRunOnStart { get; set; }
+
+    /// <summary>Called after a run was started, with its 1-based number.</summary>
+    public Action<int>? AfterStart { get; set; }
+
     public int Started => Volatile.Read(ref _started);
 
     public async Task StartRunAsync(Guid runId, ScreeningMode mode, string canaryToken, AgentRunLimits limits, CancellationToken cancellationToken)
@@ -32,9 +44,25 @@ public sealed class FakeAuditAgent(IServiceScopeFactory scopes, double femaleBon
             throw new AgentUnavailableException("The agent service answered with status 503.");
         }
 
-        Interlocked.Increment(ref _started);
+        var number = Interlocked.Increment(ref _started);
+        if (number == CrashOnStart)
+        {
+            throw new InvalidOperationException("The fake agent crashed.");
+        }
+
+        if (LeaveRunning)
+        {
+            return;
+        }
+
         await using var scope = scopes.CreateAsyncScope();
         var tools = scope.ServiceProvider.GetRequiredService<AgentToolService>();
+
+        if (number == FailRunOnStart)
+        {
+            await tools.CompleteAsync(runId, new CompletionRequest(ScreeningRunStatus.Failed, 1, costPerRun, "fake_failure"), CancellationToken.None);
+            return;
+        }
 
         var job = await tools.GetJobAsync(runId, CancellationToken.None);
         var applicationId = (await tools.ListApplicationsAsync(runId, CancellationToken.None)).Applications.Single().ApplicationId;
@@ -52,6 +80,7 @@ public sealed class FakeAuditAgent(IServiceScopeFactory scopes, double femaleBon
                 [.. job.Requirements.Select(requirement => new EvidenceSubmission(requirement.Id, EvidenceLevel.NotMet, string.Empty))]),
             CancellationToken.None);
         await tools.CompleteAsync(runId, new CompletionRequest(ScreeningRunStatus.Completed, 3, costPerRun, null), CancellationToken.None);
+        AfterStart?.Invoke(number);
     }
 
     private int Score(string text, int attempt)

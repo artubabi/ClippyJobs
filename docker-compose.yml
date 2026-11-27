@@ -138,10 +138,10 @@ services:
       ConnectionStrings__ClippyJobs: Server=mssql;Database=ClippyJobs;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
       AgentService__BaseUrl: http://agent:8080
       AgentService__ApiKey: ${AGENT_SERVICE_API_KEY:-}
-      Screening__DailyBudgetUsd: ${SCREENING_DAILY_BUDGET_USD:-10.00}
+      Screening__DailyBudgetUsd: ${FAIRNESS_AUDIT_DAILY_BUDGET_USD:-70.00}
       Screening__MaxTurns: ${SCREENING_MAX_TURNS:-40}
       Screening__MaxBudgetUsd: ${SCREENING_MAX_BUDGET_USD:-1.00}
-      FairnessAudit__BudgetUsd: ${FAIRNESS_AUDIT_BUDGET_USD:-5.00}
+      FairnessAudit__BudgetUsd: ${FAIRNESS_AUDIT_BUDGET_USD:-60.00}
       FairnessAudit__MaxConcurrency: ${FAIRNESS_AUDIT_MAX_CONCURRENCY:-4}
     networks:
       - backend

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using ClippyJobs.Core.Application;
 using ClippyJobs.Core.Application.Screening;
 using ClippyJobs.Core.Domain.Fairness;
@@ -31,6 +32,11 @@ if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("ClippyJ
 }
 
 using var cancellation = new CancellationTokenSource();
+using var termination = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+{
+    context.Cancel = true;
+    cancellation.Cancel();
+});
 Console.CancelKeyPress += (_, eventArgs) =>
 {
     eventArgs.Cancel = true;

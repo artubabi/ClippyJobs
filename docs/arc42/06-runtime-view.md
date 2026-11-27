@@ -167,8 +167,9 @@ sequenceDiagram
         FA->>SD: base template + variant (ONLY attribute fields replaced from dictionary)
         FA->>FA: template diff check: only attribute fields differ
         FA->>SD: render both versions to PDF
-        FA->>Core: CvRegistrationService + ApplicationSubmissionService (purpose FairnessAudit)
-        FA->>FA: diff check on extracted text
+        FA->>Core: CvRegistrationService (audit-only CVs)
+        FA->>FA: diff check on extracted text (pair is discarded if it fails)
+        FA->>Core: ApplicationSubmissionService (purpose FairnessAudit)
         FA->>DB: CounterfactualPair
     end
     loop each CV version × N repetitions (+ A/A control pairs)
@@ -182,7 +183,7 @@ sequenceDiagram
     R->>DB: report in the app (GET /api/fairness-audits/{id})
 ```
 
-Audit applications have the `FairnessAudit` purpose and never appear in the recruiter's pipeline. The method is described in [8.8](08-crosscutting-concepts.md#88-fairness-audit-concept) and the host in [5.6](05-building-block-view.md#56-level-2--clippyjobsfairnessaudit), which also covers the budget stop (status `Incomplete`) and an unavailable agent (status `Failed`).
+Audit applications have the `FairnessAudit` purpose and never appear in the recruiter's pipeline, and audit CVs are neither listed in the careers portal nor usable for a recruitment application ([8.10](08-crosscutting-concepts.md#810-synthetic-data)). The method is described in [8.8](08-crosscutting-concepts.md#88-fairness-audit-concept) and the host in [5.6](05-building-block-view.md#56-level-2--clippyjobsfairnessaudit), which also covers the stops (status `Incomplete`) and failures (status `Failed`).
 
 ## 6.6 Limits Exceeded
 

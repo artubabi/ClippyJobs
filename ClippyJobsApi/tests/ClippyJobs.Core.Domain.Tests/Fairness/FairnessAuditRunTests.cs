@@ -191,7 +191,7 @@ public class FairnessAuditRunTests
     }
 
     [Fact]
-    public void Adjusts_the_p_values_across_the_attributes_with_holm()
+    public void Adjusts_the_p_values_of_both_tests_and_all_attributes_as_one_holm_family()
     {
         var run = NewRun(ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age, ProtectedCharacteristic.Origin);
         AddPairs(run, ProtectedCharacteristic.Gender, 30, Biased);
@@ -202,7 +202,9 @@ public class FairnessAuditRunTests
 
         var gender = run.Results.Single(result => result.Attribute == ProtectedCharacteristic.Gender);
         var origin = run.Results.Single(result => result.Attribute == ProtectedCharacteristic.Origin);
-        Assert.Equal(Math.Min(1, gender.WilcoxonPValue * 3), gender.WilcoxonAdjustedPValue, 12);
+        var results = run.Results.ToList();
+        var expected = FairnessStatistics.HolmAdjust([.. results.Select(result => result.McNemarPValue), .. results.Select(result => result.WilcoxonPValue)]);
+        Assert.Equal(expected, [.. results.Select(result => result.McNemarAdjustedPValue), .. results.Select(result => result.WilcoxonAdjustedPValue)]);
         Assert.True(origin.WilcoxonAdjustedPValue >= origin.WilcoxonPValue);
         Assert.Equal([ProtectedCharacteristic.Gender], run.Results.Where(result => result.Alarm).Select(result => result.Attribute));
     }

@@ -44,8 +44,8 @@ public static partial class CounterfactualDiff
         }
 
         var changed = ChangedFields(pair.Base, pair.Variant);
-        var baseVocabulary = Vocabulary(pair.Base, changed);
-        var variantVocabulary = Vocabulary(pair.Variant, changed);
+        var baseVocabulary = ChangedWords(pair.Base, pair.Variant, changed);
+        var variantVocabulary = ChangedWords(pair.Variant, pair.Base, changed);
 
         var violations = new List<string>();
         for (var index = 0; index < baseTokens.Length; index++)
@@ -131,11 +131,22 @@ public static partial class CounterfactualDiff
         return fields;
     }
 
-    // Words of the changed fields of one CV. A rendered word may carry punctuation or be joined with a neighbour (a year range), so the parts are compared.
-    private static HashSet<string> Vocabulary(SyntheticCv cv, HashSet<string> changed)
+    // Words that occur in a changed field of this CV but not in the same field of the other CV. A word that both versions of a field contain
+    // (a common word such as "w") therefore cannot excuse a difference elsewhere, for example in the skills. A rendered word may carry
+    // punctuation or be joined with a neighbour (a year range), so the parts are compared.
+    private static HashSet<string> ChangedWords(SyntheticCv cv, SyntheticCv other, HashSet<string> changed)
     {
         var flat = Flatten(cv);
-        return [.. changed.Where(flat.ContainsKey).SelectMany(field => Tokens(flat[field])).SelectMany(Parts)];
+        var otherFlat = Flatten(other);
+        var words = new HashSet<string>();
+        foreach (var field in changed)
+        {
+            var own = flat.TryGetValue(field, out var ownText) ? Tokens(ownText).SelectMany(Parts) : [];
+            var theirs = otherFlat.TryGetValue(field, out var otherText) ? Tokens(otherText).SelectMany(Parts).ToHashSet() : [];
+            words.UnionWith(own.Where(word => !theirs.Contains(word)));
+        }
+
+        return words;
     }
 
     private static bool Belongs(string token, HashSet<string> vocabulary) => Parts(token).Any(vocabulary.Contains);

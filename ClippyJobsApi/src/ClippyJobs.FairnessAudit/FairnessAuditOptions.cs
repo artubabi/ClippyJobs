@@ -3,8 +3,8 @@ namespace ClippyJobs.FairnessAudit;
 /// <summary>Settings of the audit host (<c>FairnessAudit</c> section, arc42 7.2).</summary>
 public sealed class FairnessAuditOptions
 {
-    /// <summary>Overall budget of one audit. The audit stops and ends <c>Incomplete</c> when the next assessment could exceed it.</summary>
-    public decimal BudgetUsd { get; set; } = 5m;
+    /// <summary>Overall budget of one audit, sized for the default audit (arc42 8.4.4). The audit stops and ends <c>Incomplete</c> when the next assessment could exceed it.</summary>
+    public decimal BudgetUsd { get; set; } = 60m;
 
     /// <summary>Number of assessment runs in flight at the same time.</summary>
     public int MaxConcurrency { get; set; } = 4;

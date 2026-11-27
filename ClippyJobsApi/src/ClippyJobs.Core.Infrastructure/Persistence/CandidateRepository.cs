@@ -16,7 +16,7 @@ public class CandidateRepository(ClippyJobsDbContext context) : EfRepository<Can
 
     public async Task<IReadOnlyList<string>> ListCvNamesAsync(CancellationToken cancellationToken)
     {
-        var names = await Set.OrderBy(candidate => candidate.CvName).Select(candidate => candidate.CvName).ToListAsync(cancellationToken);
+        var names = await Set.Where(candidate => !candidate.IsAuditOnly).OrderBy(candidate => candidate.CvName).Select(candidate => candidate.CvName).ToListAsync(cancellationToken);
         return [.. names.Select(name => name.Value)];
     }
 }

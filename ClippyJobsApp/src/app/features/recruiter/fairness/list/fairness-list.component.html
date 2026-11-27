@@ -4,7 +4,7 @@
     <p class="lead">{{ 'fairness.list.lead' | transloco }}</p>
   </div>
 
-  <div aria-live="polite">
+  <div>
     @if (audits(); as items) {
       @if (items.length > 0) {
         <table>
@@ -52,21 +52,21 @@
           </tbody>
         </table>
       } @else {
-        <div class="empty">
+        <div class="empty" aria-live="polite">
           <p class="empty-title">{{ 'fairness.list.emptyTitle' | transloco }}</p>
           <p>{{ 'fairness.list.emptyText' | transloco }}</p>
           <code>{{ 'fairness.list.emptyCommand' | transloco }}</code>
         </div>
       }
     } @else if (failed()) {
-      <div class="empty">
+      <div class="empty" role="alert">
         <p>{{ 'fairness.loadFailed' | transloco }}</p>
         <button type="button" class="button secondary" (click)="load()">
           {{ 'fairness.retry' | transloco }}
         </button>
       </div>
     } @else {
-      <p class="loading">{{ 'fairness.loading' | transloco }}</p>
+      <p class="loading" aria-live="polite">{{ 'fairness.loading' | transloco }}</p>
     }
   </div>
 </app-sheet>

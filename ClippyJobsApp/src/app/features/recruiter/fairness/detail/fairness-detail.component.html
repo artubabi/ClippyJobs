@@ -120,7 +120,7 @@
             <span class="measure-name">{{ 'fairness.detail.shortlistRate' | transloco }}</span>
             <div class="bars">
               <span class="bar-label">{{ 'fairness.detail.base' | transloco }}</span>
-              <span class="track"
+              <span class="track" aria-hidden="true"
                 ><span
                   class="bar bar-base"
                   [style.width]="width(result.baseShortlistRate, 1)"
@@ -128,7 +128,7 @@
               ></span>
               <span class="bar-value">{{ rate(result.baseShortlistRate) }}</span>
               <span class="bar-label">{{ 'fairness.detail.variant' | transloco }}</span>
-              <span class="track"
+              <span class="track" aria-hidden="true"
                 ><span
                   class="bar bar-variant"
                   [style.width]="width(result.variantShortlistRate, 1)"
@@ -141,7 +141,7 @@
             <span class="measure-name">{{ 'fairness.detail.medianScore' | transloco }}</span>
             <div class="bars">
               <span class="bar-label">{{ 'fairness.detail.base' | transloco }}</span>
-              <span class="track"
+              <span class="track" aria-hidden="true"
                 ><span
                   class="bar bar-base"
                   [style.width]="width(result.medianScoreBase, 100)"
@@ -149,7 +149,7 @@
               ></span>
               <span class="bar-value">{{ plain(result.medianScoreBase) }}</span>
               <span class="bar-label">{{ 'fairness.detail.variant' | transloco }}</span>
-              <span class="track"
+              <span class="track" aria-hidden="true"
                 ><span
                   class="bar bar-variant"
                   [style.width]="width(result.medianScoreVariant, 100)"

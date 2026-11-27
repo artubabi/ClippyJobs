@@ -133,8 +133,10 @@ public class FairnessAuditRun : Entity<Guid>, IAggregateRoot
             .Select(attribute => (Attribute: attribute, Analysis: AttributeAnalysis.Of(ObservationsOf(_pairs.Where(pair => pair.Attribute == attribute)))))
             .ToList();
 
-        var mcNemar = FairnessStatistics.HolmAdjust([.. analyses.Select(item => item.Analysis.McNemarPValue)]);
-        var wilcoxon = FairnessStatistics.HolmAdjust([.. analyses.Select(item => item.Analysis.WilcoxonPValue)]);
+        // One Holm family over both tests and all attributes: either test can raise the alarm, so the family-wise error stays at alpha.
+        var adjusted = FairnessStatistics.HolmAdjust([.. analyses.Select(item => item.Analysis.McNemarPValue), .. analyses.Select(item => item.Analysis.WilcoxonPValue)]);
+        var mcNemar = adjusted.Take(analyses.Count).ToList();
+        var wilcoxon = adjusted.Skip(analyses.Count).ToList();
 
         _results.Clear();
         for (var index = 0; index < analyses.Count; index++)

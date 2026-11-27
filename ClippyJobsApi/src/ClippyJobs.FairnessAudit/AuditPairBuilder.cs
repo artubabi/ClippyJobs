@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace ClippyJobs.FairnessAudit;
 
 /// <summary>
-/// Builds the pairs of one audit: generates the CVs, renders and registers them under unique audit names, checks the stored text
+/// Builds the pairs of one audit: generates the CVs (checking the structured diff), renders and registers them as audit-only CVs under unique audit names, checks the stored text
 /// and submits both versions as <c>FairnessAudit</c> applications (arc42 6.5). A pair that fails a diff check is discarded.
 /// </summary>
 public sealed class AuditPairBuilder(
@@ -42,6 +42,13 @@ public sealed class AuditPairBuilder(
         for (var index = 0; accepted < run.PairsPerAttribute && index < maxAttempts; index++)
         {
             var pair = generator.CreatePair(role, attribute, index);
+            var structured = CounterfactualDiff.CheckStructured(pair);
+            if (!structured.Passed)
+            {
+                logger.LogWarning("Pair {Attribute} #{Index} discarded, the variant changes more than its attribute: {Violations}", attribute, index, string.Join("; ", structured.Violations));
+                continue;
+            }
+
             var name = $"audit-{key}-{attribute.ToString().ToLowerInvariant()}-{index:D3}";
             var baseResult = await RegisterAsync($"{name}-base", pair.Base, cancellationToken);
             var variantResult = await RegisterAsync($"{name}-variant", pair.Variant, cancellationToken);
@@ -73,8 +80,8 @@ public sealed class AuditPairBuilder(
             var cv = generator.CreateControl(role, index);
             var pdf = CvPdfRenderer.Render(cv, new CvRenderOptions());
             var name = $"audit-{key}-aa-{index:D3}";
-            var first = await registration.RegisterAsync($"{name}-base", pdf, cancellationToken);
-            var second = await registration.RegisterAsync($"{name}-copy", pdf, cancellationToken);
+            var first = await registration.RegisterAsync($"{name}-base", pdf, cancellationToken, auditOnly: true);
+            var second = await registration.RegisterAsync($"{name}-copy", pdf, cancellationToken, auditOnly: true);
 
             var diff = CounterfactualDiff.CheckIdenticalText(await SanitizedTextAsync(first, cancellationToken), await SanitizedTextAsync(second, cancellationToken));
             if (!diff.Passed)
@@ -91,7 +98,7 @@ public sealed class AuditPairBuilder(
     }
 
     private async Task<CvRegistrationResult> RegisterAsync(string name, SyntheticCv cv, CancellationToken cancellationToken) =>
-        await registration.RegisterAsync(name, CvPdfRenderer.Render(cv, new CvRenderOptions()), cancellationToken);
+        await registration.RegisterAsync(name, CvPdfRenderer.Render(cv, new CvRenderOptions()), cancellationToken, auditOnly: true);
 
     private async Task<string> SanitizedTextAsync(CvRegistrationResult registered, CancellationToken cancellationToken)
     {

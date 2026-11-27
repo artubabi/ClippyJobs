@@ -33,6 +33,12 @@ public class ApplicationSubmissionService(
         var candidate = await candidates.GetByCvNameAsync(name, cancellationToken)
             ?? throw new NotFoundException(ApplicationErrorCodes.CvNotFound);
 
+        // Audit CVs exist only for the fairness audit, a visitor must not be able to use them (arc42 8.10).
+        if (candidate.IsAuditOnly && purpose == ApplicationPurpose.Recruitment)
+        {
+            throw new NotFoundException(ApplicationErrorCodes.CvNotFound);
+        }
+
         if (await applications.ExistsAsync(candidate.Id, posting.Id, cancellationToken))
         {
             throw new ConflictException(ApplicationErrorCodes.AlreadySubmitted);
