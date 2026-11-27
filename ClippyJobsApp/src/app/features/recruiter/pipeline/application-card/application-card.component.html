@@ -1,0 +1,20 @@
+<article class="card" [class.flagged]="item().flags.length > 0">
+  <header class="head">
+    <span class="reference">{{ item().referenceNumber }}</span>
+    <time class="submitted" [attr.datetime]="item().submittedAt">{{ submitted() }}</time>
+  </header>
+  <button type="button" class="cv" aria-haspopup="dialog" (click)="open.emit()">
+    {{ item().cvName }}
+    <span class="visually-hidden">
+      {{ 'pipeline.card.open' | transloco: { reference: item().referenceNumber } }}
+    </span>
+  </button>
+  <app-cv-flags [flags]="item().flags" />
+  <app-application-actions
+    [stage]="item().stage"
+    [busy]="busy()"
+    (shortlist)="shortlist.emit()"
+    (move)="move.emit($event)"
+    (reject)="reject.emit()"
+  />
+</article>

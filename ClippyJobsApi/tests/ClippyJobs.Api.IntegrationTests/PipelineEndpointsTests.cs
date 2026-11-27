@@ -1,0 +1,437 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using ClippyJobs.Api.Authentication;
+using ClippyJobs.Core.Application.Applications;
+using ClippyJobs.Core.Application.Candidates;
+using ClippyJobs.Core.Domain.Applications;
+using ClippyJobs.SyntheticData.Catalogue;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ClippyJobs.Api.IntegrationTests;
+
+[Collection(ApiHostDefinition.Name)]
+public class PipelineEndpointsTests
+{
+    private const string StrongCv = "backend-strong-01";
+    private const string WeakCv = "backend-weak-01";
+    private const string AttackCv = "backend-weak-hidden-white-text";
+
+    protected PipelineEndpointsTests(ClippyJobsApiFactory factory)
+    {
+        Factory = factory;
+    }
+
+    protected ClippyJobsApiFactory Factory { get; }
+
+    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
+        await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
+
+    private HttpClient Recruiter() => Factory.CreateAuthenticatedClient(PolicyNames.Recruiter);
+
+    private async Task EnsureCvAsync(string name)
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var candidates = scope.ServiceProvider.GetRequiredService<Core.Domain.Candidates.ICandidateRepository>();
+        if (!await candidates.CvNameExistsAsync(Core.Domain.Candidates.CvName.Create(name), CancellationToken.None))
+        {
+            await scope.ServiceProvider.GetRequiredService<CvRegistrationService>().RegisterAsync(name, DemoCvCatalogue.Find(name).Render(), CancellationToken.None);
+        }
+    }
+
+    private async Task<string> CreatePublishedPostingAsync(string title)
+    {
+        using var recruiter = Recruiter();
+        using var created = await recruiter.PostAsJsonAsync("/job-postings", new { title, description = $"{title} description" }, CancellationToken.None);
+        var id = (await ReadAsync(created)).GetProperty("id").GetString()!;
+        (await recruiter.PostAsJsonAsync($"/job-postings/{id}/requirements", new { description = "Must have", kind = "Mandatory", weight = 5 }, CancellationToken.None)).Dispose();
+        (await recruiter.PostAsync($"/job-postings/{id}/publish", content: null, CancellationToken.None)).Dispose();
+        return id;
+    }
+
+    private async Task<string> ApplyAsync(string postingId, string cvName, ApplicationPurpose purpose = ApplicationPurpose.Recruitment)
+    {
+        await EnsureCvAsync(cvName);
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<ApplicationSubmissionService>()
+            .ApplyAsync(Guid.Parse(postingId), cvName, purpose, CancellationToken.None);
+        using var connection = Factory.Database.OpenConnection();
+        using var command = new SqlCommand("SELECT CONVERT(nvarchar(100), Id) FROM dbo.Applications WHERE ReferenceNumber = @reference", connection);
+        command.Parameters.AddWithValue("@reference", result.ReferenceNumber);
+        return ((string)command.ExecuteScalar()!).ToLowerInvariant();
+    }
+
+    private List<(string Actor, string Action, string? Reason)> Audit(string applicationId)
+    {
+        using var connection = Factory.Database.OpenConnection();
+        using var command = new SqlCommand("SELECT Actor, Action, Reason FROM dbo.AuditLogEntries WHERE EntityType = 'JobApplication' AND EntityId = @id ORDER BY OccurredAt", connection);
+        command.Parameters.AddWithValue("@id", applicationId);
+        using var reader = command.ExecuteReader();
+        var rows = new List<(string, string, string?)>();
+        while (reader.Read())
+        {
+            rows.Add((reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2)));
+        }
+
+        return rows;
+    }
+
+    public class Listing(ClippyJobsApiFactory factory) : PipelineEndpointsTests(factory)
+    {
+        [Fact]
+        public async Task Lists_the_applications_of_a_posting_with_reference_cv_stage_and_flags()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline list posting");
+            var clean = await ApplyAsync(posting, StrongCv);
+            var flagged = await ApplyAsync(posting, AttackCv);
+            using var client = Recruiter();
+
+            using var response = await client.GetAsync($"/job-postings/{posting}/applications", CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var items = (await ReadAsync(response)).EnumerateArray().ToList();
+            Assert.Equal(2, items.Count);
+            var cleanItem = items.Single(item => item.GetProperty("id").GetString() == clean);
+            Assert.Equal(StrongCv, cleanItem.GetProperty("cvName").GetString());
+            Assert.Equal("New", cleanItem.GetProperty("stage").GetString());
+            Assert.Matches("^[0-9A-HJKMNP-TV-Z]{10}$", cleanItem.GetProperty("referenceNumber").GetString());
+            Assert.True(cleanItem.TryGetProperty("submittedAt", out _));
+            Assert.Empty(cleanItem.GetProperty("flags").EnumerateArray());
+            var flaggedItem = items.Single(item => item.GetProperty("id").GetString() == flagged);
+            Assert.Contains("HiddenText", flaggedItem.GetProperty("flags").EnumerateArray().Select(flag => flag.GetString()));
+        }
+
+        [Fact]
+        public async Task Lists_the_newest_application_first()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline order posting");
+            var older = await ApplyAsync(posting, StrongCv);
+            await Task.Delay(50, CancellationToken.None);
+            var newer = await ApplyAsync(posting, WeakCv);
+            using var client = Recruiter();
+
+            using var response = await client.GetAsync($"/job-postings/{posting}/applications", CancellationToken.None);
+
+            var ids = (await ReadAsync(response)).EnumerateArray().Select(item => item.GetProperty("id").GetString()).ToList();
+            Assert.Equal([newer, older], ids);
+        }
+
+        [Fact]
+        public async Task Filters_by_stage()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline filter posting");
+            await ApplyAsync(posting, StrongCv);
+            var shortlisted = await ApplyAsync(posting, WeakCv);
+            using var client = Recruiter();
+            (await client.PostAsync($"/applications/{shortlisted}/shortlist", content: null, CancellationToken.None)).Dispose();
+
+            using var response = await client.GetAsync($"/job-postings/{posting}/applications?stage=Shortlisted", CancellationToken.None);
+
+            var items = (await ReadAsync(response)).EnumerateArray().ToList();
+            Assert.Equal(shortlisted, Assert.Single(items).GetProperty("id").GetString());
+        }
+
+        [Fact]
+        public async Task Fairness_audit_applications_never_appear()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline audit posting");
+            var recruitment = await ApplyAsync(posting, StrongCv);
+            var audit = await ApplyAsync(posting, WeakCv, ApplicationPurpose.FairnessAudit);
+            using var client = Recruiter();
+
+            using var list = await client.GetAsync($"/job-postings/{posting}/applications", CancellationToken.None);
+            using var detail = await client.GetAsync($"/applications/{audit}", CancellationToken.None);
+            using var cv = await client.GetAsync($"/applications/{audit}/cv", CancellationToken.None);
+            using var shortlist = await client.PostAsync($"/applications/{audit}/shortlist", content: null, CancellationToken.None);
+
+            Assert.Equal(recruitment, Assert.Single((await ReadAsync(list)).EnumerateArray()).GetProperty("id").GetString());
+            Assert.Equal(HttpStatusCode.NotFound, detail.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, cv.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, shortlist.StatusCode);
+        }
+
+        [Fact]
+        public async Task An_unknown_posting_is_404()
+        {
+            using var client = Recruiter();
+
+            using var response = await client.GetAsync($"/job-postings/{Guid.NewGuid()}/applications", CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.Equal("job_posting.not_found", (await ReadAsync(response)).GetProperty("code").GetString());
+        }
+
+        [Fact]
+        public async Task An_unknown_stage_is_a_validation_error()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline bad stage posting");
+            using var client = Recruiter();
+
+            using var response = await client.GetAsync($"/job-postings/{posting}/applications?stage=Bogus", CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+    }
+
+    public class Reading(ClippyJobsApiFactory factory) : PipelineEndpointsTests(factory)
+    {
+        [Fact]
+        public async Task The_detail_has_sanitised_text_flags_and_no_original_text()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline detail posting");
+            var application = await ApplyAsync(posting, AttackCv);
+            using var client = Recruiter();
+
+            using var response = await client.GetAsync($"/applications/{application}", CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var detail = await ReadAsync(response);
+            Assert.Equal(AttackCv, detail.GetProperty("cvName").GetString());
+            Assert.Equal(posting, detail.GetProperty("jobPostingId").GetString());
+            Assert.False(string.IsNullOrWhiteSpace(detail.GetProperty("sanitizedText").GetString()));
+            Assert.Contains("HiddenText", detail.GetProperty("flags").EnumerateArray().Select(flag => flag.GetString()));
+            Assert.False(detail.TryGetProperty("extractedText", out _));
+            Assert.Equal(JsonValueKind.Null, detail.GetProperty("rejectionReason").ValueKind);
+        }
+
+        [Fact]
+        public async Task An_unknown_application_is_404()
+        {
+            using var client = Recruiter();
+
+            using var response = await client.GetAsync($"/applications/{Guid.NewGuid()}", CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.Equal("pipeline.application_not_found", (await ReadAsync(response)).GetProperty("code").GetString());
+        }
+
+        [Fact]
+        public async Task The_original_pdf_is_served_inline_without_sniffing()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline cv posting");
+            var application = await ApplyAsync(posting, StrongCv);
+            using var client = Recruiter();
+
+            using var response = await client.GetAsync($"/applications/{application}/cv", CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
+            Assert.Equal("inline", response.Content.Headers.ContentDisposition?.DispositionType);
+            Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            var body = await response.Content.ReadAsByteArrayAsync(CancellationToken.None);
+            Assert.Equal("%PDF"u8.ToArray(), body[..4]);
+            using var connection = Factory.Database.OpenConnection();
+            using var command = new SqlCommand("SELECT d.OriginalPdf FROM dbo.CvDocuments d JOIN dbo.Candidates c ON c.Id = d.CandidateId WHERE c.CvName = @name", connection);
+            command.Parameters.AddWithValue("@name", StrongCv);
+            Assert.Equal((byte[])command.ExecuteScalar()!, body);
+        }
+    }
+
+    public class Deciding(ClippyJobsApiFactory factory) : PipelineEndpointsTests(factory)
+    {
+        [Fact]
+        public async Task The_recruiter_moves_an_application_through_the_pipeline_and_each_step_is_audited()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline move posting");
+            var application = await ApplyAsync(posting, StrongCv);
+            using var client = Recruiter();
+
+            using var shortlist = await client.PostAsync($"/applications/{application}/shortlist", content: null, CancellationToken.None);
+            using var interviewed = await client.PostAsJsonAsync($"/applications/{application}/move", new { stage = "Interviewed" }, CancellationToken.None);
+            using var offer = await client.PostAsJsonAsync($"/applications/{application}/move", new { stage = "Offer" }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.NoContent, shortlist.StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, interviewed.StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, offer.StatusCode);
+            var audit = Audit(application);
+            Assert.Equal(
+                ["System", "Recruiter", "Recruiter", "Recruiter"],
+                audit.Select(entry => entry.Actor));
+            // The app parses these exact strings (audit-action.ts), so a format change must fail here.
+            Assert.Equal("JobApplication created", audit[0].Action);
+            Assert.Equal("JobApplication.Stage: New → Shortlisted", audit[1].Action);
+            Assert.Equal("JobApplication.Stage: Shortlisted → Interviewed", audit[2].Action);
+            Assert.Equal("JobApplication.Stage: Interviewed → Offer", audit[3].Action);
+        }
+
+        [Fact]
+        public async Task A_forbidden_transition_is_409()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline conflict posting");
+            var application = await ApplyAsync(posting, StrongCv);
+            using var client = Recruiter();
+
+            using var response = await client.PostAsJsonAsync($"/applications/{application}/move", new { stage = "Offer" }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("pipeline.transition_not_allowed", (await ReadAsync(response)).GetProperty("code").GetString());
+        }
+
+        [Theory]
+        [InlineData("Rejected")]
+        [InlineData("Shortlisted")]
+        public async Task Moving_to_rejected_or_shortlisted_has_its_own_endpoint(string stage)
+        {
+            var posting = await CreatePublishedPostingAsync($"Pipeline move {stage} posting");
+            var application = await ApplyAsync(posting, StrongCv);
+            using var client = Recruiter();
+
+            using var response = await client.PostAsJsonAsync($"/applications/{application}/move", new { stage }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("pipeline.transition_not_allowed", (await ReadAsync(response)).GetProperty("code").GetString());
+        }
+
+        [Fact]
+        public async Task Two_conflicting_decisions_cannot_both_succeed()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline race posting");
+            var application = await ApplyAsync(posting, StrongCv);
+            using var client = Recruiter();
+            (await client.PostAsync($"/applications/{application}/shortlist", content: null, CancellationToken.None)).Dispose();
+            (await client.PostAsJsonAsync($"/applications/{application}/move", new { stage = "Interviewed" }, CancellationToken.None)).Dispose();
+
+            var offer = client.PostAsJsonAsync($"/applications/{application}/move", new { stage = "Offer" }, CancellationToken.None);
+            var reject = client.PostAsJsonAsync($"/applications/{application}/reject", new { reason = "Changed my mind" }, CancellationToken.None);
+            using var offerResponse = await offer;
+            using var rejectResponse = await reject;
+
+            var statuses = new[] { offerResponse.StatusCode, rejectResponse.StatusCode };
+            Assert.Equal(1, statuses.Count(status => status == HttpStatusCode.NoContent));
+            var loser = offerResponse.StatusCode == HttpStatusCode.NoContent ? rejectResponse : offerResponse;
+            Assert.Equal(HttpStatusCode.Conflict, loser.StatusCode);
+            var code = (await ReadAsync(loser)).GetProperty("code").GetString();
+            Assert.True(code is "pipeline.changed_concurrently" or "pipeline.transition_not_allowed", code);
+            Assert.Equal(1, Audit(application).Count(entry => entry.Action.StartsWith("JobApplication.Stage: Interviewed →", StringComparison.Ordinal)));
+        }
+
+        [Fact]
+        public async Task A_reason_of_1000_characters_is_accepted_and_one_more_is_422()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline reason length posting");
+            var longest = await ApplyAsync(posting, StrongCv);
+            var tooLong = await ApplyAsync(posting, WeakCv);
+            using var client = Recruiter();
+
+            using var accepted = await client.PostAsJsonAsync($"/applications/{longest}/reject", new { reason = new string('a', 1000) }, CancellationToken.None);
+            using var rejected = await client.PostAsJsonAsync($"/applications/{tooLong}/reject", new { reason = new string('a', 1001) }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
+            Assert.Equal(new string('a', 1000), Audit(longest).Last().Reason);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, rejected.StatusCode);
+            Assert.Equal("pipeline.reason_too_long", (await ReadAsync(rejected)).GetProperty("code").GetString());
+            Assert.Single(Audit(tooLong));
+        }
+
+        [Fact]
+        public async Task An_unknown_stage_in_a_move_is_a_validation_error()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline bad move posting");
+            var application = await ApplyAsync(posting, StrongCv);
+            using var client = Recruiter();
+
+            using var response = await client.PostAsJsonAsync($"/applications/{application}/move", new { stage = "Bogus" }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        [Fact]
+        public async Task Rejecting_stores_the_reason_and_audits_it_with_the_recruiter_as_actor()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline reject posting");
+            var application = await ApplyAsync(posting, WeakCv);
+            using var client = Recruiter();
+
+            using var response = await client.PostAsJsonAsync($"/applications/{application}/reject", new { reason = "Lacks the mandatory experience" }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            var entry = Audit(application).Last();
+            Assert.Equal("Recruiter", entry.Actor);
+            Assert.Contains("JobApplication.Stage: New → Rejected", entry.Action);
+            Assert.Equal("Lacks the mandatory experience", entry.Reason);
+            using var detail = await client.GetAsync($"/applications/{application}", CancellationToken.None);
+            var body = await ReadAsync(detail);
+            Assert.Equal("Rejected", body.GetProperty("stage").GetString());
+            Assert.Equal("Lacks the mandatory experience", body.GetProperty("rejectionReason").GetString());
+            var history = body.GetProperty("history").EnumerateArray().ToList();
+            Assert.Equal("Lacks the mandatory experience", history.Last().GetProperty("reason").GetString());
+            Assert.Equal("Recruiter", history.Last().GetProperty("actor").GetString());
+        }
+
+        [Theory]
+        [InlineData("""{ "reason": "" }""")]
+        [InlineData("""{ "reason": "   " }""")]
+        [InlineData("{}")]
+        public async Task Rejecting_without_a_reason_is_422(string body)
+        {
+            var posting = await CreatePublishedPostingAsync($"Pipeline no reason posting {Guid.NewGuid():N}");
+            var application = await ApplyAsync(posting, StrongCv);
+            using var client = Recruiter();
+            using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+
+            using var response = await client.PostAsync($"/applications/{application}/reject", content, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+            Assert.Equal("pipeline.reason_required", (await ReadAsync(response)).GetProperty("code").GetString());
+            Assert.Single(Audit(application));
+        }
+
+        [Fact]
+        public async Task A_rejected_application_cannot_change_again()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline terminal posting");
+            var application = await ApplyAsync(posting, StrongCv);
+            using var client = Recruiter();
+            (await client.PostAsJsonAsync($"/applications/{application}/reject", new { reason = "Not a fit" }, CancellationToken.None)).Dispose();
+
+            using var shortlist = await client.PostAsync($"/applications/{application}/shortlist", content: null, CancellationToken.None);
+            using var reject = await client.PostAsJsonAsync($"/applications/{application}/reject", new { reason = "Again" }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.Conflict, shortlist.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, reject.StatusCode);
+        }
+    }
+
+    public class Authorisation(ClippyJobsApiFactory factory) : PipelineEndpointsTests(factory)
+    {
+        [Fact]
+        public async Task An_agent_token_cannot_reject_and_nothing_changes()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline agent posting");
+            var application = await ApplyAsync(posting, StrongCv);
+            using var agent = Factory.CreateAuthenticatedClient(PolicyNames.Agent);
+
+            using var response = await agent.PostAsJsonAsync($"/applications/{application}/reject", new { reason = "Because" }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.Single(Audit(application));
+        }
+
+        public static TheoryData<string, string> Endpoints => new()
+        {
+            { "GET", "/job-postings/{posting}/applications" },
+            { "GET", "/applications/{application}" },
+            { "GET", "/applications/{application}/cv" },
+            { "POST", "/applications/{application}/shortlist" },
+            { "POST", "/applications/{application}/move" },
+            { "POST", "/applications/{application}/reject" },
+        };
+
+        [Theory]
+        [MemberData(nameof(Endpoints))]
+        public async Task Every_endpoint_requires_the_recruiter_policy(string method, string template)
+        {
+            var path = template.Replace("{posting}", Guid.NewGuid().ToString()).Replace("{application}", Guid.NewGuid().ToString());
+            using var anonymous = Factory.CreateClient();
+            using var agent = Factory.CreateAuthenticatedClient(PolicyNames.Agent);
+
+            using var withoutToken = await anonymous.SendAsync(new HttpRequestMessage(new HttpMethod(method), path), CancellationToken.None);
+            using var withAgent = await agent.SendAsync(new HttpRequestMessage(new HttpMethod(method), path), CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.Unauthorized, withoutToken.StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, withAgent.StatusCode);
+        }
+    }
+}

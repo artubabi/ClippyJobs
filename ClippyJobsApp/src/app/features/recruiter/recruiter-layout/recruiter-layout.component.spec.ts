@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService } from '../../../core/auth/auth.service';
 import { translocoTesting } from '../../../../testing/transloco-testing';
 import { RecruiterLayoutComponent } from './recruiter-layout.component';
@@ -22,6 +23,33 @@ describe('RecruiterLayoutComponent', () => {
 
     const links = Array.from(element.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
     expect(links).toEqual(['Job postings', 'Pipeline', 'Screening', 'Fairness audits']);
+  });
+
+  it('gives pages that ask for it the full width', async () => {
+    await TestBed.configureTestingModule({
+      imports: [RecruiterLayoutComponent, translocoTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          {
+            path: '',
+            component: RecruiterLayoutComponent,
+            children: [
+              { path: 'board', data: { wide: true }, children: [] },
+              { path: 'other', children: [] },
+            ],
+          },
+        ]),
+      ],
+    }).compileComponents();
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/board');
+    expect(harness.routeNativeElement?.querySelector('main')?.classList).toContain('wide');
+
+    await harness.navigateByUrl('/other');
+    expect(harness.routeNativeElement?.querySelector('main')?.classList).not.toContain('wide');
   });
 
   it('renders the language switcher and the main landmark', async () => {

@@ -1,9 +1,24 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  ActivatedRouteSnapshot,
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { BrandComponent } from '../../../shared/brand/brand.component';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
+
+function isWide(snapshot: ActivatedRouteSnapshot): boolean {
+  return (
+    snapshot.data['wide'] === true || (snapshot.firstChild ? isWide(snapshot.firstChild) : false)
+  );
+}
 
 @Component({
   selector: 'app-recruiter-layout',
@@ -20,6 +35,16 @@ import { LanguageSwitcherComponent } from '../../../shared/language-switcher/lan
 })
 export class RecruiterLayoutComponent {
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  protected readonly wide = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      startWith(undefined),
+      map(() => isWide(this.router.routerState.snapshot.root)),
+    ),
+    { initialValue: false },
+  );
 
   protected readonly navigation = [
     { path: 'job-postings', labelKey: 'recruiter.nav.jobPostings' },

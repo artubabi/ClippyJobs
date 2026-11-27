@@ -43,6 +43,7 @@ The recruiter commissions screening of N not-yet-assessed CVs of a posting. The 
    - run page with polling every 3 s while `Pending`/`Running` (stop on terminal status): status, progress bar, turns and cost,
    - assessment list: score, recommendation, rationale, per-requirement evidence table (requirement, level, quote), flag warning and a "requires human review" badge, link to the application detail,
    - run history per posting,
+   - latest assessment summary in the pipeline list (`GET /job-postings/{id}/applications`) and the score on the cards of the pipeline board (task 11),
    - translations for all texts and the `screening.*` error codes.
 9. Agent-produced text is rendered as plain text only (interpolation, never `innerHTML`).
 

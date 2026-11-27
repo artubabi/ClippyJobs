@@ -15,9 +15,11 @@ public class JobApplicationConfiguration : IEntityTypeConfiguration<JobApplicati
         builder.Property(application => application.Id).ValueGeneratedNever();
         builder.Property(application => application.Purpose).HasConversion<string>().HasMaxLength(20);
         builder.Property(application => application.Stage).HasConversion<string>().HasMaxLength(20);
+        builder.Property(application => application.Stage).IsConcurrencyToken();
         builder.Property(application => application.ReferenceNumber)
             .HasConversion(number => number.Value, value => ReferenceNumber.Parse(value))
             .HasMaxLength(ReferenceNumber.Length);
+        builder.Property(application => application.RejectionReason).HasMaxLength(JobApplication.MaxReasonLength);
         builder.HasIndex(application => application.ReferenceNumber).IsUnique();
         builder.HasIndex(application => new { application.CandidateId, application.JobPostingId }).IsUnique();
         builder.HasIndex(application => new { application.JobPostingId, application.Stage, application.SubmittedAt });

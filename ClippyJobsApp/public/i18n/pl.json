@@ -85,7 +85,6 @@
   "placeholders": {
     "dashboard": "Ogłoszenia, kandydaci i wyniki selekcji będą dostępne w jednym miejscu.",
     "jobPostings": "Twórz, edytuj i publikuj ogłoszenia o pracę.",
-    "pipeline": "Śledź każdą aplikację od pierwszego kontaktu do decyzji.",
     "screening": "Pozwól asystentowi ocenić CV, a potem przejrzyj jego listę kandydatów.",
     "fairnessAudits": "Sprawdź, czy selekcja traktuje kandydatów równo."
   },
@@ -126,6 +125,14 @@
     "application": {
       "already_submitted": "Aplikowano już na to stanowisko z tym CV. Wybierz inne CV albo inne stanowisko.",
       "posting_not_published": "To stanowisko nie przyjmuje już aplikacji."
+    },
+    "pipeline": {
+      "application_not_found": "Ta aplikacja nie istnieje.",
+      "transition_not_allowed": "Tej aplikacji nie można przenieść na ten etap z obecnego miejsca.",
+      "changed_concurrently": "Ta aplikacja została zmieniona przez kogoś innego. Odśwież i spróbuj ponownie.",
+      "reason_required": "Podaj powód odrzucenia.",
+      "reason_too_long": "Powód jest zbyt długi.",
+      "recruiter_only": "Tę decyzję może podjąć tylko rekruter."
     }
   },
   "jobPostings": {
@@ -200,5 +207,87 @@
     "required": "To pole jest wymagane.",
     "too_long": "Ten tekst jest za długi.",
     "out_of_range": "Ta wartość jest poza dozwolonym zakresem."
+  },
+  "pipeline": {
+    "title": "Proces rekrutacji",
+    "postingLabel": "Ogłoszenie",
+    "boardLabel": "Aplikacje według etapów",
+    "loading": "Wczytywanie aplikacji…",
+    "loadFailed": "Nie udało się wczytać aplikacji.",
+    "postingsFailed": "Nie udało się wczytać ogłoszeń.",
+    "retry": "Spróbuj ponownie",
+    "noPostingsTitle": "Nie ma jeszcze aplikacji do śledzenia",
+    "noPostingsText": "Aplikacje pojawią się, gdy ogłoszenie zostanie opublikowane, a kandydaci zaaplikują.",
+    "toPostings": "Przejdź do ogłoszeń",
+    "laneEmpty": "Pusto.",
+    "stage": {
+      "New": "Nowe",
+      "Assessed": "Ocenione",
+      "Shortlisted": "Na krótkiej liście",
+      "Interviewed": "Po rozmowie",
+      "Offer": "Oferta",
+      "Rejected": "Odrzucone"
+    },
+    "actor": {
+      "Candidate": "Kandydat",
+      "Recruiter": "Rekruter",
+      "Agent": "Asystent",
+      "System": "System"
+    },
+    "flags": {
+      "label": "Ostrzeżenia dotyczące tego CV",
+      "HiddenText": {
+        "label": "Wykryto ukryty tekst",
+        "explanation": "Plik PDF zawiera tekst niewidoczny dla czytelnika, na przykład biały lub mikroskopijny. Pominięto go w tekście używanym do oceny."
+      },
+      "InstructionPattern": {
+        "label": "Usunięto tekst przypominający polecenie",
+        "explanation": "CV zawiera sformułowania podobne do polecenia dla systemu AI. W tekście używanym do oceny zastąpiono je znacznikiem."
+      },
+      "InvisibleCharacters": {
+        "label": "Usunięto niewidoczne znaki",
+        "explanation": "CV zawiera niewidoczne znaki, które mogą ukrywać tekst. Usunięto je z tekstu używanego do oceny."
+      }
+    },
+    "card": {
+      "open": "Otwórz aplikację {{ reference }}"
+    },
+    "actions": {
+      "shortlist": "Dodaj do krótkiej listy",
+      "reject": "Odrzuć",
+      "moveTo": {
+        "Interviewed": "Oznacz jako po rozmowie",
+        "Offer": "Złóż ofertę"
+      }
+    },
+    "reject": {
+      "title": "Odrzuć aplikację {{ reference }}",
+      "intro": "Kandydat jest odrzucany wyłącznie na Twoją decyzję. Powód zapisze się w historii aplikacji.",
+      "reasonLabel": "Powód odrzucenia",
+      "confirm": "Odrzuć kandydata",
+      "cancel": "Anuluj"
+    },
+    "drawer": {
+      "title": "Aplikacja",
+      "close": "Zamknij",
+      "cv": "CV",
+      "stage": "Etap",
+      "rejectionReason": "Powód odrzucenia",
+      "originalCv": "Oryginalne CV",
+      "pdfTitle": "Oryginalne CV w formacie PDF",
+      "openPdf": "Otwórz plik PDF w nowej karcie",
+      "cvLoading": "Wczytywanie CV…",
+      "cvFailed": "Nie udało się wczytać oryginalnego CV.",
+      "sanitisedText": "Tekst używany do oceny",
+      "sanitisedHint": "To tekst bez ukrytych treści i treści przypominających polecenia. Porównaj go z oryginalnym CV powyżej.",
+      "history": "Historia",
+      "reason": "Powód:",
+      "loading": "Wczytywanie aplikacji…",
+      "loadFailed": "Nie udało się wczytać aplikacji."
+    },
+    "history": {
+      "created": "Aplikacja złożona",
+      "stageChanged": "Przeniesiono z etapu „{{ from }}” na „{{ to }}”"
+    }
   }
 }

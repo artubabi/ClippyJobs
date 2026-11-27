@@ -135,7 +135,7 @@ stateDiagram-v2
     Rejected --> [*]
 ```
 
-An application is created in stage `New` when a candidate applies. Every transition except `New → Assessed` requires a `Recruiter` actor. `Application.Reject()` throws a `FriendlyException` when the actor is not the recruiter or the reason is missing. This is a hard domain guarantee, independent of HTTP authorisation.
+An application is created in stage `New` when a candidate applies. Every transition except `New → Assessed` requires a `Recruiter` actor. `Application.Reject()` throws a `FriendlyException` when the actor is not the recruiter or the reason is missing. `MoveTo()` covers only `Shortlisted → Interviewed` and `Interviewed → Offer` (`Shortlist()` is the only way to `Shortlisted`, and a move to `Rejected` must go through `Reject()` so the reason cannot be skipped), and `Offer` and `Rejected` are final. The transitions are one table in the entity. `Stage` is an EF concurrency token, so two concurrent decisions cannot both win (`409 pipeline.changed_concurrently`). The error codes are in [5.2.6](05-building-block-view.md#526-pipeline-api). This is a hard domain guarantee, independent of HTTP authorisation.
 
 ### Modelling Rules
 
@@ -371,10 +371,10 @@ The second seed step registers every demo CV under its name through `CvRegistrat
 The audit trail (F8) is written **automatically** by `AuditSaveChangesInterceptor`, an EF Core `SaveChangesInterceptor` in `Core.Infrastructure` registered on `ClippyJobsDbContext`. Application services do not write audit entries themselves.
 
 - Before `SaveChanges`, the interceptor inspects the `ChangeTracker` for added, modified and deleted entities of audited aggregates. It creates one `AuditLogEntry` per changed aggregate with:
-  - **action**: the entity type and the change, e.g. `Application.Stage: New → Rejected`,
+  - **action**: the entity type and the change, e.g. `JobApplication.Stage: New → Rejected`,
   - **entity type and id**,
   - **actor**: from `ICurrentActorAccessor`, i.e. `Recruiter` or `Agent` from the token's role, `Candidate` for anonymous public requests (every endpoint marked anonymous, even when the caller sends a token), `System` for the seeder, the fairness audit and background services,
-  - **reason**: from entities that implement `IHasAuditReason` (e.g. the rejection reason stored on `Application`),
+  - **reason**: from entities that implement `IHasAuditReason` (e.g. the rejection reason stored on `JobApplication`),
   - **CorrelationId** and the timestamp from `IClock`.
 - Only aggregates are audited, and there is one entry per aggregate and save. Entities implementing `IAggregateRoot` are audited directly. Child entities that implement `IAggregateMember` (e.g. `JobRequirement`) are audited under their aggregate root through the foreign key, even when the root itself did not change (`JobRequirement added: Description=…, Kind=…`, `JobRequirement removed: …`). For a modified entity the action lists every changed property as `Type.Property: old → new`, and timestamps are written in ISO 8601. Long strings are truncated and binary values are shown as their size, so CV content does not end up in the audit table.
 - The actor is taken from the role claim (`Recruiter`, `Agent`), `Candidate` is used for requests without one and `System` when there is no HTTP request.

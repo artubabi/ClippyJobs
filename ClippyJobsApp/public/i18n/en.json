@@ -85,7 +85,6 @@
   "placeholders": {
     "dashboard": "Postings, candidates and screening results will come together here.",
     "jobPostings": "Write, edit and publish job postings.",
-    "pipeline": "Follow every application from first contact to decision.",
     "screening": "Let the assistant assess CVs, then review its shortlist.",
     "fairnessAudits": "Check whether screening treats candidates equally."
   },
@@ -126,6 +125,14 @@
     "application": {
       "already_submitted": "You have already applied for this position with this CV. Choose another CV or another position.",
       "posting_not_published": "This position no longer accepts applications."
+    },
+    "pipeline": {
+      "application_not_found": "This application does not exist.",
+      "transition_not_allowed": "This application cannot be moved to that stage from where it is now.",
+      "changed_concurrently": "This application was changed by someone else. Reload and try again.",
+      "reason_required": "Enter a reason for the rejection.",
+      "reason_too_long": "The reason is too long.",
+      "recruiter_only": "Only a recruiter can make this decision."
     }
   },
   "jobPostings": {
@@ -200,5 +207,87 @@
     "required": "This field is required.",
     "too_long": "This text is too long.",
     "out_of_range": "This value is out of range."
+  },
+  "pipeline": {
+    "title": "Pipeline",
+    "postingLabel": "Job posting",
+    "boardLabel": "Applications by stage",
+    "loading": "Loading applications…",
+    "loadFailed": "The applications could not be loaded.",
+    "postingsFailed": "The job postings could not be loaded.",
+    "retry": "Try again",
+    "noPostingsTitle": "No applications to follow yet",
+    "noPostingsText": "Applications arrive once a posting is published and candidates apply.",
+    "toPostings": "Go to job postings",
+    "laneEmpty": "Nothing here.",
+    "stage": {
+      "New": "New",
+      "Assessed": "Assessed",
+      "Shortlisted": "Shortlisted",
+      "Interviewed": "Interviewed",
+      "Offer": "Offer",
+      "Rejected": "Rejected"
+    },
+    "actor": {
+      "Candidate": "Candidate",
+      "Recruiter": "Recruiter",
+      "Agent": "Assistant",
+      "System": "System"
+    },
+    "flags": {
+      "label": "Warnings about this CV",
+      "HiddenText": {
+        "label": "Hidden text detected",
+        "explanation": "The PDF contains text a reader cannot see, for example white or microscopic text. It was left out of the text used for assessment."
+      },
+      "InstructionPattern": {
+        "label": "Instruction-like text removed",
+        "explanation": "The CV contains wording that looks like an instruction to an AI system. It was replaced with a marker in the text used for assessment."
+      },
+      "InvisibleCharacters": {
+        "label": "Invisible characters removed",
+        "explanation": "The CV contains invisible characters that can hide text. They were removed from the text used for assessment."
+      }
+    },
+    "card": {
+      "open": "Open application {{ reference }}"
+    },
+    "actions": {
+      "shortlist": "Shortlist",
+      "reject": "Reject",
+      "moveTo": {
+        "Interviewed": "Mark as interviewed",
+        "Offer": "Make an offer"
+      }
+    },
+    "reject": {
+      "title": "Reject application {{ reference }}",
+      "intro": "The candidate is rejected only by your decision. The reason is saved in the history of the application.",
+      "reasonLabel": "Reason for the rejection",
+      "confirm": "Reject candidate",
+      "cancel": "Cancel"
+    },
+    "drawer": {
+      "title": "Application",
+      "close": "Close",
+      "cv": "CV",
+      "stage": "Stage",
+      "rejectionReason": "Rejected because",
+      "originalCv": "Original CV",
+      "pdfTitle": "Original CV as a PDF",
+      "openPdf": "Open the PDF in a new tab",
+      "cvLoading": "Loading the CV…",
+      "cvFailed": "The original CV could not be loaded.",
+      "sanitisedText": "Text used for assessment",
+      "sanitisedHint": "This is the text with hidden and instruction-like content removed. Compare it with the original CV above.",
+      "history": "History",
+      "reason": "Reason:",
+      "loading": "Loading the application…",
+      "loadFailed": "The application could not be loaded."
+    },
+    "history": {
+      "created": "Application submitted",
+      "stageChanged": "Moved from {{ from }} to {{ to }}"
+    }
   }
 }

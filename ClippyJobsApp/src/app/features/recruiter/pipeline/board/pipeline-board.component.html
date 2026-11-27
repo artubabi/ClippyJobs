@@ -1,0 +1,94 @@
+<div class="heading">
+  <h1>{{ 'pipeline.title' | transloco }}</h1>
+  @if (postings(); as list) {
+    @if (list.length > 0) {
+      <div class="field posting">
+        <label for="pipeline-posting">{{ 'pipeline.postingLabel' | transloco }}</label>
+        <select id="pipeline-posting" (change)="select($any($event.target).value)">
+          @for (posting of list; track posting.id) {
+            <option [value]="posting.id" [selected]="posting.id === selectedId()">
+              {{ posting.title }} ({{ 'jobPostings.status.' + posting.status | transloco }})
+            </option>
+          }
+        </select>
+      </div>
+    }
+  }
+</div>
+
+@if (postings(); as list) {
+  @if (list.length === 0) {
+    <div class="empty">
+      <p class="empty-title">{{ 'pipeline.noPostingsTitle' | transloco }}</p>
+      <p>{{ 'pipeline.noPostingsText' | transloco }}</p>
+      <a class="button secondary" [routerLink]="postingsUrl">
+        {{ 'pipeline.toPostings' | transloco }}
+      </a>
+    </div>
+  } @else if (items()) {
+    <div class="board" role="group" [attr.aria-label]="'pipeline.boardLabel' | transloco">
+      @for (column of columns(); track column.stage) {
+        <section
+          [class]="'lane lane-' + column.stage.toLowerCase()"
+          [attr.aria-labelledby]="'lane-' + column.stage"
+        >
+          <h2 class="lane-title" [id]="'lane-' + column.stage">
+            {{ 'pipeline.stage.' + column.stage | transloco }}
+            <span class="count">{{ column.items.length }}</span>
+          </h2>
+          @for (item of column.items; track item.id) {
+            <app-application-card
+              [item]="item"
+              [busy]="busy()"
+              (open)="openDetail(item)"
+              (shortlist)="shortlist(item.id)"
+              (move)="move(item.id, $event)"
+              (reject)="askReject(item.id)"
+            />
+          } @empty {
+            <p class="lane-empty">{{ 'pipeline.laneEmpty' | transloco }}</p>
+          }
+        </section>
+      }
+    </div>
+  } @else if (itemsFailed()) {
+    <div class="empty">
+      <p>{{ 'pipeline.loadFailed' | transloco }}</p>
+      <button type="button" class="button secondary" (click)="retryItems()">
+        {{ 'pipeline.retry' | transloco }}
+      </button>
+    </div>
+  } @else {
+    <p class="loading">{{ 'pipeline.loading' | transloco }}</p>
+  }
+} @else if (postingsFailed()) {
+  <div class="empty">
+    <p>{{ 'pipeline.postingsFailed' | transloco }}</p>
+    <button type="button" class="button secondary" (click)="retryPostings()">
+      {{ 'pipeline.retry' | transloco }}
+    </button>
+  </div>
+} @else {
+  <p class="loading">{{ 'pipeline.loading' | transloco }}</p>
+}
+
+@if (openId(); as id) {
+  <app-application-drawer
+    [applicationId]="id"
+    [version]="detailVersion()"
+    [busy]="busy()"
+    (closed)="openId.set(undefined)"
+    (shortlist)="shortlist(id)"
+    (move)="move(id, $event)"
+    (reject)="askReject(id)"
+  />
+}
+
+@if (rejecting(); as item) {
+  <app-reject-dialog
+    [referenceNumber]="item.referenceNumber"
+    [busy]="busy()"
+    (confirmed)="reject($event)"
+    (cancelled)="rejecting.set(undefined)"
+  />
+}

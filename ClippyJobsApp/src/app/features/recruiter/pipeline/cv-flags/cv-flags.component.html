@@ -1,0 +1,18 @@
+@if (flags().length > 0) {
+  <ul class="flags" [attr.aria-label]="'pipeline.flags.label' | transloco">
+    @for (flag of flags(); track flag) {
+      <li class="flag" [attr.title]="'pipeline.flags.' + flag + '.explanation' | transloco">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path d="M8 1.5 15 14H1L8 1.5Z" fill="none" stroke="currentColor" stroke-width="1.6" />
+          <path d="M8 6v3.5M8 11.6v.4" stroke="currentColor" stroke-width="1.6" />
+        </svg>
+        <span class="label">{{ 'pipeline.flags.' + flag + '.label' | transloco }}</span>
+        @if (explain()) {
+          <span class="explanation">{{
+            'pipeline.flags.' + flag + '.explanation' | transloco
+          }}</span>
+        }
+      </li>
+    }
+  </ul>
+}

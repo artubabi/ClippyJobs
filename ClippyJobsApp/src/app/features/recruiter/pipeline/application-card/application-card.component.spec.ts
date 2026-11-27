@@ -1,0 +1,48 @@
+import { TestBed } from '@angular/core/testing';
+import { translocoTesting } from '../../../../../testing/transloco-testing';
+import { testItem } from '../pipeline.testing';
+import { ApplicationCardComponent } from './application-card.component';
+
+describe('ApplicationCardComponent', () => {
+  async function render(overrides = {}) {
+    await TestBed.configureTestingModule({
+      imports: [ApplicationCardComponent, translocoTesting()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ApplicationCardComponent);
+    fixture.componentRef.setInput('item', testItem(overrides));
+    await fixture.whenStable();
+    return { fixture, element: fixture.nativeElement as HTMLElement };
+  }
+
+  it('shows the reference number, CV name and submission date', async () => {
+    const { element } = await render();
+
+    expect(element.querySelector('.reference')?.textContent).toBe('K7M2Q9X4VB');
+    expect(element.querySelector('.cv')?.textContent).toContain('backend-strong-01');
+    expect(element.querySelector('.submitted')?.textContent).toBe('Nov 20, 2026');
+  });
+
+  it('marks a flagged CV with a warning badge', async () => {
+    const { element } = await render({ flags: ['HiddenText'] });
+
+    expect(element.querySelector('.card')?.classList).toContain('flagged');
+    expect(element.querySelector('.flag')?.textContent).toContain('Hidden text detected');
+  });
+
+  it('shows no badge for a clean CV', async () => {
+    const { element } = await render();
+
+    expect(element.querySelector('.flag')).toBeNull();
+    expect(element.querySelector('.card')?.classList).not.toContain('flagged');
+  });
+
+  it('opens the detail from the CV name', async () => {
+    const { fixture, element } = await render();
+    const opened = vi.fn();
+    fixture.componentInstance.open.subscribe(opened);
+
+    element.querySelector<HTMLButtonElement>('.cv')!.click();
+
+    expect(opened).toHaveBeenCalledOnce();
+  });
+});

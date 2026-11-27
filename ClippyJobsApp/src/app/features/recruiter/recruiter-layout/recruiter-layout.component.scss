@@ -71,6 +71,10 @@ main {
   min-width: 0;
   max-width: 48rem;
   padding-top: var(--space-2);
+
+  &.wide {
+    max-width: none;
+  }
 }
 
 @media (width < 48rem) {

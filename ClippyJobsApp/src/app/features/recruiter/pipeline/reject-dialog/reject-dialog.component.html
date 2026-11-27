@@ -1,0 +1,32 @@
+<div class="scrim" (click)="cancelled.emit()" aria-hidden="true"></div>
+<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="reject-title">
+  <h2 id="reject-title">
+    {{ 'pipeline.reject.title' | transloco: { reference: referenceNumber() } }}
+  </h2>
+  <p>{{ 'pipeline.reject.intro' | transloco }}</p>
+  <form (submit)="confirm($event)" novalidate>
+    <div class="field" [class.invalid]="errorKey()">
+      <label for="reject-reason">{{ 'pipeline.reject.reasonLabel' | transloco }}</label>
+      <textarea
+        #reasonField
+        id="reject-reason"
+        rows="4"
+        [formControl]="reason"
+        [attr.maxlength]="maxLength"
+        [attr.aria-invalid]="errorKey() ? 'true' : null"
+        [attr.aria-describedby]="errorKey() ? 'reject-reason-error' : null"
+      ></textarea>
+      @if (errorKey(); as key) {
+        <p class="field-error" id="reject-reason-error" role="alert">{{ key | transloco }}</p>
+      }
+    </div>
+    <div class="buttons">
+      <button type="button" class="button secondary" (click)="cancelled.emit()">
+        {{ 'pipeline.reject.cancel' | transloco }}
+      </button>
+      <button type="submit" class="button danger" [disabled]="busy()">
+        {{ 'pipeline.reject.confirm' | transloco }}
+      </button>
+    </div>
+  </form>
+</div>
