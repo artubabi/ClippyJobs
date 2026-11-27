@@ -20,7 +20,7 @@ public class ClippyJobsDbContext(DbContextOptions<ClippyJobsDbContext> options) 
         }
         catch (DbUpdateConcurrencyException exception)
         {
-            throw new ConcurrencyConflictException(exception);
+            throw new ConcurrencyConflictException(exception, [.. exception.Entries.Select(entry => entry.Entity)]);
         }
         catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation } sqlException)
         {

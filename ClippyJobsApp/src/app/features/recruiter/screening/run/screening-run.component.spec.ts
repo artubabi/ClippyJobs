@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { translocoTesting } from '../../../../../testing/transloco-testing';
-import { testAssessment, testRun } from '../screening.testing';
+import { testAssessment, testProposal, testRun } from '../screening.testing';
 import { ScreeningRunComponent } from './screening-run.component';
 
 describe('ScreeningRunComponent', () => {
@@ -100,20 +100,7 @@ describe('ScreeningRunComponent', () => {
   it('shows the shortlist proposal as plain text', async () => {
     await answer(
       testRun({
-        proposal: {
-          id: 'sp-1',
-          status: 'PendingReview',
-          summary: '<script>alert(1)</script>Two fit.',
-          items: [
-            {
-              applicationId: 'a-1',
-              referenceNumber: 'K7M2Q9X4VB',
-              cvName: 'backend-strong-01',
-              rank: 1,
-              justification: 'Best fit',
-            },
-          ],
-        },
+        proposal: testProposal({ summary: '<script>alert(1)</script>Two fit.' }),
       }),
     );
 
@@ -125,6 +112,36 @@ describe('ScreeningRunComponent', () => {
       'Waiting for your review',
     );
     expect(element.querySelector('.ranking .rank')?.textContent).toBe('1');
+  });
+
+  it('reloads the run once after a decision on the proposal', async () => {
+    await answer(
+      testRun({
+        assessments: [testAssessment({ applicationId: 'a-1' })],
+        proposal: testProposal(),
+      }),
+    );
+
+    element.querySelector<HTMLButtonElement>('.actions button.secondary')!.click();
+    fixture.detectChanges();
+    const textarea = element.querySelector<HTMLTextAreaElement>('app-shortlist-dialog textarea')!;
+    textarea.value = 'Wrong profile.';
+    textarea.dispatchEvent(new Event('input'));
+    element.querySelector<HTMLButtonElement>('app-shortlist-dialog button[type="submit"]')!.click();
+    controller
+      .expectOne('/api/shortlist-proposals/sp-1/dismiss')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    controller.expectOne('/api/screening-runs/run-1').flush(
+      testRun({
+        proposal: testProposal({ status: 'Dismissed', decisionReason: 'Wrong profile.' }),
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(element.querySelector('.proposal-status')?.textContent).toContain('Dismissed');
+    expect(element.querySelector('.actions')).toBeNull();
   });
 
   async function failPoll(attempts: number) {

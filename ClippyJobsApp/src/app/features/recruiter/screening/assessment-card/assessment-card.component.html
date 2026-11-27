@@ -1,5 +1,10 @@
 @let item = assessment();
-<article class="assessment" [class.flagged]="item.flags.length > 0">
+<article
+  class="assessment"
+  [id]="'assessment-' + item.applicationId"
+  tabindex="-1"
+  [class.flagged]="item.flags.length > 0"
+>
   <header class="head">
     <p class="score">
       <span class="score-value">{{ item.score }}</span>
@@ -68,7 +73,7 @@
 
   <a
     class="open"
-    [routerLink]="'/recruiter/pipeline'"
+    [routerLink]="pipelineUrl"
     [queryParams]="{ posting: postingId(), application: item.applicationId }"
   >
     {{ 'screening.assessment.open' | transloco: { reference: item.referenceNumber } }}

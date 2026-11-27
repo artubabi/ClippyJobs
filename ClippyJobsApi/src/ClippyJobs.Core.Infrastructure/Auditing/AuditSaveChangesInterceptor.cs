@@ -146,13 +146,13 @@ public sealed class AuditSaveChangesInterceptor(
         foreach (var entry in changed.Where(entry => entry.Entity is IAggregateRoot))
         {
             var key = new AggregateKey(entry.Metadata.ClrType, KeyOf(entry, entry.Metadata.FindPrimaryKey()!));
-            Record(changes, key, entry, DescribeRoot(entry));
+            Record(changes, key, entry, entry, DescribeRoot(entry));
         }
 
         foreach (var entry in changed.Where(entry => entry.Entity is IAggregateMember))
         {
             var (key, root, rootKey) = FindRoot(context, entry);
-            Record(changes, key, root, DescribeMember(context, entry, rootKey));
+            Record(changes, key, entry, root, DescribeMember(context, entry, rootKey));
         }
 
         var actor = actorAccessor.Current;
@@ -172,16 +172,18 @@ public sealed class AuditSaveChangesInterceptor(
         }
     }
 
-    private static void Record(Dictionary<AggregateKey, AggregateChange> changes, AggregateKey key, EntityEntry? root, string description)
+    // The reason of a changed member itself (such as a decided proposal) wins over the one of its root, whatever the recording order.
+    private static void Record(Dictionary<AggregateKey, AggregateChange> changes, AggregateKey key, EntityEntry changed, EntityEntry? root, string description)
     {
-        var reason = (root?.Entity as IHasAuditReason)?.AuditReason;
+        var ownReason = ReferenceEquals(changed, root) ? null : (changed.Entity as IHasAuditReason)?.AuditReason;
+        var reason = ownReason ?? (root?.Entity as IHasAuditReason)?.AuditReason;
         if (!changes.TryGetValue(key, out var change))
         {
             change = new AggregateChange(reason);
             changes[key] = change;
         }
 
-        change.Reason ??= reason;
+        change.Reason = ownReason ?? change.Reason ?? reason;
         if (description.Length > 0)
         {
             change.Descriptions.Add(description);

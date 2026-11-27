@@ -154,6 +154,15 @@
     },
     "shortlist_proposal": {
       "invalid": "Propozycja krótkiej listy jest nieprawidłowa."
+    },
+    "shortlist": {
+      "not_found": "Ta propozycja krótkiej listy nie istnieje.",
+      "already_decided": "Ta propozycja krótkiej listy została już rozstrzygnięta. Strona pokazuje teraz aktualny stan.",
+      "recruiter_only": "Tylko rekruter może rozstrzygnąć propozycję krótkiej listy.",
+      "selection_invalid": "Wybór zawiera kandydatów, którzy nie należeli do tego przebiegu selekcji.",
+      "run_not_finished": "Selekcja jeszcze trwa. Możesz rozstrzygnąć propozycję po jej zakończeniu.",
+      "reason_required": "Podaj powód pominięcia propozycji.",
+      "reason_too_long": "Powód jest zbyt długi."
     }
   },
   "jobPostings": {
@@ -383,7 +392,7 @@
       "status": {
         "PendingReview": "Czeka na Twoją decyzję",
         "Accepted": "Zaakceptowana",
-        "Dismissed": "Odrzucona"
+        "Dismissed": "Pominięta"
       }
     },
     "assessment": {
@@ -396,6 +405,42 @@
       "quote": "Cytat z CV",
       "unknownRequirement": "Wymaganie nie jest już dostępne",
       "open": "Otwórz zgłoszenie {{ reference }}"
+    }
+  },
+  "shortlist": {
+    "choose": "Wybierz, kogo dodać do krótkiej listy",
+    "chooseHint": "Kandydaci zaproponowani przez asystenta są zaznaczeni. Zmień wybór, jeśli się nie zgadzasz.",
+    "score": "Wynik {{ score }}",
+    "rank": "Pozycja {{ rank }}.",
+    "viewAssessment": "Zobacz ocenę",
+    "viewCv": "Zobacz CV",
+    "others": "Pozostali ocenieni kandydaci",
+    "othersHint": "Asystent nie zaproponował tych kandydatów. Nadal możesz ich dodać.",
+    "selected": "Wybrano: {{ count }}",
+    "modified": "Różni się od propozycji",
+    "blocked": "Nie można dodać do krótkiej listy: ta aplikacja została w międzyczasie odrzucona. Usuń ją z wyboru.",
+    "cancel": "Anuluj",
+    "accept": {
+      "button": "Zatwierdź wybór",
+      "confirm": "Zatwierdź wybór",
+      "title": "Dodać do krótkiej listy wybranych kandydatów ({{ count }})?",
+      "intro": "Wybrani kandydaci trafią na etap „Na krótkiej liście”, tak jak zaproponował asystent.",
+      "introModified": "Wybrani kandydaci trafią na etap „Na krótkiej liście”. Twój wybór różni się od propozycji, co zostanie zapisane razem z decyzją.",
+      "note": "Ta decyzja nikogo nie odrzuca. Kandydaci, którzy nie zostali wybrani, pozostają na swoim etapie."
+    },
+    "dismiss": {
+      "button": "Pomiń propozycję",
+      "confirm": "Pomiń propozycję",
+      "title": "Pominąć propozycję krótkiej listy?",
+      "intro": "Żaden kandydat nie zmienia etapu i nikt nie jest odrzucany. Powód zapisze się razem z decyzją.",
+      "reasonLabel": "Powód pominięcia propozycji"
+    },
+    "decision": {
+      "accepted": "Propozycja została zatwierdzona w całości.",
+      "acceptedModified": "Zatwierdzono zmodyfikowany wybór.",
+      "dismissed": "Propozycja została pominięta.",
+      "reason": "Powód:",
+      "openPipeline": "Otwórz proces rekrutacji"
     }
   }
 }

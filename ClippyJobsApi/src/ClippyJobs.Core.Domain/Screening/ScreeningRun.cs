@@ -1,5 +1,6 @@
 using ClippyJobs.Core.Domain.Abstractions;
 using ClippyJobs.Core.Domain.Applications;
+using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Exceptions;
 
 namespace ClippyJobs.Core.Domain.Screening;
@@ -179,6 +180,21 @@ public class ScreeningRun : Entity<Guid>, IAggregateRoot
         Version++;
     }
 
+    /// <summary>Accepts the proposal once the run is final. Bumps <see cref="Version"/> so that the run's row version serialises the decision.</summary>
+    public void AcceptProposal(IReadOnlyCollection<Guid> selectedApplicationIds, Actor actor, IClock clock)
+    {
+        var proposal = DecidableProposal(actor);
+        proposal.Accept(selectedApplicationIds, ApplicationIds, actor, clock);
+        Version++;
+    }
+
+    public void DismissProposal(string reason, Actor actor, IClock clock)
+    {
+        var proposal = DecidableProposal(actor);
+        proposal.Dismiss(actor, reason, clock);
+        Version++;
+    }
+
     public void Complete(ScreeningRunStatus? status, int? turns, decimal? costUsd, IClock clock, string? error = null)
     {
         EnsureAcceptsToolCalls();
@@ -251,6 +267,22 @@ public class ScreeningRun : Entity<Guid>, IAggregateRoot
 
     private static string? Truncate(string? error) =>
         error is null || error.Length <= ErrorMaxLength ? error : error[..ErrorMaxLength];
+
+    private ShortlistProposal DecidableProposal(Actor actor)
+    {
+        ShortlistProposal.RequireRecruiter(actor);
+        if (Proposal is null)
+        {
+            throw new NotFoundException(ScreeningErrorCodes.ShortlistNotFound);
+        }
+
+        if (Status is ScreeningRunStatus.Pending or ScreeningRunStatus.Running)
+        {
+            throw new ConflictException(ScreeningErrorCodes.ShortlistRunNotFinished);
+        }
+
+        return Proposal;
+    }
 
     private void EnsureNotFinished()
     {

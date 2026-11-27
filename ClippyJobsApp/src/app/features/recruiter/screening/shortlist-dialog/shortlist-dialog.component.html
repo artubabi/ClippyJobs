@@ -1,0 +1,48 @@
+<div class="scrim" (click)="cancel()" aria-hidden="true"></div>
+<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="shortlist-dialog-title">
+  <form (submit)="confirm($event)" novalidate>
+    @if (mode() === 'accept') {
+      <h2 id="shortlist-dialog-title">
+        {{ 'shortlist.accept.title' | transloco: { count: count() } }}
+      </h2>
+      <p>
+        {{ (modified() ? 'shortlist.accept.introModified' : 'shortlist.accept.intro') | transloco }}
+      </p>
+      <p class="note">{{ 'shortlist.accept.note' | transloco }}</p>
+    } @else {
+      <h2 id="shortlist-dialog-title">{{ 'shortlist.dismiss.title' | transloco }}</h2>
+      <p>{{ 'shortlist.dismiss.intro' | transloco }}</p>
+      <div class="field" [class.invalid]="errorKey()">
+        <label for="shortlist-reason">{{ 'shortlist.dismiss.reasonLabel' | transloco }}</label>
+        <textarea
+          data-initial-focus
+          id="shortlist-reason"
+          rows="4"
+          [formControl]="reason"
+          [attr.maxlength]="maxLength"
+          [attr.aria-invalid]="errorKey() ? 'true' : null"
+          [attr.aria-describedby]="errorKey() ? 'shortlist-reason-error' : null"
+        ></textarea>
+        @if (errorKey(); as key) {
+          <p class="field-error" id="shortlist-reason-error" role="alert">{{ key | transloco }}</p>
+        }
+      </div>
+    }
+    <div class="buttons">
+      <button type="button" class="button secondary" [disabled]="busy()" (click)="cancel()">
+        {{ 'shortlist.cancel' | transloco }}
+      </button>
+      <button
+        type="submit"
+        class="button"
+        [attr.data-initial-focus]="mode() === 'accept' ? '' : null"
+        [disabled]="busy()"
+      >
+        {{
+          (mode() === 'accept' ? 'shortlist.accept.confirm' : 'shortlist.dismiss.confirm')
+            | transloco
+        }}
+      </button>
+    </div>
+  </form>
+</div>

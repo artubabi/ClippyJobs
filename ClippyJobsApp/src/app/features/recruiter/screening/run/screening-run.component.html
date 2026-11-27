@@ -79,31 +79,12 @@
 
   @if (current.proposal; as proposal) {
     <app-sheet>
-      <section class="proposal" aria-labelledby="proposal-title">
-        <h2 id="proposal-title">{{ 'screening.proposal.title' | transloco }}</h2>
-        <p class="proposal-status">
-          {{ 'screening.proposal.status.' + proposal.status | transloco }}
-        </p>
-        <p class="summary">{{ proposal.summary }}</p>
-        @if (proposal.items.length === 0) {
-          <p class="empty-note">{{ 'screening.proposal.empty' | transloco }}</p>
-        } @else {
-          <ol class="ranking">
-            @for (item of proposal.items; track item.applicationId) {
-              <li>
-                <span class="rank">{{ item.rank }}</span>
-                <div class="candidate">
-                  <p class="candidate-name">
-                    <span class="reference">{{ item.referenceNumber }}</span>
-                    {{ item.cvName }}
-                  </p>
-                  <p class="justification">{{ item.justification }}</p>
-                </div>
-              </li>
-            }
-          </ol>
-        }
-      </section>
+      <app-shortlist-review
+        [proposal]="proposal"
+        [assessments]="current.assessments"
+        [postingId]="current.jobPostingId"
+        (decided)="retry()"
+      />
     </app-sheet>
   }
 

@@ -66,18 +66,7 @@ public class ScreeningRunQueryService(
             .ThenBy(assessment => assessment.ReferenceNumber, StringComparer.Ordinal)
             .ToList();
 
-        var proposal = run.Proposal is null
-            ? null
-            : new ShortlistProposalDto(
-                run.Proposal.Id,
-                run.Proposal.Status,
-                run.Proposal.Summary,
-                [.. run.Proposal.Items.Select(item => new ShortlistItemDto(
-                    item.ApplicationId,
-                    info.TryGetValue(item.ApplicationId, out var application) ? application.ReferenceNumber : string.Empty,
-                    application?.CvName ?? string.Empty,
-                    item.Rank,
-                    item.Justification))]);
+        var proposal = run.Proposal is null ? null : ShortlistProposalMapper.ToDto(run, run.Proposal, info);
 
         return new ScreeningRunDto(
             run.Id,

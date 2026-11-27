@@ -1,0 +1,201 @@
+@let current = proposal();
+<section class="proposal" aria-labelledby="proposal-title">
+  <h2 id="proposal-title">{{ 'screening.proposal.title' | transloco }}</h2>
+  <p class="proposal-status">
+    {{ 'screening.proposal.status.' + current.status | transloco }}
+  </p>
+  <p class="summary">{{ current.summary }}</p>
+
+  @if (!pending()) {
+    <div class="decision" role="note" tabindex="-1">
+      @if (current.status === 'Accepted') {
+        <p>
+          {{
+            (current.wasModified
+              ? 'shortlist.decision.acceptedModified'
+              : 'shortlist.decision.accepted'
+            ) | transloco
+          }}
+          @if (current.decidedAt) {
+            <span class="when">{{ date(current.decidedAt) }}</span>
+          }
+        </p>
+        <a
+          class="button secondary"
+          [routerLink]="pipelineUrl"
+          [queryParams]="{ posting: postingId() }"
+        >
+          {{ 'shortlist.decision.openPipeline' | transloco }}
+        </a>
+      } @else {
+        <p>
+          {{ 'shortlist.decision.dismissed' | transloco }}
+          @if (current.decidedAt) {
+            <span class="when">{{ date(current.decidedAt) }}</span>
+          }
+        </p>
+        <p class="reason">
+          <span class="reason-label">{{ 'shortlist.decision.reason' | transloco }}</span>
+          {{ current.decisionReason }}
+        </p>
+      }
+    </div>
+  }
+
+  @if (current.items.length === 0) {
+    <p class="empty-note">{{ 'screening.proposal.empty' | transloco }}</p>
+  }
+
+  @if (pending()) {
+    <fieldset class="choice">
+      <legend>{{ 'shortlist.choose' | transloco }}</legend>
+      <p class="hint">{{ 'shortlist.chooseHint' | transloco }}</p>
+
+      @if (rows().proposed.length > 0) {
+        <ol class="ranking">
+          @for (row of rows().proposed; track row.applicationId) {
+            <li>
+              <span class="rank" aria-hidden="true">{{ row.rank }}</span>
+              <div class="candidate">
+                <div class="pick">
+                  <input
+                    type="checkbox"
+                    [id]="'pick-' + row.applicationId"
+                    [checked]="selected().has(row.applicationId)"
+                    [attr.aria-describedby]="'why-' + row.applicationId"
+                    (change)="toggle(row.applicationId, $any($event.target).checked)"
+                  />
+                  <label [for]="'pick-' + row.applicationId">
+                    <span class="reference">{{ row.referenceNumber }}</span>
+                    {{ row.cvName }}
+                  </label>
+                  @if (blocked().has(row.applicationId)) {
+                    <span class="blocked" role="alert">{{ 'shortlist.blocked' | transloco }}</span>
+                  }
+                  @if (row.assessment; as assessment) {
+                    <span class="score">
+                      {{ 'shortlist.score' | transloco: { score: assessment.score } }}
+                    </span>
+                  }
+                </div>
+                <p class="justification" [id]="'why-' + row.applicationId">
+                  <span class="visually-hidden">{{
+                    'shortlist.rank' | transloco: { rank: row.rank }
+                  }}</span>
+                  {{ row.justification }}
+                </p>
+                <p class="links">
+                  <button type="button" class="link" (click)="showAssessment(row.applicationId)">
+                    {{ 'shortlist.viewAssessment' | transloco }}
+                  </button>
+                  <a
+                    [routerLink]="pipelineUrl"
+                    [queryParams]="{ posting: postingId(), application: row.applicationId }"
+                  >
+                    {{ 'shortlist.viewCv' | transloco }}
+                  </a>
+                </p>
+              </div>
+            </li>
+          }
+        </ol>
+      }
+
+      @if (rows().others.length > 0) {
+        <h3 class="others-title">{{ 'shortlist.others' | transloco }}</h3>
+        <p class="hint">{{ 'shortlist.othersHint' | transloco }}</p>
+        <ul class="others">
+          @for (row of rows().others; track row.applicationId) {
+            <li>
+              <div class="pick">
+                <input
+                  type="checkbox"
+                  [id]="'pick-' + row.applicationId"
+                  [checked]="selected().has(row.applicationId)"
+                  (change)="toggle(row.applicationId, $any($event.target).checked)"
+                />
+                <label [for]="'pick-' + row.applicationId">
+                  <span class="reference">{{ row.referenceNumber }}</span>
+                  {{ row.cvName }}
+                </label>
+                @if (blocked().has(row.applicationId)) {
+                  <span class="blocked" role="alert">{{ 'shortlist.blocked' | transloco }}</span>
+                }
+                @if (row.assessment; as assessment) {
+                  <span class="score">
+                    {{ 'shortlist.score' | transloco: { score: assessment.score } }}
+                  </span>
+                  <span class="recommendation">
+                    {{ 'screening.recommendation.' + assessment.recommendation | transloco }}
+                  </span>
+                }
+              </div>
+              <p class="links">
+                <button type="button" class="link" (click)="showAssessment(row.applicationId)">
+                  {{ 'shortlist.viewAssessment' | transloco }}
+                </button>
+                <a
+                  [routerLink]="pipelineUrl"
+                  [queryParams]="{ posting: postingId(), application: row.applicationId }"
+                >
+                  {{ 'shortlist.viewCv' | transloco }}
+                </a>
+              </p>
+            </li>
+          }
+        </ul>
+      }
+    </fieldset>
+
+    <p class="selection" role="status">
+      {{ 'shortlist.selected' | transloco: { count: selected().size } }}
+      @if (modified()) {
+        <span class="modified">{{ 'shortlist.modified' | transloco }}</span>
+      }
+    </p>
+    <div class="actions">
+      <button
+        type="button"
+        class="button"
+        [disabled]="busy() || selected().size === 0"
+        (click)="dialog.set('accept')"
+      >
+        {{ 'shortlist.accept.button' | transloco }}
+      </button>
+      <button
+        type="button"
+        class="button secondary"
+        [disabled]="busy()"
+        (click)="dialog.set('dismiss')"
+      >
+        {{ 'shortlist.dismiss.button' | transloco }}
+      </button>
+    </div>
+  } @else if (rows().proposed.length > 0) {
+    <ol class="ranking">
+      @for (row of rows().proposed; track row.applicationId) {
+        <li>
+          <span class="rank">{{ row.rank }}</span>
+          <div class="candidate">
+            <p class="candidate-name">
+              <span class="reference">{{ row.referenceNumber }}</span>
+              {{ row.cvName }}
+            </p>
+            <p class="justification">{{ row.justification }}</p>
+          </div>
+        </li>
+      }
+    </ol>
+  }
+</section>
+
+@if (dialog(); as mode) {
+  <app-shortlist-dialog
+    [mode]="mode"
+    [count]="selected().size"
+    [modified]="modified()"
+    [busy]="busy()"
+    (confirmed)="confirm($event)"
+    (cancelled)="dialog.set(undefined)"
+  />
+}

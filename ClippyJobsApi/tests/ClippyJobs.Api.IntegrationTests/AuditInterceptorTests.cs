@@ -254,6 +254,62 @@ public class AuditInterceptorTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_reason_of_a_changed_member_is_used_when_its_root_has_none()
+    {
+        var aggregate = await SaveNewAggregateAsync("Parent");
+        await AddChildAsync(aggregate.Id, "old");
+        _actor.Current = Actor.Recruiter;
+
+        await using (var context = CreateContext())
+        {
+            var loaded = await context.TestAggregates.Include(a => a.Children).SingleAsync(a => a.Id == aggregate.Id);
+            loaded.Children.Single().Relabel("new", "member reason");
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+
+        var entry = Assert.Single(await LoadEntriesAsync(aggregate.Id), e => e.Actor == Actor.Recruiter);
+        Assert.Equal("member reason", entry.Reason);
+    }
+
+    [Fact]
+    public async Task The_reason_of_a_changed_member_wins_over_the_one_of_its_root_in_the_same_save()
+    {
+        var aggregate = await SaveNewAggregateAsync("Parent");
+        await AddChildAsync(aggregate.Id, "old");
+        _actor.Current = Actor.Recruiter;
+
+        await using (var context = CreateContext())
+        {
+            var loaded = await context.TestAggregates.Include(a => a.Children).SingleAsync(a => a.Id == aggregate.Id);
+            loaded.Rename("Renamed", "root reason");
+            loaded.Children.Single().Relabel("new", "member reason");
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+
+        var entry = Assert.Single(await LoadEntriesAsync(aggregate.Id), e => e.Actor == Actor.Recruiter);
+        Assert.Equal("member reason", entry.Reason);
+    }
+
+    [Fact]
+    public async Task A_member_without_a_reason_falls_back_to_the_reason_of_its_root()
+    {
+        var aggregate = await SaveNewAggregateAsync("Parent");
+        await AddChildAsync(aggregate.Id, "old");
+        _actor.Current = Actor.Recruiter;
+
+        await using (var context = CreateContext())
+        {
+            var loaded = await context.TestAggregates.Include(a => a.Children).SingleAsync(a => a.Id == aggregate.Id);
+            loaded.Rename("Renamed", "root reason");
+            loaded.Children.Single().Relabel("new");
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+
+        var entry = Assert.Single(await LoadEntriesAsync(aggregate.Id), e => e.Actor == Actor.Recruiter);
+        Assert.Equal("root reason", entry.Reason);
+    }
+
+    [Fact]
     public async Task A_member_is_audited_with_its_foreign_keys_to_other_aggregates_and_its_parts()
     {
         var aggregate = await SaveNewAggregateAsync("Owner");
@@ -296,6 +352,14 @@ public class AuditInterceptorTests : IAsyncLifetime
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync(CancellationToken.None));
 
         Assert.Contains("TestOrphanMember", exception.Message, StringComparison.Ordinal);
+    }
+
+    private async Task AddChildAsync(Guid aggregateId, string label)
+    {
+        await using var context = CreateContext();
+        var loaded = await context.TestAggregates.Include(a => a.Children).SingleAsync(a => a.Id == aggregateId);
+        loaded.AddChild(label);
+        await context.SaveChangesAsync(CancellationToken.None);
     }
 
     private async Task<TestAggregate> SaveNewAggregateAsync(string name, string? code = null)
@@ -396,8 +460,10 @@ public class AuditInterceptorTests : IAsyncLifetime
         public Guid OwnerId { get; private set; } = ownerId;
     }
 
-    private sealed class TestChild : Entity<Guid>, IAggregateMember
+    private sealed class TestChild : Entity<Guid>, IAggregateMember, IHasAuditReason
     {
+        private string? _reason;
+
         private TestChild()
             : base(Guid.Empty)
         {
@@ -415,7 +481,13 @@ public class AuditInterceptorTests : IAsyncLifetime
 
         public string Label { get; private set; }
 
-        public void Relabel(string label) => Label = label;
+        string? IHasAuditReason.AuditReason => _reason;
+
+        public void Relabel(string label, string? reason = null)
+        {
+            Label = label;
+            _reason = reason;
+        }
     }
 
     private sealed class TestAggregate : Entity<Guid>, IAggregateRoot, IHasAuditReason

@@ -88,63 +88,6 @@
   font-weight: 700;
 }
 
-.proposal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-
-  h2 {
-    font-size: var(--text-xl);
-  }
-}
-
-.proposal-status {
-  color: var(--color-ink-muted);
-  font-weight: 600;
-}
-
-.summary {
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-
-.ranking {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: flex;
-    gap: var(--space-3);
-  }
-}
-
-.rank {
-  min-width: 2rem;
-  background: var(--highlighter);
-  font-size: var(--text-xl);
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  text-align: center;
-}
-
-.candidate-name {
-  font-weight: 600;
-}
-
-.reference {
-  margin-right: var(--space-2);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-}
-
-.justification {
-  overflow-wrap: anywhere;
-}
-
 .assessments {
   display: flex;
   flex-direction: column;

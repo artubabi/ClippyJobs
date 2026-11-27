@@ -18,4 +18,11 @@ public static class ScreeningErrorCodes
     public const string AgentUnavailable = "screening.agent_unavailable";
     public const string AssessmentInvalid = "assessment.invalid";
     public const string ShortlistProposalInvalid = "shortlist_proposal.invalid";
+    public const string ShortlistNotFound = "shortlist.not_found";
+    public const string ShortlistAlreadyDecided = "shortlist.already_decided";
+    public const string ShortlistRecruiterOnly = "shortlist.recruiter_only";
+    public const string ShortlistSelectionInvalid = "shortlist.selection_invalid";
+    public const string ShortlistRunNotFinished = "shortlist.run_not_finished";
+    public const string ShortlistReasonRequired = "shortlist.reason_required";
+    public const string ShortlistReasonTooLong = "shortlist.reason_too_long";
 }

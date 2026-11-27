@@ -6,11 +6,10 @@ namespace ClippyJobs.Core.Infrastructure.Persistence;
 public class ScreeningRunRepository(ClippyJobsDbContext context) : EfRepository<ScreeningRun>(context), IScreeningRunRepository
 {
     public override Task<ScreeningRun?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
-        Set.Include("_applications")
-            .Include(run => run.Assessments).ThenInclude(assessment => assessment.Evidence)
-            .Include(run => run.Proposal).ThenInclude(proposal => proposal!.Items)
-            .AsSplitQuery()
-            .SingleOrDefaultAsync(run => run.Id == id, cancellationToken);
+        Aggregate().SingleOrDefaultAsync(run => run.Id == id, cancellationToken);
+
+    public Task<ScreeningRun?> GetByProposalIdAsync(Guid proposalId, CancellationToken cancellationToken) =>
+        Aggregate().SingleOrDefaultAsync(run => run.Proposal != null && run.Proposal.Id == proposalId, cancellationToken);
 
     public async Task<IReadOnlyList<RunBudgetUsage>> ListBudgetUsageSinceAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
         await Set.AsNoTracking()
@@ -22,4 +21,10 @@ public class ScreeningRunRepository(ClippyJobsDbContext context) : EfRepository<
         await Set
             .Where(run => (run.Status == ScreeningRunStatus.Pending || run.Status == ScreeningRunStatus.Running) && run.CreatedAt < createdBefore)
             .ToListAsync(cancellationToken);
+
+    private IQueryable<ScreeningRun> Aggregate() =>
+        Set.Include("_applications")
+            .Include(run => run.Assessments).ThenInclude(assessment => assessment.Evidence)
+            .Include(run => run.Proposal).ThenInclude(proposal => proposal!.Items)
+            .AsSplitQuery();
 }
