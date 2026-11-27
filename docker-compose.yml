@@ -85,6 +85,27 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  agent:
+    build:
+      context: ./ClippyJobsAgent
+      dockerfile: Dockerfile
+    image: clippyjobs-agent
+    container_name: clippyjobs-agent
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Set ANTHROPIC_API_KEY in .env}
+      AGENT_MODEL: ${AGENT_MODEL:-claude-sonnet-5-5}
+      AGENT_MAX_TURNS: ${AGENT_MAX_TURNS:-40}
+      AGENT_MAX_BUDGET_USD: ${AGENT_MAX_BUDGET_USD:-1.00}
+      CLIPPYJOBS_API_URL: http://api:8080
+      IDP_URL: http://idp:8080
+      AGENT_CLIENT_ID: ${AGENT_CLIENT_ID:?Set AGENT_CLIENT_ID in .env}
+      AGENT_CLIENT_SECRET: ${AGENT_CLIENT_SECRET:?Set AGENT_CLIENT_SECRET in .env}
+      AGENT_SERVICE_API_KEY: ${AGENT_SERVICE_API_KEY:?Set AGENT_SERVICE_API_KEY in .env}
+    depends_on:
+      - api
+      - idp
+    restart: unless-stopped
+
   app:
     build:
       context: ./ClippyJobsApp

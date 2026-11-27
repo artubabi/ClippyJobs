@@ -50,6 +50,24 @@ jobs:
       - run: npm run test:ci
       - run: npm run build
 
+  agent:
+    name: Agent lint, type check and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ClippyJobsAgent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install uv==0.13.10
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy --strict .
+      - run: uv run pytest
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest
