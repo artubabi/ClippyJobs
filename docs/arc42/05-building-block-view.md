@@ -90,7 +90,7 @@ flowchart LR
         scr["Screening<br/>ScreeningRun, Assessment,<br/>RequirementEvidence, ShortlistProposal"]
         fair["Fairness<br/>FairnessAuditRun, CounterfactualPair,<br/>FairnessResult"]
         aud["Auditing<br/>AuditLogEntry, IHasAuditReason"]
-        ports["Ports<br/>IRepository&lt;T&gt;, IUnitOfWork,<br/>IAgentClient, ICvTextExtractor,<br/>ICvSanitizer, IClock, ICurrentActorAccessor"]
+        ports["Ports<br/>IRepository&lt;T&gt;, IUnitOfWork,<br/>IAgentClient, IScreeningReader,<br/>ICvTextExtractor, ICvSanitizer,<br/>IClock, ICurrentActorAccessor"]
     end
     pipe --> jobs
     pipe --> cand
@@ -117,7 +117,8 @@ Services are small and map to use cases. Examples:
 | `PublicJobBoardQueryService` | Read published postings (title, description, requirement text and kind, no weights or counts) and the names of the available CVs for the careers portal |
 | `CvRegistrationService` | Register a PDF CV under a unique name (seeder, fairness audit): extract text (`ICvTextExtractor`), sanitise (`ICvSanitizer`), create `Candidate` and `CvDocument` |
 | `ApplicationSubmissionService` | Apply with a registered CV (`cvName`) to a posting and create an `Application`. A posting that is unknown or not published is `404` for candidates, so draft postings cannot be discovered. |
-| `ScreeningRunService` | Start a run for a posting and a requested number of CVs, send it to the agent (`IAgentClient`), handle completion and time out stale runs |
+| `ScreeningRunService` | `StartAsync` (recruiter) and `StartSingleAssessmentAsync` (fairness audit) create a run and send it to the agent (`IAgentClient`), `TimeOutStaleRunsAsync` times out stale runs. Rules, order of checks and codes in [5.2.8](#528-screening-api). |
+| `ScreeningRunQueryService` | Read side of the recruiter's screening pages: eligible count, run history, one run with its assessments, evidence and proposal ([5.2.8](#528-screening-api)) |
 | `AgentToolService` | Handle agent tool calls: run-scoped reads, accepting assessments and proposals, the completion report ([5.2.7](#527-agent-api)) |
 | `AssessmentValidator` | Validate the agent's output ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence), layer 5): a pure static function, rules and codes in [5.2.7](#527-agent-api) |
 | `ShortlistReviewService` | Accept, modify or dismiss a shortlist proposal (recruiter) |
@@ -132,10 +133,11 @@ Services are small and map to use cases. Examples:
 | `AuditSaveChangesInterceptor` | Writes `AuditLogEntry` rows for changed aggregates ([8.11](08-crosscutting-concepts.md#811-auditing)) |
 | `CurrentActorAccessor : ICurrentActorAccessor` | Resolves the actor from the authenticated user's roles, `Candidate` for anonymous requests and `System` outside HTTP requests |
 | Repositories (`JobPostingRepository`, `ApplicationRepository`, …) | Implement the repository interfaces from Domain. `JobPostingRepository` loads postings with their requirements. |
-| `HttpAgentClient : IAgentClient` | Sends run requests to `clippyjobs-agent` (`POST /runs`) with the service key, timeouts, retries |
+| `HttpAgentClient : IAgentClient` | Typed `HttpClient` that sends run requests to `clippyjobs-agent` (`POST /runs`, [5.3](#agent-service-implementation)) with `X-Service-Key` and the correlation id. The standard resilience handler (`Microsoft.Extensions.Http.Resilience`) adds a 10 s timeout per attempt, 30 s in total and two retries with exponential backoff for connection errors, timeouts and `500`/`502`/`504`. `503` is not retried, because the agent answers it when it is not configured. `409` (run already started, after a lost response) counts as accepted. Any other failure is an `AgentUnavailableException`. Settings: `AgentService__BaseUrl`, `AgentService__ApiKey` ([7.2](07-deployment-view.md#72-configuration-and-secrets)). |
 | `PdfCvTextExtractor : ICvTextExtractor` | Safe extraction of visible text with PdfPig, with hidden content flagged and active content rejected ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence), layer 1) |
 | `RuleBasedCvSanitizer : ICvSanitizer` | Deterministic sanitisation and flagging ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence), layer 2) |
 | `PipelineReader : IPipelineReader`, `AuditTrailReader : IAuditTrailReader` | Read models for the recruiter pipeline (applications with CV name and flags, sanitised text, original PDF) and the audit entries of one entity. Only `Recruitment` applications are visible to the reader, so audit applications never reach the pipeline. |
+| `ScreeningReader : IScreeningReader` | Read models for the screening pages: run summaries of a posting with the number of assessed applications, and reference number, CV name and flags of applications. Only `Recruitment` runs and applications are visible. |
 | `SystemClock : IClock` | System time (replaceable in tests) |
 
 ### 5.2.4 Recruiter API
@@ -181,7 +183,7 @@ Mapped in the `Recruiter` group like [5.2.4](#524-recruiter-api). Only applicati
 
 | Endpoint | Result |
 |----------|--------|
-| `GET /job-postings/{id}/applications?stage=` | `200` list, newest first: `id`, `referenceNumber`, `cvName`, `stage`, `submittedAt`, `flags` (names of the CV flags). `404 job_posting.not_found` for an unknown posting. |
+| `GET /job-postings/{id}/applications?stage=` | `200` list, newest first: `id`, `referenceNumber`, `cvName`, `stage`, `submittedAt`, `flags` (names of the CV flags) and `latestAssessment` (`null` or `screeningRunId`, `score`, `recommendation`, `requiresHumanReview` of the assessment from the newest run). `404 job_posting.not_found` for an unknown posting. |
 | `GET /applications/{id}` | `200` detail: the list fields plus `jobPostingId`, `sanitizedText` (never the unsanitised text), `rejectionReason` and `history` (`actor`, `action`, `reason`, `occurredAt`, from the audit trail) |
 | `GET /applications/{id}/cv` | `200` original PDF with `application/pdf`, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff` and `Cache-Control: no-store` (personal data) |
 | `POST /applications/{id}/shortlist` | `204` |
@@ -240,6 +242,39 @@ A quote must appear verbatim and case-sensitively in the sanitised CV text. Both
 **Shortlist proposal validation** (`ShortlistProposalValidator`) collects every violation in one pass, like the assessment: `summary` (`required`, `too_long` over 2000, `canary_leak`), `items` (`required`: the field must be present, an empty list is valid and records that no candidate fits), `items[i].rank` (`out_of_range` below 1, `duplicate`), `items[i].applicationId` (`duplicate`, `not_assessed`), `items[i].justification` (`required`, `too_long` over 1000, `canary_leak`). An item outside the run is `404` before any of this.
 
 **Completion** (`POST /completion`): `status`, `turns` and `costUsd` are required. The API does not trust the report blindly: `Completed` with more turns or a higher cost than the run's limits is stored as `LimitExceeded`, and the stored `error` is kept only for `Failed`.
+
+### 5.2.8 Screening API
+
+Mapped in the `Recruiter` group like [5.2.4](#524-recruiter-api), so an agent token gets `403` ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)). Only `Recruitment` runs are visible: a run of the fairness audit is `404`. Limits and defaults are defined in [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits).
+
+| Endpoint | Result |
+|----------|--------|
+| `POST /job-postings/{id}/screening-runs` `{ count }` | `202` `{ runId }` with a `Location` header. The run is `Running` and the agent has accepted it. |
+| `GET /job-postings/{id}/screening-runs` | `200` history, newest first: `id`, `status`, `requestedCount`, `totalCount`, `assessedCount`, `hasProposal`, `turns`, `costUsd`, `createdAt`, `finishedAt` |
+| `GET /screening-runs/{runId}` | `200` the run: status, `totalCount` and `assessedCount` (progress), limits, `turns`, `costUsd`, dates, `error`, `assessments` (best score first: reference number, CV name, `score`, `recommendation`, `rationale`, `requiresHumanReview`, CV `flags`, `evidence` with the requirement text and kind, `level` and `cvQuote`) and the `proposal` (`status`, `summary`, ranked `items`). Partial results of a stopped run are included. |
+| `GET /job-postings/{id}/screening-eligible-count` | `200` `{ count, maxPerRun }`: applications in stage `New` (recruitment) and the per-run maximum, which the UI uses to bound its input |
+
+`ScreeningRunService.StartAsync` checks in this order, and does nothing else when one check fails:
+
+1. `1 ≤ count ≤ Screening:MaxApplicationsPerRun`, else `screening.invalid_count`.
+2. The posting exists, else `job_posting.not_found`.
+3. The daily budget ([8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)): the budget of runs created today (UTC) plus `Screening:MaxBudgetUsd` for the new run must not exceed `Screening:DailyBudgetUsd`. A run that is still `Pending` or `Running` has not reported its cost, so its whole `MaxBudgetUsd` counts, otherwise parallel runs could overspend. Finished runs count their reported `CostUsd`. Else `screening.daily_budget_exceeded`.
+4. The `count` oldest applications (by submission time) in stage `New` with purpose `Recruitment`. None: `screening.nothing_to_screen`. Fewer than `count`: `screening.invalid_count`.
+5. The run is created with these applications, `Screening:MaxTurns`, `Screening:MaxBudgetUsd` and a random canary token and saved as `Pending`, then sent to the agent. If the agent does not accept it ([5.2.3](#523-infrastructure)), the run becomes `Failed` (with the reason in `Error`) and the caller gets `502` `screening.agent_unavailable`. Otherwise the run becomes `Running`. An agent without a model key answers `503`, which leads to the same result.
+
+`StartSingleAssessmentAsync` (used by the fairness audit, [8.8](08-crosscutting-concepts.md#88-fairness-audit-concept)) creates a `SingleAssessment` run for one application of the given purpose and applies the same budget check.
+
+**Time-out.** `ScreeningRunTimeoutService` (a `BackgroundService` in `ClippyJobs.Api`) calls `TimeOutStaleRunsAsync` every `Screening:TimeoutCheckIntervalSeconds` with a `PeriodicTimer` in a new DI scope, so the actor of the change is `System` ([8.11](08-crosscutting-concepts.md#811-auditing)). Runs in `Pending` or `Running` that were created more than `Screening:RunTimeoutMinutes` ago become `TimedOut`, in one save, so the agent endpoints reject them from then on ([5.2.7](#527-agent-api)). A failed check is logged and the loop goes on. A concurrent write to a run (`rowversion`) fails that save and the next tick starts over.
+
+Errors (the `404`, `409` and `422` codes of other endpoints are in [5.2.4](#524-recruiter-api) and [5.2.7](#527-agent-api)):
+
+| Code | Status | When |
+|------|--------|------|
+| `screening.invalid_count` | 422 | `count` is below 1, above the per-run maximum or above the number of eligible applications |
+| `screening.nothing_to_screen` | 422 | The posting has no application in stage `New` |
+| `screening.daily_budget_exceeded` | 409 | The daily budget would be exceeded |
+| `screening.agent_unavailable` | 502 | The agent did not accept the run (unreachable, not configured, refused) |
+| `screening.run_not_found` | 404 | Unknown run, or a run that is not a recruitment run |
 
 ## 5.3 Level 2 – clippyjobs-agent
 
@@ -336,6 +371,7 @@ The SPA has two lazy-loaded areas, each with its own layout, and a shared core:
 - **Translations:** Transloco loads `public/i18n/en.json` and `pl.json` at runtime. The initial language is the stored choice (`localStorage`) or Polish when the browser language starts with `pl`, otherwise English. Every visible text is a translation key. Error texts live under `errors.<code>` ([8.7](08-crosscutting-concepts.md#87-error-handling)).
 - **Sign-in:** `AuthService.login` posts the form-encoded `password` grant to `/idp/connect/token`. The access token is kept in memory and in `sessionStorage` (never `localStorage`) and restored on reload unless it is expired. A timer on the `exp` claim signs the user out when the token expires. `authInterceptor` adds `Authorization: Bearer` to `/api/` calls except `/api/public/`, and a `401` from the API signs the user out and opens the login page. `recruiterGuard` (a `CanMatchFn`) lets only tokens with the `Recruiter` role into the recruiter area. A failed login shows one generic message on the login page (no hint which field is wrong) and no error toast.
 - **Job posting editor:** Save and Publish are offered for a draft, Save and Close for a published posting, and a closed posting is read-only. Publish is disabled without a mandatory requirement, and Publish and Close are disabled while the form has unsaved changes, because the server acts on the saved posting. Creating a posting saves it and then opens its editor so requirements can be added. Success messages are shown inline (`role="status"`), errors by the `NotificationService` ([8.7](08-crosscutting-concepts.md#87-error-handling)) and, for validation errors, next to the fields. The form validates the same limits as the domain.
-- **Pipeline board:** the page lists the postings that are not drafts (the first is preselected) and shows one column per stage with its count. A card shows the reference number, the CV name, the submission date and a warning badge for every CV flag. Its actions follow the stage: Shortlist, the next step (Mark as interviewed, Make an offer) and Reject, which opens a dialog with a required reason. The CV name opens a drawer with the original PDF (fetched with the token and shown from a blob URL), the sanitised text, the flags with their explanation and the audit history, where stage changes are written in words and the actor and reason are shown. The drawer offers the same actions. After a decision the board and the open drawer reload. Pages marked `wide` in the route data (the board) use the full width of the recruiter layout. The score and the assessment summary on a card come with the screening results ([task 14](../analysis/tasks/14-screening-runs.md)).
+- **Pipeline board:** the page lists the postings that are not drafts (the first is preselected) and shows one column per stage with its count. A card shows the reference number, the CV name, the submission date and a warning badge for every CV flag. Its actions follow the stage: Shortlist, the next step (Mark as interviewed, Make an offer) and Reject, which opens a dialog with a required reason. The CV name opens a drawer with the original PDF (fetched with the token and shown from a blob URL), the sanitised text, the flags with their explanation and the audit history, where stage changes are written in words and the actor and reason are shown. The drawer offers the same actions. After a decision the board and the open drawer reload. Pages marked `wide` in the route data (the board) use the full width of the recruiter layout. The score and the assessment summary on a card come with the screening results ([task 14](../analysis/tasks/14-screening-runs.md)). On each card the latest assessment shows as score, recommendation and a "needs human review" badge ([5.2.6](#526-pipeline-api)). The query string `?posting=<id>&application=<id>` preselects the posting and opens the application's drawer (used by the links from a screening run).
+- **Screening:** `features/recruiter/screening/`. A panel (`app-screening-panel`) for a posting that is not a draft shows the eligible count, a number input bounded to 1 to min(eligible, per-run maximum) and the Start button, followed by the run history. It sits below the posting editor and on the screening page (`/recruiter/screening`, with a posting select). Starting opens the run page (`/recruiter/screening/runs/:runId`). The run page polls `GET /screening-runs/{id}` every 3 seconds until the status is final, shows status, a progress bar, turns, cost, the proposal and one card per assessment (score, recommendation, rationale, `Needs human review` badge, CV flag warnings, the evidence table with requirement, level and quote, and a link to the application in the pipeline). A run that stopped without completing says so and that its assessments are partial. Every agent-written text (rationale, quotes, justification, summary, error) is rendered with interpolation, never as HTML. Start errors, such as `screening.agent_unavailable` when the agent has no model key, are shown by the error interceptor ([8.7](08-crosscutting-concepts.md#87-error-handling)).
 - **Backend URLs:** the SPA calls the relative paths `/api` and `/idp` ([3.2](03-context-and-scope.md#32-technical-context)). `ng serve` forwards them with `proxy.conf.json` (`/api` to `localhost:5000` and `/idp` to `localhost:5001`, both with the prefix stripped, like nginx).
 - **Styling:** SCSS variables in `src/styles.scss`, exposed as CSS custom properties so component styles do not import them. The look comes from the product's subject, paper CVs and office stationery: a grey desk, white sheets held by a paperclip and a highlighter mark for the current navigation item and language. The only typeface is Atkinson Hyperlegible Next (OFL-1.1, self-hosted through `@fontsource-variable`), chosen for legibility. Text and background pairs meet WCAG AA contrast.

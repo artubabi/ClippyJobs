@@ -22,8 +22,8 @@ The recruiter commissions screening of N not-yet-assessed CVs of a posting. The 
 1. **Port** `IAgentClient.StartRunAsync(runId, mode, canaryToken, limits)` in Domain. `HttpAgentClient` in Infrastructure: typed `HttpClient` to `AgentService:BaseUrl`, header `X-Service-Key`, correlation id from `ICorrelationIdAccessor`, timeout and retry with backoff on transient errors (`Microsoft.Extensions.Http.Resilience`).
 2. **`ScreeningRunService.StartAsync(postingId, count)`** (test-first with fakes):
    1. validate `1 ≤ count ≤ Screening:MaxApplicationsPerRun`, otherwise `FriendlyException("screening.invalid_count")`,
-   2. check the daily budget: the sum of `CostUsd` of today's runs plus the new run's `MaxBudgetUsd` must not exceed `Screening:DailyBudgetUsd`, otherwise `ConflictException("screening.daily_budget_exceeded")`,
-   3. select the `count` oldest applications of the posting in stage `New` with purpose `Recruitment`; if there are none, `FriendlyException("screening.nothing_to_screen")`,
+   2. check the daily budget (rule in [arc42 5.2.8](../../arc42/05-building-block-view.md#528-screening-api): runs that are still going reserve their whole `MaxBudgetUsd`), otherwise `ConflictException("screening.daily_budget_exceeded")`,
+   3. select the `count` oldest applications of the posting in stage `New` with purpose `Recruitment`; if there are none, `FriendlyException("screening.nothing_to_screen")`, if there are fewer than `count`, `screening.invalid_count`,
    4. create the `ScreeningRun` (mode `Shortlist`, random canary token) and save,
    5. call `IAgentClient.StartRunAsync`; on success `Start()`, on failure `Fail()` and `FriendlyException("screening.agent_unavailable", 502)`.
    Audit entries come from the interceptor. Also add `StartSingleAssessmentAsync(applicationId, purpose)` for the fairness audit (task 16), using mode `SingleAssessment`.
@@ -35,11 +35,11 @@ The recruiter commissions screening of N not-yet-assessed CVs of a posting. The 
    - `GET /job-postings/{id}/screening-runs` (history),
    - `GET /screening-runs/{runId}`,
    - `GET /job-postings/{id}/screening-eligible-count` (number of `New` applications, used by the UI).
-7. **Compose:** `api` gets `AgentService__*` and `Screening__*` (arc42 7.2). Update `.env.example`.
+7. **Compose:** `api` gets `AgentService__*` and `Screening__*` (arc42 7.2), including `Screening__MaxTurns` and `Screening__MaxBudgetUsd` (the limits sent with each run). Update `.env.example`.
 
 ### App
 8. `features/recruiter/screening/`:
-   - on the posting page: "Screen CVs" panel showing the eligible count, a number input (1 to min(eligible, maximum per run)) and a Start button,
+   - on the posting page (and on the screening page `/recruiter/screening`, which has a posting select): "Screen CVs" panel showing the eligible count, a number input (1 to min(eligible, maximum per run)) and a Start button,
    - run page with polling every 3 s while `Pending`/`Running` (stop on terminal status): status, progress bar, turns and cost,
    - assessment list: score, recommendation, rationale, per-requirement evidence table (requirement, level, quote), flag warning and a "requires human review" badge, link to the application detail,
    - run history per posting,
@@ -48,12 +48,12 @@ The recruiter commissions screening of N not-yet-assessed CVs of a posting. The 
 9. Agent-produced text is rendered as plain text only (interpolation, never `innerHTML`).
 
 ## Acceptance Criteria
-- [ ] Starting a run for N applications creates a run with exactly the N oldest `New` applications.
-- [ ] The daily budget and the per-run maximum are enforced.
-- [ ] A run stuck in `Running` becomes `TimedOut` after the timeout, and the agent tool endpoints then reject calls for it.
-- [ ] End-to-end with a fake agent (integration test): the run completes, assessments are visible and applications move to `Assessed`.
+- [x] Starting a run for N applications creates a run with exactly the N oldest `New` applications.
+- [x] The daily budget and the per-run maximum are enforced.
+- [x] A run stuck in `Running` becomes `TimedOut` after the timeout, and the agent tool endpoints then reject calls for it.
+- [x] End-to-end with a fake agent (integration test): the run completes, assessments are visible and applications move to `Assessed`.
 - [ ] Manual end-to-end in compose with the real agent: demo posting → screen 5 CVs → assessments and a shortlist proposal visible in the UI.
-- [ ] Anonymous submissions still never create runs.
+- [x] Anonymous submissions still never create runs.
 
 ## Tests
 - Application tests (test-first): selection of the oldest N, budget rule, agent failure handling, `TimeOutStaleRunsAsync` with a fake clock.
