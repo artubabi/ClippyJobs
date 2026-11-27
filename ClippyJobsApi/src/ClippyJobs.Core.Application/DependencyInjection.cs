@@ -17,6 +17,9 @@ public static class DependencyInjection
         services.AddScoped<PublicJobBoardQueryService>();
         services.AddScoped<PipelineService>();
         services.AddScoped<AgentToolService>();
+        services.AddScoped<ScreeningRunService>();
+        services.AddScoped<IStaleRunTimeouts>(serviceProvider => serviceProvider.GetRequiredService<ScreeningRunService>());
+        services.AddScoped<ScreeningRunQueryService>();
         return services;
     }
 }

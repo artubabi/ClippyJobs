@@ -12,6 +12,10 @@ public static class ScreeningErrorCodes
     public const string ProposalExists = "screening.proposal_exists";
     public const string CompletionInvalid = "screening.completion_invalid";
     public const string ChangedConcurrently = "screening.changed_concurrently";
+    public const string InvalidCount = "screening.invalid_count";
+    public const string DailyBudgetExceeded = "screening.daily_budget_exceeded";
+    public const string NothingToScreen = "screening.nothing_to_screen";
+    public const string AgentUnavailable = "screening.agent_unavailable";
     public const string AssessmentInvalid = "assessment.invalid";
     public const string ShortlistProposalInvalid = "shortlist_proposal.invalid";
 }

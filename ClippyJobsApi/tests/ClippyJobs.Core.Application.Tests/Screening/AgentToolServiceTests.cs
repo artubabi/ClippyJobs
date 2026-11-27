@@ -44,6 +44,10 @@ public class AgentToolServiceTests
         public Task AddAsync(ScreeningRun aggregate, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public void Remove(ScreeningRun aggregate) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<RunBudgetUsage>> ListBudgetUsageSinceAsync(DateTimeOffset since, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<ScreeningRun>> ListUnfinishedCreatedBeforeAsync(DateTimeOffset createdBefore, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class FakePostings(JobPosting posting) : IJobPostingRepository
@@ -70,6 +74,10 @@ public class AgentToolServiceTests
         public Task<bool> ExistsAsync(Guid candidateId, Guid jobPostingId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<int> CountForPostingAsync(Guid jobPostingId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<int> CountAsync(Guid jobPostingId, ApplicationPurpose purpose, PipelineStage stage, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<JobApplication>> ListOldestAsync(Guid jobPostingId, ApplicationPurpose purpose, PipelineStage stage, int count, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class FakeCvReader : IScreeningCvReader
@@ -409,6 +417,18 @@ public class AgentToolServiceTests
             Assert.Equal(40, _run.Turns);
             Assert.Equal(1.0m, _run.CostUsd);
             Assert.Equal(1, _unitOfWork.SaveCount);
+        }
+
+        [Fact]
+        public async Task Keeps_the_partial_results_when_the_limit_is_exceeded()
+        {
+            await _service.SubmitAssessmentAsync(_run.Id, ValidSubmission(_inRun.Id), CancellationToken.None);
+
+            await _service.CompleteAsync(_run.Id, new CompletionRequest(ScreeningRunStatus.LimitExceeded, 40, 1.0m, null), CancellationToken.None);
+
+            Assert.Equal(ScreeningRunStatus.LimitExceeded, _run.Status);
+            Assert.Equal([_inRun.Id], _run.AssessedApplicationIds);
+            Assert.Equal(PipelineStage.Assessed, _inRun.Stage);
         }
 
         [Fact]
