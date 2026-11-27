@@ -1,0 +1,17 @@
+namespace ClippyJobs.Core.Domain.Screening;
+
+public static class ScreeningErrorCodes
+{
+    public const string RunNotFound = "screening.run_not_found";
+    public const string RunNotRunning = "screening.run_not_running";
+    public const string InvalidTransition = "screening.invalid_transition";
+    public const string ApplicationNotFound = "screening.application_not_found";
+    public const string AlreadyAssessed = "screening.already_assessed";
+    public const string NoApplications = "screening.no_applications";
+    public const string ProposalNotAllowed = "screening.proposal_not_allowed";
+    public const string ProposalExists = "screening.proposal_exists";
+    public const string CompletionInvalid = "screening.completion_invalid";
+    public const string ChangedConcurrently = "screening.changed_concurrently";
+    public const string AssessmentInvalid = "assessment.invalid";
+    public const string ShortlistProposalInvalid = "shortlist_proposal.invalid";
+}

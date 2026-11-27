@@ -102,8 +102,8 @@ flowchart LR
 |--------|----------------------------|
 | Jobs | `JobPosting`: `Create()`, `Edit()`, `AddRequirement()`, `RemoveRequirement()`, `Publish()`, `Close()`. A posting cannot be published without a mandatory requirement, the last mandatory requirement of a published posting cannot be removed, and a closed posting cannot change at all. Only `Published` postings accept applications. Limits: title 200, description 4000 and requirement description 500 characters, weight 1 to 5. Violations throw `FriendlyException`s ([codes](#524-recruiter-api)). `JobRequirement`: description, kind (`Mandatory`/`NiceToHave`), weight, position (insertion order). |
 | Candidates | `Candidate`: unique `CvName` (value object: lowercase letters, digits and single hyphens, at most 100 characters), `IsSynthetic` always `true`, created by `Register()` when a CV is seeded. It cannot be registered before the CV is sanitised. `CvDocument`: `OriginalPdf`, `ExtractedText` (visible text), `SanitizedText`, `Flags` (`HiddenText`, `InstructionPattern`, `InvisibleCharacters`), `AttachSanitized()`, `IsSuspicious`. The PDF file and unsanitised text never reach the agent. Candidate changes are audited, the CV content is not copied into the audit trail. |
-| Pipeline | `Application` (candidate × posting, one per pair; the class is named `JobApplication` because `Application` clashes with the `Core.Application` namespace): `Stage`, `Purpose` (`Recruitment`/`FairnessAudit`), `SubmittedAt`, `ReferenceNumber` (10 random characters of the Crockford base32 alphabet, not sequential), `RejectionReason` (also the `AuditReason`, [8.11](08-crosscutting-concepts.md#811-auditing)), `MarkAssessed()`, `Shortlist(actor)`, `MoveTo(stage, actor)`, `Reject(actor, reason)`. `Submit()` creates an application in stage `New` and requires a published posting unless the purpose is `FairnessAudit`. Enforces the allowed transitions and the recruiter-only rule ([8.1](08-crosscutting-concepts.md#candidate-pipeline)). |
-| Screening | `ScreeningRun`: job posting, requested number of CVs, the selected applications, limits, cost; `Start()`, `RecordAssessment()`, `Complete(turns, cost)`, `Fail()`, `TimeOut()`. `Assessment`: score 0–100, recommendation (`Shortlist`/`Hold`/`NotRecommended`), rationale, list of `RequirementEvidence`. `ShortlistProposal`: the agent's proposal; `Accept()`/`Dismiss()` by the recruiter. |
+| Pipeline | `Application` (candidate × posting, one per pair; the class is named `JobApplication` because `Application` clashes with the `Core.Application` namespace): `Stage`, `Purpose` (`Recruitment`/`FairnessAudit`), `SubmittedAt`, `ReferenceNumber` (10 random characters of the Crockford base32 alphabet, not sequential), `RejectionReason` (also the `AuditReason`, [8.11](08-crosscutting-concepts.md#811-auditing)), `MarkAssessed()` (`New → Assessed`, a no-op in every other stage, [8.1](08-crosscutting-concepts.md#candidate-pipeline)), `Shortlist(actor)`, `MoveTo(stage, actor)`, `Reject(actor, reason)`. `Submit()` creates an application in stage `New` and requires a published posting unless the purpose is `FairnessAudit`. Enforces the allowed transitions and the recruiter-only rule ([8.1](08-crosscutting-concepts.md#candidate-pipeline)). |
+| Screening | `ScreeningRun` (aggregate root): job posting, purpose, mode (`Shortlist`/`SingleAssessment`), requested number of CVs, the selected applications (fixed at creation), limits, turns, cost, canary token, status (`Pending` → `Running` → `Completed`/`LimitExceeded`/`Failed`, or `TimedOut`), `Version` (incremented by every change, see [5.2.7](#527-agent-api)); `Start()`, `EnsureAcceptsToolCalls()` (only `Running`), `Includes()`, `EnsureNotAssessed()`, `RecordAssessment()`, `EnsureCanPropose()`, `ProposeShortlist()`, `Complete()`, `Fail()`, `TimeOut()`. `Assessment`: score 0–100, recommendation (`Shortlist`/`Hold`/`NotRecommended`), rationale, `RequiresHumanReview`, list of `RequirementEvidence` (requirement, level `Met`/`Partial`/`NotMet`, CV quote). `ShortlistProposal`: the agent's ranked proposal, status `PendingReview`; `Accept()`/`Dismiss()` by the recruiter follow with the review ([task 15](../analysis/tasks/15-shortlist-review.md)). Assessments and the proposal are `IAggregateMember`s of the run. |
 | Fairness | `FairnessAuditRun`: configuration (posting, attributes, number of pairs, repetitions), `RecordOutcome()`, `Conclude()`. `CounterfactualPair`: base CV, variant, changed attribute. `FairnessResult`: statistics and p-values per attribute, alarm flag. |
 | Auditing | `AuditLogEntry`, written automatically ([8.11](08-crosscutting-concepts.md#811-auditing)). |
 
@@ -118,8 +118,8 @@ Services are small and map to use cases. Examples:
 | `CvRegistrationService` | Register a PDF CV under a unique name (seeder, fairness audit): extract text (`ICvTextExtractor`), sanitise (`ICvSanitizer`), create `Candidate` and `CvDocument` |
 | `ApplicationSubmissionService` | Apply with a registered CV (`cvName`) to a posting and create an `Application`. A posting that is unknown or not published is `404` for candidates, so draft postings cannot be discovered. |
 | `ScreeningRunService` | Start a run for a posting and a requested number of CVs, send it to the agent (`IAgentClient`), handle completion and time out stale runs |
-| `AgentToolService` | Handle agent tool calls: run-scoped reads, accepting assessments and proposals |
-| `AssessmentValidator` | Validate the agent's output ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence), layer 5) |
+| `AgentToolService` | Handle agent tool calls: run-scoped reads, accepting assessments and proposals, the completion report ([5.2.7](#527-agent-api)) |
+| `AssessmentValidator` | Validate the agent's output ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence), layer 5): a pure static function, rules and codes in [5.2.7](#527-agent-api) |
 | `ShortlistReviewService` | Accept, modify or dismiss a shortlist proposal (recruiter) |
 | `PipelineService` | List the applications of a posting, read one with its audit history and original CV, shortlist, move and reject them. The actor comes from `ICurrentActorAccessor`, so a decision by anyone but the recruiter fails in the domain ([5.2.6](#526-pipeline-api)). |
 | `FairnessReportQueryService` | Read fairness audit reports for the UI |
@@ -198,6 +198,48 @@ Errors:
 | `pipeline.reason_required` / `pipeline.reason_too_long` | 422 | Rejection without a reason (blank counts as none) / reason over 1000 characters |
 | `pipeline.recruiter_only` | 403 | The domain was called with an actor other than the recruiter |
 | `validation_failed` | 400 | Unknown stage or malformed body |
+
+### 5.2.7 Agent API
+
+Mapped in the `Agent` group (`/agent/runs/{runId}/...`, browser path `/api/agent/...`, [8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)). The tools that use the endpoints are listed in [5.3](#agent-tools-and-permissions), the HTTP shapes are in the [contract](../analysis/contracts/agent-tools.md). A recruiter token gets `403` and a call without a token `401`. All endpoints share the `AgentTools` rate limit, one bucket per `runId` ([8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). The CV name and the original PDF are never returned, only the sanitised text and the flag names.
+
+Every call loads the run and requires status `Running`. An application that is not part of the run is `404` exactly like an unknown one, so applications of other runs are not revealed. An accepted assessment is stored and moves the application from `New` to `Assessed` in the same transaction (`MarkAssessed()`, [8.1](08-crosscutting-concepts.md#candidate-pipeline)). Both changes are audited with the actor `Agent` ([8.11](08-crosscutting-concepts.md#811-auditing)), under `ScreeningRun` and `JobApplication`. The `ScreeningRun` entries name the assessed application (`Assessment added: … ApplicationId=…`) and list the ranked items of a proposal (`ShortlistProposal added: … ShortlistProposalItems=[ApplicationId=… Rank=…]`).
+
+Every write (assessment, proposal, completion) increments `ScreeningRun.Version`, so the run row is always updated, and the row carries a `rowversion` that is the EF concurrency token. A write that races a time-out, a completion or another write therefore fails with `screening.changed_concurrently` (`409`) and stores nothing, even though assessments and proposals are child rows. Checks run in this order: run state and duplicates (`409`), application scope (`404`), then content validation (`422`), so a request that can only fail with `409` never invites the model to correct its fields.
+
+Errors:
+
+| Code | Status | When |
+|------|--------|------|
+| `screening.run_not_found` | 404 | Unknown run |
+| `screening.application_not_found` | 404 | Application not part of the run (also in a shortlist item) |
+| `screening.run_not_running` | 409 | The run is `Pending` or already finished (`Completed`, `LimitExceeded`, `Failed`, `TimedOut`) |
+| `screening.already_assessed` | 409 | Second assessment of an application in the same run. It is never replaced. Two simultaneous requests give one `201` and `409` (unique index) |
+| `screening.proposal_exists` / `screening.proposal_not_allowed` | 409 | A second proposal for the run / a proposal in a `SingleAssessment` run |
+| `screening.changed_concurrently` | 409 | The run was changed (e.g. timed out) between load and save. Applies to every write |
+| `assessment.invalid` | 422 | Output validation failed, `errors` lists the fields below |
+| `shortlist_proposal.invalid` | 422 | Invalid proposal, `errors` lists the fields below |
+| `screening.completion_invalid` | 422 | `errors` lists the fields: `status` (`required`, `invalid` for a status other than `Completed`, `LimitExceeded` or `Failed`, `proposal_missing` for `Completed` on a `Shortlist` run when no proposal was submitted, an empty one counts), `turns` and `costUsd` (`required`, `out_of_range` below 0), `error` (`canary_leak`) |
+| `rate_limit.exceeded` | 429 | The bucket of the run is empty |
+| `validation_failed` | 400 | Malformed body or unknown enum value |
+
+**Assessment validation** (`AssessmentValidator`, [8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence) layer 5) collects every violation and returns it as field → codes, so the model can correct the assessment in one step:
+
+| Field | Codes |
+|-------|-------|
+| `score` | `required`, `out_of_range` (not 0–100) |
+| `recommendation` | `required`, `shortlist_with_unmet_mandatory` (`Shortlist` while a mandatory requirement is `NotMet`) |
+| `rationale` | `required`, `too_long` (over 4000), `canary_leak` |
+| `evidence.<requirementId>` | `missing` (a requirement of the posting has no evidence) |
+| `evidence[i].requirementId` | `unknown`, `duplicate` |
+| `evidence[i].level` | `required` |
+| `evidence[i].cvQuote` | `required` (`Met` and `Partial` need a quote), `too_short` (`Met` and `Partial` need at least 10 characters once `[REMOVED]` markers are ignored), `too_long` (over 500), `not_in_cv`, `canary_leak` |
+
+A quote must appear verbatim and case-sensitively in the sanitised CV text. Both sides are compared after NFKC normalisation and with every run of whitespace (including line breaks) collapsed to one space, so a quote may span lines and differs in nothing but layout. The canary token (in every text field, also the completion `error`) is looked for after NFKC normalisation, ignoring case, format characters (zero-width) and everything that is not a letter or digit, so spacing, hyphens, full-width letters and zero-width characters do not hide it (`CanaryGuard`). `RequiresHumanReview` is set when the CV has any flag.
+
+**Shortlist proposal validation** (`ShortlistProposalValidator`) collects every violation in one pass, like the assessment: `summary` (`required`, `too_long` over 2000, `canary_leak`), `items` (`required`: the field must be present, an empty list is valid and records that no candidate fits), `items[i].rank` (`out_of_range` below 1, `duplicate`), `items[i].applicationId` (`duplicate`, `not_assessed`), `items[i].justification` (`required`, `too_long` over 1000, `canary_leak`). An item outside the run is `404` before any of this.
+
+**Completion** (`POST /completion`): `status`, `turns` and `costUsd` are required. The API does not trust the report blindly: `Completed` with more turns or a higher cost than the run's limits is stored as `LimitExceeded`, and the stored `error` is kept only for `Failed`.
 
 ## 5.3 Level 2 – clippyjobs-agent
 

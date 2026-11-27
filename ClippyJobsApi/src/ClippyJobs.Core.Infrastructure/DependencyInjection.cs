@@ -3,6 +3,7 @@ using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Candidates;
 using ClippyJobs.Core.Domain.Jobs;
+using ClippyJobs.Core.Domain.Screening;
 using ClippyJobs.Core.Infrastructure.Auditing;
 using ClippyJobs.Core.Infrastructure.Cv;
 using ClippyJobs.Core.Infrastructure.Persistence;
@@ -32,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<ICandidateRepository, CandidateRepository>();
         services.AddScoped<IApplicationRepository, ApplicationRepository>();
         services.AddScoped<IPipelineReader, PipelineReader>();
+        services.AddScoped<IScreeningRunRepository, ScreeningRunRepository>();
+        services.AddScoped<IScreeningCvReader, ScreeningCvReader>();
         services.AddScoped<IAuditTrailReader, AuditTrailReader>();
 
         services.Configure<CvLimits>(configuration.GetSection("CvLimits"));

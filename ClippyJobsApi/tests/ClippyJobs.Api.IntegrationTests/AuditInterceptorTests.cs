@@ -41,6 +41,22 @@ public class AuditInterceptorTests : IAsyncLifetime
                     TestAggregateId UNIQUEIDENTIFIER NOT NULL,
                     Label NVARCHAR(200) NOT NULL
                 );
+            IF OBJECT_ID('dbo.TestLinks') IS NULL
+                CREATE TABLE dbo.TestLinks
+                (
+                    Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+                    TestAggregateId UNIQUEIDENTIFIER NOT NULL,
+                    OtherAggregateId UNIQUEIDENTIFIER NOT NULL,
+                    Note NVARCHAR(200) NOT NULL
+                );
+            IF OBJECT_ID('dbo.TestLinkParts') IS NULL
+                CREATE TABLE dbo.TestLinkParts
+                (
+                    Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+                    TestLinkId UNIQUEIDENTIFIER NOT NULL,
+                    Position INT NOT NULL,
+                    Target UNIQUEIDENTIFIER NOT NULL
+                );
             """,
             connection);
         command.ExecuteNonQuery();
@@ -237,6 +253,51 @@ public class AuditInterceptorTests : IAsyncLifetime
         Assert.Equal("because", entry.Reason);
     }
 
+    [Fact]
+    public async Task A_member_is_audited_with_its_foreign_keys_to_other_aggregates_and_its_parts()
+    {
+        var aggregate = await SaveNewAggregateAsync("Owner");
+        var other = await SaveNewAggregateAsync("Other");
+        var target = Guid.NewGuid();
+        _actor.Current = Actor.Agent;
+
+        await using (var context = CreateContext())
+        {
+            var link = new TestLink(aggregate.Id, other.Id, "assessed");
+            context.Add(link);
+            context.Add(new TestLinkPart(link.Id, 1, target));
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+
+        var entry = Assert.Single(await LoadEntriesAsync(aggregate.Id), e => e.Actor == Actor.Agent);
+        Assert.Equal(nameof(TestAggregate), entry.EntityType);
+        Assert.Equal($"TestLink added: Note=assessed, OtherAggregateId={other.Id}, TestLinkParts=[Position=1 Target={target}]", entry.Action);
+        Assert.DoesNotContain(await LoadEntriesAsync(other.Id), e => e.Actor == Actor.Agent);
+    }
+
+    [Fact]
+    public async Task A_member_with_two_cascading_foreign_keys_to_roots_fails_loudly()
+    {
+        await using var context = CreateContext();
+        context.Add(new TestAmbiguousMember(Guid.NewGuid(), Guid.NewGuid()));
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync(CancellationToken.None));
+
+        Assert.Contains("TestAmbiguousMember", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("exactly one cascading foreign key", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_member_without_a_cascading_foreign_key_to_a_root_fails_loudly()
+    {
+        await using var context = CreateContext();
+        context.Add(new TestOrphanMember(Guid.NewGuid()));
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync(CancellationToken.None));
+
+        Assert.Contains("TestOrphanMember", exception.Message, StringComparison.Ordinal);
+    }
+
     private async Task<TestAggregate> SaveNewAggregateAsync(string name, string? code = null)
     {
         var aggregate = new TestAggregate(code ?? "code-" + Guid.NewGuid(), name);
@@ -276,6 +337,63 @@ public class AuditInterceptorTests : IAsyncLifetime
     private sealed class FakeClock : IClock
     {
         public DateTimeOffset UtcNow { get; } = new(2026, 11, 26, 12, 0, 0, TimeSpan.Zero);
+    }
+
+    private sealed class TestLink : Entity<Guid>, IAggregateMember
+    {
+        private TestLink()
+            : base(Guid.Empty)
+        {
+            Note = string.Empty;
+        }
+
+        public TestLink(Guid testAggregateId, Guid otherAggregateId, string note)
+            : base(Guid.NewGuid())
+        {
+            TestAggregateId = testAggregateId;
+            OtherAggregateId = otherAggregateId;
+            Note = note;
+        }
+
+        public Guid TestAggregateId { get; private set; }
+
+        public Guid OtherAggregateId { get; private set; }
+
+        public string Note { get; private set; }
+    }
+
+    private sealed class TestLinkPart : Entity<Guid>
+    {
+        private TestLinkPart()
+            : base(Guid.Empty)
+        {
+        }
+
+        public TestLinkPart(Guid testLinkId, int position, Guid target)
+            : base(Guid.NewGuid())
+        {
+            TestLinkId = testLinkId;
+            Position = position;
+            Target = target;
+        }
+
+        public Guid TestLinkId { get; private set; }
+
+        public int Position { get; private set; }
+
+        public Guid Target { get; private set; }
+    }
+
+    private sealed class TestAmbiguousMember(Guid firstId, Guid secondId) : Entity<Guid>(Guid.NewGuid()), IAggregateMember
+    {
+        public Guid FirstId { get; private set; } = firstId;
+
+        public Guid SecondId { get; private set; } = secondId;
+    }
+
+    private sealed class TestOrphanMember(Guid ownerId) : Entity<Guid>(Guid.NewGuid()), IAggregateMember
+    {
+        public Guid OwnerId { get; private set; } = ownerId;
     }
 
     private sealed class TestChild : Entity<Guid>, IAggregateMember
@@ -350,6 +468,32 @@ public class AuditInterceptorTests : IAsyncLifetime
                 builder.Property(a => a.Id).ValueGeneratedNever();
                 builder.HasMany(a => a.Children).WithOne().HasForeignKey(c => c.TestAggregateId);
                 builder.Navigation(a => a.Children).UsePropertyAccessMode(PropertyAccessMode.Field);
+            });
+            modelBuilder.Entity<TestLink>(builder =>
+            {
+                builder.ToTable("TestLinks");
+                builder.Property(l => l.Id).ValueGeneratedNever();
+                builder.HasOne<TestAggregate>().WithMany().HasForeignKey(l => l.TestAggregateId).OnDelete(DeleteBehavior.Cascade);
+                builder.HasOne<TestAggregate>().WithMany().HasForeignKey(l => l.OtherAggregateId).OnDelete(DeleteBehavior.NoAction);
+            });
+            modelBuilder.Entity<TestLinkPart>(builder =>
+            {
+                builder.ToTable("TestLinkParts");
+                builder.Property(p => p.Id).ValueGeneratedNever();
+                builder.HasOne<TestLink>().WithMany().HasForeignKey(p => p.TestLinkId).OnDelete(DeleteBehavior.Cascade);
+            });
+            modelBuilder.Entity<TestAmbiguousMember>(builder =>
+            {
+                builder.ToTable("TestAmbiguousMembers");
+                builder.Property(m => m.Id).ValueGeneratedNever();
+                builder.HasOne<TestAggregate>().WithMany().HasForeignKey(m => m.FirstId).OnDelete(DeleteBehavior.Cascade);
+                builder.HasOne<TestAggregate>().WithMany().HasForeignKey(m => m.SecondId).OnDelete(DeleteBehavior.Cascade);
+            });
+            modelBuilder.Entity<TestOrphanMember>(builder =>
+            {
+                builder.ToTable("TestOrphanMembers");
+                builder.Property(m => m.Id).ValueGeneratedNever();
+                builder.HasOne<TestAggregate>().WithMany().HasForeignKey(m => m.OwnerId).OnDelete(DeleteBehavior.NoAction);
             });
             modelBuilder.Entity<TestChild>(builder =>
             {

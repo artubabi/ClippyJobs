@@ -75,11 +75,12 @@ public class JobApplicationPipelineTests
         [InlineData(PipelineStage.Interviewed)]
         [InlineData(PipelineStage.Offer)]
         [InlineData(PipelineStage.Rejected)]
-        public void Is_not_allowed_from_any_other_stage(PipelineStage stage)
+        public void Leaves_every_other_stage_unchanged(PipelineStage stage)
         {
             var application = InStage(stage);
 
-            AssertCode(PipelineErrorCodes.TransitionNotAllowed, application.MarkAssessed);
+            application.MarkAssessed();
+
             Assert.Equal(stage, application.Stage);
         }
     }
@@ -297,7 +298,7 @@ public class JobApplicationPipelineTests
         {
             var application = InStage(stage);
 
-            AssertCode(PipelineErrorCodes.TransitionNotAllowed, application.MarkAssessed);
+            application.MarkAssessed();
             AssertCode(PipelineErrorCodes.TransitionNotAllowed, () => application.Shortlist(Actor.Recruiter));
             foreach (var target in AllStages)
             {
@@ -312,7 +313,7 @@ public class JobApplicationPipelineTests
         {
             var application = InStage(PipelineStage.Offer);
 
-            Assert.Equal(409, Assert.ThrowsAny<FriendlyException>(application.MarkAssessed).StatusCode);
+            Assert.Equal(409, Assert.ThrowsAny<FriendlyException>(() => application.Shortlist(Actor.Recruiter)).StatusCode);
             Assert.Equal(403, Assert.ThrowsAny<FriendlyException>(() => application.Shortlist(Actor.Agent)).StatusCode);
         }
     }

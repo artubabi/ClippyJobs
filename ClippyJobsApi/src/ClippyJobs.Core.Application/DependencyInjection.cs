@@ -2,6 +2,7 @@ using ClippyJobs.Core.Application.Applications;
 using ClippyJobs.Core.Application.Candidates;
 using ClippyJobs.Core.Application.JobPostings;
 using ClippyJobs.Core.Application.Pipeline;
+using ClippyJobs.Core.Application.Screening;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ClippyJobs.Core.Application;
@@ -15,6 +16,7 @@ public static class DependencyInjection
         services.AddScoped<ApplicationSubmissionService>();
         services.AddScoped<PublicJobBoardQueryService>();
         services.AddScoped<PipelineService>();
+        services.AddScoped<AgentToolService>();
         return services;
     }
 }
