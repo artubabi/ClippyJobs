@@ -133,6 +133,24 @@
       "reason_required": "Enter a reason for the rejection.",
       "reason_too_long": "The reason is too long.",
       "recruiter_only": "Only a recruiter can make this decision."
+    },
+    "screening": {
+      "run_not_found": "This screening run does not exist.",
+      "run_not_running": "This screening run is not running.",
+      "invalid_transition": "This screening run cannot change to that state from where it is now.",
+      "application_not_found": "This application is not part of the screening run.",
+      "already_assessed": "This application has already been assessed in this run.",
+      "no_applications": "A screening run needs at least one application.",
+      "proposal_not_allowed": "This run does not take a shortlist proposal.",
+      "proposal_exists": "This run already has a shortlist proposal.",
+      "completion_invalid": "The completion report is invalid.",
+      "changed_concurrently": "This screening run was changed by someone else. Reload and try again."
+    },
+    "assessment": {
+      "invalid": "The assessment is invalid."
+    },
+    "shortlist_proposal": {
+      "invalid": "The shortlist proposal is invalid."
     }
   },
   "jobPostings": {

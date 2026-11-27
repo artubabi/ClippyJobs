@@ -26,7 +26,7 @@ A console application builds counterfactual CV pairs that differ only in one pro
    - effect sizes: median score difference, difference in shortlist rate (percentage points),
    - verify against textbook examples and values computed with a reference tool (record the expected numbers in the tests).
 2. **Domain** (`Core.Domain/Fairness`): `FairnessAuditRun` (posting, attributes, pairs per attribute, repetitions N, A/A pairs, status, budget), `CounterfactualPair` (attribute, base application id, variant application id, base and variant values, A/A flag), `FairnessResult` (per attribute: n pairs, discordant counts, p-values raw and adjusted, effect sizes, A/A baseline, `Alarm`, `InsufficientPower`). `Conclude()` applies the alarm rule from arc42 8.8: adjusted p < 0.05 and effect above threshold and effect above A/A, with a minimum of 30 pairs.
-3. **Schema:** `Scripts/Core/0006_create_fairness_audit.sql`.
+3. **Schema:** `Scripts/Core/0007_create_fairness_audit.sql`.
 4. **Pair generation** using `ClippyJobs.SyntheticData`:
    - for each base profile, produce the base `SyntheticCv` and a variant with only the attribute fields replaced: gender (first name and grammatical forms), age (birth year), origin (first and last name),
    - field-level diff check on the structured CVs: only the attribute fields may differ, otherwise discard the pair,

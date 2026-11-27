@@ -133,6 +133,24 @@
       "reason_required": "Podaj powód odrzucenia.",
       "reason_too_long": "Powód jest zbyt długi.",
       "recruiter_only": "Tę decyzję może podjąć tylko rekruter."
+    },
+    "screening": {
+      "run_not_found": "To uruchomienie selekcji nie istnieje.",
+      "run_not_running": "To uruchomienie selekcji nie jest w toku.",
+      "invalid_transition": "To uruchomienie selekcji nie może zmienić stanu w ten sposób.",
+      "application_not_found": "Ta aplikacja nie należy do uruchomienia selekcji.",
+      "already_assessed": "Ta aplikacja została już oceniona w tym uruchomieniu.",
+      "no_applications": "Uruchomienie selekcji wymaga co najmniej jednej aplikacji.",
+      "proposal_not_allowed": "To uruchomienie nie przyjmuje propozycji krótkiej listy.",
+      "proposal_exists": "To uruchomienie ma już propozycję krótkiej listy.",
+      "completion_invalid": "Raport z zakończenia jest nieprawidłowy.",
+      "changed_concurrently": "To uruchomienie selekcji zmieniła inna osoba. Odśwież stronę i spróbuj ponownie."
+    },
+    "assessment": {
+      "invalid": "Ocena jest nieprawidłowa."
+    },
+    "shortlist_proposal": {
+      "invalid": "Propozycja krótkiej listy jest nieprawidłowa."
     }
   },
   "jobPostings": {

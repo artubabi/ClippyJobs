@@ -21,7 +21,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | CV pipeline | `Candidate`, `CvDocument`, `PdfCvTextExtractor`, `RuleBasedCvSanitizer`, `CvRegistrationService`. The migrator registers the 21 demo CVs when seeding (task 09, [arc42 8.4.1](../arc42/08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)) |
 | Careers portal | Public endpoints ([arc42 5.2.5](../arc42/05-building-block-view.md#525-public-api)), `JobApplication`, per-IP rate limit, careers pages, 27 demo applications (task 10) |
 | Candidate pipeline | Pipeline state machine on `JobApplication`, `PipelineService`, recruiter endpoints ([arc42 5.2.6](../arc42/05-building-block-view.md#526-pipeline-api)), kanban board with reject dialog and CV drawer in the app (task 11) |
-| Missing | Agent service, screening, fairness audit and their pages |
+| Agent tool endpoints | Screening domain model (`ScreeningRun`, `Assessment`, `RequirementEvidence`, `ShortlistProposal`), `AssessmentValidator`, `AgentToolService`, `/agent/runs/{runId}/*` endpoints with the `AgentTools` rate limit ([arc42 5.2.7](../arc42/05-building-block-view.md#527-agent-api), contract in [`contracts/agent-tools.md`](contracts/agent-tools.md)) (task 12) |
+| Missing | Agent service, starting screening runs, shortlist review, fairness audit and their pages |
 
 ## Task Order
 
@@ -38,7 +39,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 09 | [CV registration pipeline](tasks/09-cv-registration-pipeline.md) | `feature/cv-registration-pipeline` | 08 | API | Done |
 | 10 | [Careers portal](tasks/10-careers-portal.md) | `feature/careers-portal` | 09 | API, App | Done |
 | 11 | [Candidate pipeline](tasks/11-candidate-pipeline.md) | `feature/candidate-pipeline` | 10 | API, App | Done |
-| 12 | [Agent tool endpoints](tasks/12-agent-tool-endpoints.md) | `feature/agent-tool-endpoints` | 11 | API | Open |
+| 12 | [Agent tool endpoints](tasks/12-agent-tool-endpoints.md) | `feature/agent-tool-endpoints` | 11 | API | Done |
 | 13 | [Agent service](tasks/13-agent-service.md) | `feature/agent-service` | 12 | Agent | Open |
 | 14 | [Screening runs](tasks/14-screening-runs.md) | `feature/screening-runs` | 13 | API, App | Open |
 | 15 | [Shortlist review](tasks/15-shortlist-review.md) | `feature/shortlist-review` | 14 | API, App | Open |
@@ -82,7 +83,7 @@ Tasks that share no dependency path can run in parallel on separate branches:
 | 03 + 02 | 04, 05 |
 | 14 | 15, 16 |
 
-Task 13 can start in parallel with 12 once the HTTP contract of the agent endpoints (section "API contract" in task 12) is merged or agreed. Task 13 then tests against a fake API.
+Task 13 can start in parallel with 12 once the HTTP contract of the agent endpoints ([`contracts/agent-tools.md`](contracts/agent-tools.md)) is merged or agreed. Task 13 then tests against a fake API.
 
 ## Conventions for Every Task
 

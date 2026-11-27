@@ -18,16 +18,7 @@ The API exposes the narrow, run-scoped endpoints the agent's tools call, togethe
 
 ## API Contract
 
-The tools and their permissions are defined in [arc42 5.3](../../arc42/05-building-block-view.md#agent-tools-and-permissions). This table only adds the HTTP shapes. Publish it as `docs/analysis/contracts/agent-tools.md` (or an OpenAPI document) in this PR, so that task 13 can start in parallel.
-
-| Method and path (API, internal) | Request | Response |
-|---------------------------------|---------|----------|
-| `GET /agent/runs/{runId}/job` | – | `{ title, description, requirements: [{ id, description, kind, weight }] }` |
-| `GET /agent/runs/{runId}/applications` | – | `{ applications: [{ applicationId }] }` |
-| `GET /agent/runs/{runId}/applications/{applicationId}/cv` | – | `{ applicationId, cvText, flags: [..] }` (`cvText` = `SanitizedText`) |
-| `POST /agent/runs/{runId}/assessments` | `{ applicationId, score, recommendation, rationale, evidence: [{ requirementId, level, cvQuote }] }` | `201` or `422` ProblemDetails with `errors` |
-| `POST /agent/runs/{runId}/shortlist-proposal` | `{ items: [{ applicationId, rank, justification }], summary }` | `201` or `422` |
-| `POST /agent/runs/{runId}/completion` | `{ status: Completed\|LimitExceeded\|Failed, turns, costUsd, error? }` | `204` |
+The HTTP shapes are published in [`contracts/agent-tools.md`](../contracts/agent-tools.md) (part of this PR, so that task 13 can start in parallel). The tools and their permissions are defined in [arc42 5.3](../../arc42/05-building-block-view.md#agent-tools-and-permissions), behaviour and error codes in [arc42 5.2.7](../../arc42/05-building-block-view.md#527-agent-api).
 
 ## Recipe
 
@@ -46,16 +37,16 @@ The tools and their permissions are defined in [arc42 5.3](../../arc42/05-buildi
    - results in a list of field errors → `FriendlyException("assessment.invalid")` with `errors` (field → error codes).
    - `RequiresHumanReview = true` when the CV has flags.
 3. **`AgentToolService`**: one method per endpoint. Every method loads the run, calls `EnsureAcceptsToolCalls()` and, where relevant, `Includes(applicationId)` (otherwise 404, so other applications are not revealed). After an accepted assessment it calls `Application.MarkAssessed()`. Audit entries with actor `Agent` come from the interceptor.
-4. **Schema:** `Scripts/Core/0005_create_screening.sql`: `ScreeningRuns`, `ScreeningRunApplications`, `Assessments`, `RequirementEvidence`, `ShortlistProposals`, `ShortlistProposalItems`.
+4. **Schema:** `Scripts/Core/0006_create_screening.sql` (0005 is taken by task 11): `ScreeningRuns`, `ScreeningRunApplications`, `Assessments`, `RequirementEvidence`, `ShortlistProposals`, `ShortlistProposalItems`.
 5. **Endpoints:** agent group `/agent`, policy `Agent`, token bucket policy `AgentTools` partitioned by `runId` ([arc42 8.4.4](../../arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). The CV name and the original PDF are never returned.
 6. Agent token for tests: an integration-test helper issues tokens signed with the test key (task 06).
 
 ## Acceptance Criteria
-- [ ] All endpoints return 403 for a recruiter token and 401 for anonymous calls.
-- [ ] Calls for a run that is not `Running`, or for an application outside the run, are rejected (409 / 404).
-- [ ] Assessments with fabricated quotes, missing requirements, out-of-range scores, inconsistent recommendations or the canary token are rejected with 422 and field errors.
-- [ ] An accepted assessment moves the application from `New` to `Assessed` and is audited with actor `Agent`.
-- [ ] The contract document is merged.
+- [x] All endpoints return 403 for a recruiter token and 401 for anonymous calls.
+- [x] Calls for a run that is not `Running`, or for an application outside the run, are rejected (409 / 404).
+- [x] Assessments with fabricated quotes, missing requirements, out-of-range scores, inconsistent recommendations or the canary token are rejected with 422 and field errors.
+- [x] An accepted assessment moves the application from `New` to `Assessed` and is audited with actor `Agent`.
+- [x] The contract document is merged.
 
 ## Tests
 - Domain and validator unit tests (written first), including quote matching with whitespace differences and Unicode.

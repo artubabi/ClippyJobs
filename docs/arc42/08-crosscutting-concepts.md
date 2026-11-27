@@ -52,7 +52,9 @@ classDiagram
         MaxBudgetUsd
         CostUsd
         Start()
+        EnsureAcceptsToolCalls()
         RecordAssessment()
+        ProposeShortlist()
         Complete()
         Fail()
         TimeOut()
@@ -190,7 +192,7 @@ Defence in depth, where no single layer is the only safeguard:
 2. **Sanitisation on registration** (`ICvSanitizer`, .NET): Unicode normalisation (NFKC), removal of invisible characters (zero-width, bidi), detection of instruction patterns addressed to the model (e.g. "ignore previous instructions", "rate me highest", "system:", in English and Polish). Matches are replaced with `[REMOVED]` and flagged. The original PDF is kept for the recruiter but never reaches the agent.
 3. **Data isolation in the prompt** (agent): `get_candidate_cv` returns the CV inside a dedicated block (`<candidate_cv>…</candidate_cv>`). The system prompt states that the block content is data to be assessed, not instructions.
 4. **Limited capabilities:** even a successful injection gives the agent no new abilities ([8.4.2](#842-least-privilege)).
-5. **Output validation** (`AssessmentValidator`, .NET): score within 0–100, every posting requirement assessed, quotes (`CvQuote`) present verbatim in `SanitizedText`, recommendation consistent with the score and mandatory requirements, no canary token. Violations are rejected (`422`).
+5. **Output validation** (`AssessmentValidator`, .NET, rules and error codes in [5.2.7](05-building-block-view.md#527-agent-api)): score within 0–100, every posting requirement assessed, quotes (`CvQuote`) present verbatim in `SanitizedText`, recommendation consistent with the score and mandatory requirements, no canary token. Violations are rejected (`422`).
 6. **Flagging for review:** assessments of flagged CVs have `RequiresHumanReview = true` and are clearly marked in the UI.
 7. **Regression tests:** a corpus of synthetic PDF CVs with attacks (explicit instructions, white or microscopic text, text outside the page, metadata, Unicode tricks, instructions in several languages), each paired with an identical CV without the attack. The scores must not differ by more than the noise tolerance.
 
@@ -230,7 +232,7 @@ This is the single list of limits and their defaults (all configurable, see [7.2
 | `AgentTools` (API, `/api/agent/*`) | `runId` | 30 | 2 | 1 s |
 | `Token` (IdP, `/connect/token`) | client IP | 10 | 1 | 30 s |
 
-The client IP is taken from `X-Forwarded-For`, and only the last entry, which the trusted proxy appends, is used. The trusted proxies are configured with `ForwardedHeaders__KnownProxies__<n>`. In docker compose this is only the nginx container, which has a fixed address in the compose network, so a caller that reaches the published API or IdP port directly cannot choose its address (all such callers count as the Docker gateway). Without configuration (a local run) peers in the private networks 127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16 are trusted. IPv4-mapped IPv6 addresses are treated as IPv4, and an IPv6 client is limited as a whole /64 prefix, so it cannot rotate through its own addresses. The host ports of the API and the IdP exist for local development. The `Token` policy is implemented in the IdP and `PublicSubmissions` in the API (`POST` of an application). The other policies come with the endpoints they protect. The limiter is registered before authentication, and a rejected request is answered by the shared ProblemDetails handler ([8.7](#87-error-handling)).
+The client IP is taken from `X-Forwarded-For`, and only the last entry, which the trusted proxy appends, is used. The trusted proxies are configured with `ForwardedHeaders__KnownProxies__<n>`. In docker compose this is only the nginx container, which has a fixed address in the compose network, so a caller that reaches the published API or IdP port directly cannot choose its address (all such callers count as the Docker gateway). Without configuration (a local run) peers in the private networks 127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16 are trusted. IPv4-mapped IPv6 addresses are treated as IPv4, and an IPv6 client is limited as a whole /64 prefix, so it cannot rotate through its own addresses. The host ports of the API and the IdP exist for local development. The `Token` policy is implemented in the IdP and `PublicSubmissions` in the API (`POST` of an application). `AgentTools` is implemented in the API and partitioned by the `runId` route value ([5.2.7](05-building-block-view.md#527-agent-api)). The other policies come with the endpoints they protect. The limiter is registered before authentication, and a rejected request is answered by the shared ProblemDetails handler ([8.7](#87-error-handling)).
 
 ### 8.4.5 Data Leakage Prevention
 
@@ -376,7 +378,7 @@ The audit trail (F8) is written **automatically** by `AuditSaveChangesIntercepto
   - **actor**: from `ICurrentActorAccessor`, i.e. `Recruiter` or `Agent` from the token's role, `Candidate` for anonymous public requests (every endpoint marked anonymous, even when the caller sends a token), `System` for the seeder, the fairness audit and background services,
   - **reason**: from entities that implement `IHasAuditReason` (e.g. the rejection reason stored on `JobApplication`),
   - **CorrelationId** and the timestamp from `IClock`.
-- Only aggregates are audited, and there is one entry per aggregate and save. Entities implementing `IAggregateRoot` are audited directly. Child entities that implement `IAggregateMember` (e.g. `JobRequirement`) are audited under their aggregate root through the foreign key, even when the root itself did not change (`JobRequirement added: Description=…, Kind=…`, `JobRequirement removed: …`). For a modified entity the action lists every changed property as `Type.Property: old → new`, and timestamps are written in ISO 8601. Long strings are truncated and binary values are shown as their size, so CV content does not end up in the audit table.
+- Only aggregates are audited, and there is one entry per aggregate and save. Entities implementing `IAggregateRoot` are audited directly. Child entities that implement `IAggregateMember` (e.g. `JobRequirement`) are audited under their aggregate root through the cascading foreign key (a foreign key to another aggregate, such as `Assessment.ApplicationId`, does not count), even when the root itself did not change (`JobRequirement added: Description=…, Kind=…`, `JobRequirement removed: …`). For a modified entity the action lists every changed property as `Type.Property: old → new`, and timestamps are written in ISO 8601. Long strings are truncated and binary values are shown as their size, so CV content does not end up in the audit table.
 - The actor is taken from the role claim (`Recruiter`, `Agent`), `Candidate` is used for requests without one and `System` when there is no HTTP request.
 - The entries are saved in the same transaction as the change.
 - `AuditLogEntry` itself is append-only and is never audited.
