@@ -1,0 +1,128 @@
+@if (run(); as current) {
+  <a class="back" [routerLink]="postingUrl(current)">{{ 'screening.run.back' | transloco }}</a>
+
+  <app-sheet>
+    <div class="heading">
+      <h1>{{ 'screening.run.title' | transloco }}</h1>
+      <span [class]="'status status-' + current.status.toLowerCase()">
+        {{ 'screening.status.' + current.status | transloco }}
+      </span>
+    </div>
+
+    <div class="progress">
+      <label for="run-progress">
+        {{
+          'screening.run.progress'
+            | transloco: { done: current.assessedCount, total: current.totalCount }
+        }}
+      </label>
+      <progress id="run-progress" [value]="current.assessedCount" [max]="current.totalCount">
+        {{ percent() }}%
+      </progress>
+      <p class="live" role="status">
+        @if (active() && !failed()) {
+          {{ 'screening.run.updating' | transloco }}
+        }
+      </p>
+      @if (failed()) {
+        <div class="poll-error" role="alert">
+          <p>{{ 'screening.run.loadFailed' | transloco }}</p>
+          <button type="button" class="button secondary" (click)="retry()">
+            {{ 'screening.retry' | transloco }}
+          </button>
+        </div>
+      }
+    </div>
+
+    <dl class="meta">
+      <div>
+        <dt>{{ 'screening.run.turns' | transloco }}</dt>
+        <dd>
+          {{ 'screening.run.of' | transloco: { used: current.turns, max: current.maxTurns } }}
+        </dd>
+      </div>
+      <div>
+        <dt>{{ 'screening.run.cost' | transloco }}</dt>
+        <dd>
+          {{
+            'screening.run.costOf'
+              | transloco: { used: usd(current.costUsd), max: usd(current.maxBudgetUsd) }
+          }}
+        </dd>
+      </div>
+      <div>
+        <dt>{{ 'screening.run.created' | transloco }}</dt>
+        <dd>{{ date(current.createdAt) }}</dd>
+      </div>
+      @if (current.finishedAt) {
+        <div>
+          <dt>{{ 'screening.run.finished' | transloco }}</dt>
+          <dd>{{ date(current.finishedAt) }}</dd>
+        </div>
+      }
+    </dl>
+
+    @if (
+      current.status === 'LimitExceeded' ||
+      current.status === 'Failed' ||
+      current.status === 'TimedOut'
+    ) {
+      <p class="notice" role="note">{{ 'screening.run.notice.' + current.status | transloco }}</p>
+      @if (current.error) {
+        <p class="error-detail">
+          <span class="error-label">{{ 'screening.run.errorLabel' | transloco }}</span>
+          {{ current.error }}
+        </p>
+      }
+    }
+  </app-sheet>
+
+  @if (current.proposal; as proposal) {
+    <app-sheet>
+      <section class="proposal" aria-labelledby="proposal-title">
+        <h2 id="proposal-title">{{ 'screening.proposal.title' | transloco }}</h2>
+        <p class="proposal-status">
+          {{ 'screening.proposal.status.' + proposal.status | transloco }}
+        </p>
+        <p class="summary">{{ proposal.summary }}</p>
+        @if (proposal.items.length === 0) {
+          <p class="empty-note">{{ 'screening.proposal.empty' | transloco }}</p>
+        } @else {
+          <ol class="ranking">
+            @for (item of proposal.items; track item.applicationId) {
+              <li>
+                <span class="rank">{{ item.rank }}</span>
+                <div class="candidate">
+                  <p class="candidate-name">
+                    <span class="reference">{{ item.referenceNumber }}</span>
+                    {{ item.cvName }}
+                  </p>
+                  <p class="justification">{{ item.justification }}</p>
+                </div>
+              </li>
+            }
+          </ol>
+        }
+      </section>
+    </app-sheet>
+  }
+
+  <section class="assessments" aria-labelledby="assessments-title">
+    <h2 id="assessments-title">{{ 'screening.run.assessments' | transloco }}</h2>
+    @for (assessment of current.assessments; track assessment.applicationId) {
+      <app-assessment-card [assessment]="assessment" [postingId]="current.jobPostingId" />
+    } @empty {
+      <p class="empty-note">{{ 'screening.run.noAssessments' | transloco }}</p>
+    }
+  </section>
+} @else if (failed()) {
+  <app-sheet>
+    <h1>{{ 'screening.run.loadFailedTitle' | transloco }}</h1>
+    <p>{{ 'screening.run.loadFailed' | transloco }}</p>
+    <button type="button" class="button secondary" (click)="retry()">
+      {{ 'screening.retry' | transloco }}
+    </button>
+  </app-sheet>
+} @else {
+  <p class="loading">{{ 'screening.loading' | transloco }}</p>
+}

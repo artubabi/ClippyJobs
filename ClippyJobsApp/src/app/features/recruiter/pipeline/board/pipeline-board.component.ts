@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -28,6 +28,10 @@ export class PipelineBoardComponent {
   private readonly api = inject(PipelineApiService);
   private readonly postingsApi = inject(JobPostingsApiService);
 
+  /** Posting and application to show first, from the query string (links from the screening run). */
+  readonly posting = input<string>();
+  readonly application = input<string>();
+
   protected readonly postingsUrl = JOB_POSTINGS_URL;
   protected readonly postings = signal<JobPostingSummary[] | undefined>(undefined);
   protected readonly postingsFailed = signal(false);
@@ -50,6 +54,13 @@ export class PipelineBoardComponent {
 
   constructor() {
     this.loadPostings();
+
+    effect(() => {
+      const requested = this.application();
+      if (requested) {
+        this.openId.set(requested);
+      }
+    });
 
     let shownId: string | undefined;
     toObservable(computed(() => ({ id: this.selectedId(), reload: this.reload() })))
@@ -115,7 +126,8 @@ export class PipelineBoardComponent {
       .subscribe((postings) => {
         const withApplications = postings.filter((posting) => posting.status !== 'Draft');
         this.postings.set(withApplications);
-        this.selectedId.set(withApplications[0]?.id);
+        const requested = withApplications.find((posting) => posting.id === this.posting());
+        this.selectedId.set((requested ?? withApplications[0])?.id);
       });
   }
 

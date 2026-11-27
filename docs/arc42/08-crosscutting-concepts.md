@@ -219,12 +219,12 @@ This is the single list of limits and their defaults (all configurable, see [7.2
 
 | Limit | Enforced by | Default |
 |-------|-------------|---------|
-| `max_turns` | Agent SDK run | 40 |
-| `max_budget_usd` | Agent SDK run | 1.00 USD |
+| `max_turns` | Agent SDK run, value sent by the API (`Screening__MaxTurns`) | 40 |
+| `max_budget_usd` | Agent SDK run, value sent by the API (`Screening__MaxBudgetUsd`), also the budget an unfinished run reserves in the daily budget | 1.00 USD |
 | Wall-clock time of a run | Agent service (`AGENT_RUN_TIMEOUT_SECONDS`), below the run timeout of the API | 600 s |
 | CVs per run | API (`Screening__MaxApplicationsPerRun`) | 50 |
-| Daily budget | API (`Screening__DailyBudgetUsd`) | 10.00 USD |
-| Run timeout | API background service (`Screening__RunTimeoutMinutes`) | 15 min |
+| Daily budget (UTC day) | API (`Screening__DailyBudgetUsd`), rule in [5.2.8](05-building-block-view.md#528-screening-api) | 10.00 USD |
+| Run timeout | API background service (`Screening__RunTimeoutMinutes`, checked every `Screening__TimeoutCheckIntervalSeconds`, default 60 s) | 15 min |
 | CV PDF size and pages | CV registration (`CvLimits__*`) | 5 MB, 10 pages |
 
 **Rate limiting** uses the ASP.NET Core **token bucket** limiter (`AddTokenBucketLimiter`). Each partition has a bucket of `TokenLimit` tokens, and `TokensPerPeriod` tokens are added every `ReplenishmentPeriod`. Short bursts are allowed and the sustained rate is capped. An empty bucket returns `429` with code `rate_limit.exceeded`, and no requests are queued.
@@ -323,7 +323,7 @@ flowchart LR
 | Input validation | `400` | `validation_failed` + `errors` |
 | Rate limit | `429` | `rate_limit.exceeded` |
 | Missing authentication / permissions | `401` / `403` | `auth.unauthenticated` / `auth.forbidden` |
-| Agent service failure when starting a run | `502` | `screening.agent_unavailable` (run → `Failed`) |
+| Agent service failure when starting a run | `502` | `screening.agent_unavailable` (run → `Failed`, [5.2.8](05-building-block-view.md#528-screening-api)) |
 | Any other exception | `500` | `unexpected_error`. Logged at `Error` with `CorrelationId`. No message or stack trace in the response. |
 
 Every error body also contains `correlationId`. The full list of codes lives next to the translations in the SPA ([ADR-012](adr/ADR-012-error-handling-friendly-exception-codes.md)).

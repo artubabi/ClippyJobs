@@ -1,5 +1,6 @@
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Auditing;
+using ClippyJobs.Core.Domain.Screening;
 
 namespace ClippyJobs.Core.Application.Pipeline;
 
@@ -9,7 +10,8 @@ public sealed record PipelineItemDto(
     string CvName,
     PipelineStage Stage,
     DateTimeOffset SubmittedAt,
-    IReadOnlyList<string> Flags);
+    IReadOnlyList<string> Flags,
+    AssessmentSummary? LatestAssessment);
 
 public sealed record AuditEntryDto(Actor Actor, string Action, string? Reason, DateTimeOffset OccurredAt);
 

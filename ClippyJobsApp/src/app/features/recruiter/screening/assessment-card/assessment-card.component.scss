@@ -1,0 +1,162 @@
+:host {
+  display: block;
+}
+
+.assessment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-top: 3px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-sheet);
+  box-shadow: var(--sheet-shadow);
+
+  &.flagged {
+    border-top-color: var(--color-alert);
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 4rem;
+  line-height: 1;
+}
+
+.score-value {
+  background: var(--highlighter);
+  font-size: var(--text-3xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.score-label {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+.who {
+  flex: 1;
+  min-width: 10rem;
+}
+
+.reference {
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.cv {
+  color: var(--color-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.recommendation {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-steel);
+  border-radius: var(--radius);
+  font-weight: 700;
+
+  &.recommendation-shortlist {
+    border-color: var(--color-brand);
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+  }
+
+  &.recommendation-notrecommended {
+    border-color: var(--color-alert);
+    color: var(--color-alert);
+  }
+}
+
+.review {
+  padding-left: var(--space-3);
+  border-left: 4px solid var(--color-alert);
+  font-weight: 700;
+}
+
+.rationale {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+
+  h4 {
+    margin: 0;
+    font-size: var(--text-base);
+  }
+
+  p {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.evidence {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+
+  caption {
+    padding-bottom: var(--space-1);
+    font-size: var(--text-base);
+    font-weight: 700;
+    text-align: left;
+  }
+
+  th,
+  td {
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    border-top: 1px solid var(--color-line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  thead th {
+    color: var(--color-ink-muted);
+    font-weight: 600;
+  }
+
+  tbody th {
+    font-weight: 600;
+  }
+}
+
+.kind {
+  display: block;
+  color: var(--color-ink-muted);
+  font-weight: 400;
+}
+
+.level {
+  font-weight: 700;
+
+  &.level-met {
+    color: var(--color-brand);
+  }
+
+  &.level-notmet {
+    color: var(--color-alert);
+  }
+}
+
+.quote {
+  overflow-wrap: anywhere;
+  font-style: italic;
+}
+
+.open {
+  align-self: flex-start;
+}

@@ -9,6 +9,28 @@
       {{ 'pipeline.card.open' | transloco: { reference: item().referenceNumber } }}
     </span>
   </button>
+  @if (item().latestAssessment; as assessment) {
+    <p class="assessment">
+      <span class="visually-hidden">
+        {{
+          'pipeline.card.assessment'
+            | transloco
+              : {
+                  score: assessment.score,
+                  recommendation:
+                    'screening.recommendation.' + assessment.recommendation | transloco,
+                }
+        }}
+      </span>
+      <span class="score" aria-hidden="true">{{ assessment.score }}</span>
+      <span class="recommendation" aria-hidden="true">
+        {{ 'screening.recommendation.' + assessment.recommendation | transloco }}
+      </span>
+      @if (assessment.requiresHumanReview) {
+        <span class="review">{{ 'pipeline.card.review' | transloco }}</span>
+      }
+    </p>
+  }
   <app-cv-flags [flags]="item().flags" />
   <app-application-actions
     [stage]="item().stage"

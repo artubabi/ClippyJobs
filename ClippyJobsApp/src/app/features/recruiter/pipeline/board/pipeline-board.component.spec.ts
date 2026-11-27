@@ -107,6 +107,54 @@ describe('PipelineBoardComponent', () => {
     expect(options).toEqual(['Backend (Published)', 'Old (Closed)']);
   });
 
+  it('preselects the posting and opens the application named in the query string', async () => {
+    fixture.componentRef.setInput('posting', 'p-2');
+    fixture.componentRef.setInput('application', 'a-3');
+    await fixture.whenStable();
+    controller
+      .expectOne('/api/job-postings')
+      .flush([
+        testSummary({ id: 'p-1', title: 'Backend', status: 'Published' }),
+        testSummary({ id: 'p-2', title: 'Old', status: 'Closed' }),
+      ]);
+    await fixture.whenStable();
+
+    controller.expectOne('/api/job-postings/p-2/applications').flush(items);
+    controller
+      .expectOne('/api/applications/a-3')
+      .flush(testDetail({ id: 'a-3', stage: 'Shortlisted' }));
+    controller.expectOne('/api/applications/a-3/cv').flush(new Blob(['%PDF']));
+    await fixture.whenStable();
+    expect(element.querySelector('select')?.value).toBe('p-2');
+    expect(element.querySelector('app-application-drawer')).not.toBeNull();
+  });
+
+  it('shows the latest assessment score on the card', async () => {
+    controller
+      .expectOne('/api/job-postings')
+      .flush([testSummary({ id: 'p-1', title: 'Backend', status: 'Published' })]);
+    await fixture.whenStable();
+    controller.expectOne('/api/job-postings/p-1/applications').flush([
+      testItem({
+        id: 'a-9',
+        referenceNumber: 'ZZZZZZZZZZ',
+        stage: 'Assessed',
+        latestAssessment: {
+          screeningRunId: 'run-1',
+          score: 77,
+          recommendation: 'Hold',
+          requiresHumanReview: true,
+        },
+      }),
+    ]);
+    await fixture.whenStable();
+
+    const card = lane('Assessed').querySelector('app-application-card')!;
+    expect(card.querySelector('.score')?.textContent).toBe('77');
+    expect(card.querySelector('.recommendation')?.textContent?.trim()).toBe('Hold');
+    expect(card.querySelector('.review')?.textContent).toContain('human review');
+  });
+
   it('loads the applications of the chosen posting', async () => {
     await loadBoard([
       testSummary({ id: 'p-1', title: 'Backend', status: 'Published' }),

@@ -8,6 +8,7 @@ export function testItem(overrides: Partial<PipelineItem> = {}): PipelineItem {
     stage: 'New',
     submittedAt: '2026-11-20T12:00:00Z',
     flags: [],
+    latestAssessment: null,
     ...overrides,
   };
 }

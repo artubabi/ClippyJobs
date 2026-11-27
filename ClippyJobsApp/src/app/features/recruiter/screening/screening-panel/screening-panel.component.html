@@ -1,0 +1,79 @@
+<section class="panel" [attr.aria-labelledby]="'screening-panel-title'">
+  <h2 id="screening-panel-title">{{ 'screening.panel.title' | transloco }}</h2>
+
+  @if (eligible(); as eligible) {
+    @if (max() === 0) {
+      <p class="none">{{ 'screening.panel.none' | transloco }}</p>
+    } @else {
+      <p class="waiting">
+        {{ 'screening.panel.waiting' | transloco: { count: eligible.count } }}
+      </p>
+      <form (submit)="start($event)" novalidate>
+        <div class="field" [class.invalid]="showCountError()">
+          <label for="screening-count">{{ 'screening.panel.countLabel' | transloco }}</label>
+          <input
+            id="screening-count"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            [attr.max]="max()"
+            step="1"
+            [formControl]="count"
+            [attr.aria-invalid]="showCountError() ? 'true' : null"
+            aria-describedby="screening-count-hint"
+          />
+          <p class="hint" id="screening-count-hint">
+            {{ 'screening.panel.countHint' | transloco: { max: max() } }}
+          </p>
+          @if (showCountError()) {
+            <p class="field-error" role="alert">
+              {{ 'screening.panel.countInvalid' | transloco: { max: max() } }}
+            </p>
+          }
+        </div>
+        <button type="submit" class="button" [disabled]="busy()">
+          {{ (busy() ? 'screening.panel.starting' : 'screening.panel.start') | transloco }}
+        </button>
+      </form>
+    }
+  } @else if (loadFailed()) {
+    <div class="failed">
+      <p>{{ 'screening.panel.loadFailed' | transloco }}</p>
+      <button type="button" class="button secondary" (click)="retry()">
+        {{ 'screening.retry' | transloco }}
+      </button>
+    </div>
+  } @else {
+    <p class="loading">{{ 'screening.loading' | transloco }}</p>
+  }
+
+  @if (history(); as runs) {
+    <section class="history" aria-labelledby="screening-history-title">
+      <h3 id="screening-history-title">{{ 'screening.history.title' | transloco }}</h3>
+      @if (runs.length === 0) {
+        <p class="none">{{ 'screening.history.empty' | transloco }}</p>
+      } @else {
+        <ul class="runs">
+          @for (run of runs; track run.id) {
+            <li class="run">
+              <a [routerLink]="runUrl(run.id)">
+                <time [attr.datetime]="run.createdAt">{{ started(run) }}</time>
+                <span class="visually-hidden">{{ 'screening.history.open' | transloco }}</span>
+              </a>
+              <span [class]="'status status-' + run.status.toLowerCase()">
+                {{ 'screening.status.' + run.status | transloco }}
+              </span>
+              <span class="progress">
+                {{
+                  'screening.history.assessed'
+                    | transloco: { done: run.assessedCount, total: run.totalCount }
+                }}
+              </span>
+              <span class="cost">{{ run.costUsd.toFixed(2) }} USD</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</section>

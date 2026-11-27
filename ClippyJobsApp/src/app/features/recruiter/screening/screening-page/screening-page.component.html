@@ -1,0 +1,42 @@
+<div class="heading">
+  <h1>{{ 'screening.title' | transloco }}</h1>
+  @if (postings(); as list) {
+    @if (list.length > 0) {
+      <div class="field posting">
+        <label for="screening-posting">{{ 'screening.postingLabel' | transloco }}</label>
+        <select id="screening-posting" (change)="select($any($event.target).value)">
+          @for (posting of list; track posting.id) {
+            <option [value]="posting.id" [selected]="posting.id === selectedId()">
+              {{ posting.title }} ({{ 'jobPostings.status.' + posting.status | transloco }})
+            </option>
+          }
+        </select>
+      </div>
+    }
+  }
+</div>
+
+@if (postings(); as list) {
+  @if (list.length === 0) {
+    <div class="empty">
+      <p class="empty-title">{{ 'screening.noPostingsTitle' | transloco }}</p>
+      <p>{{ 'screening.noPostingsText' | transloco }}</p>
+      <a class="button secondary" [routerLink]="postingsUrl">
+        {{ 'pipeline.toPostings' | transloco }}
+      </a>
+    </div>
+  } @else if (selectedId(); as id) {
+    <app-sheet>
+      <app-screening-panel [postingId]="id" />
+    </app-sheet>
+  }
+} @else if (failed()) {
+  <div class="empty">
+    <p>{{ 'pipeline.postingsFailed' | transloco }}</p>
+    <button type="button" class="button secondary" (click)="load()">
+      {{ 'screening.retry' | transloco }}
+    </button>
+  </div>
+} @else {
+  <p class="loading">{{ 'screening.loading' | transloco }}</p>
+}

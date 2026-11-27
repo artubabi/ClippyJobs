@@ -1,5 +1,6 @@
 using ClippyJobs.TestSupport;
 using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Core.Domain.Screening;
 using ClippyJobs.Api.Endpoints;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols;
 using Serilog;
@@ -21,6 +23,8 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
     public SqlServerFixture Database { get; } = new();
 
     public CapturingSink LogSink { get; } = new();
+
+    public FakeAgentClient Agent { get; } = new();
 
     public HttpClient CreateAuthenticatedClient(params string[] roles)
     {
@@ -38,12 +42,15 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:ClippyJobs", Database.ConnectionString);
         builder.UseSetting("RateLimiting:PublicSubmissions:TokenLimit", "1000");
+        builder.UseSetting("Screening:DailyBudgetUsd", "100000");
         builder.UseSetting("Jwt:Authority", TestTokens.Issuer);
         builder.UseSetting("Jwt:Audience", TestTokens.Audience);
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "api-.log"));
 
         builder.ConfigureServices(services =>
         {
+            services.RemoveAll<IAgentClient>();
+            services.AddSingleton<IAgentClient>(Agent);
             services.AddSerilog(logger => logger.Enrich.FromLogContext().WriteTo.Sink(LogSink));
             services.AddTransient<IStartupFilter, TestEndpointsStartupFilter>();
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>

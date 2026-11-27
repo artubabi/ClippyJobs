@@ -1,4 +1,5 @@
 using ClippyJobs.Core.Domain.Candidates;
+using ClippyJobs.Core.Domain.Screening;
 
 namespace ClippyJobs.Core.Domain.Applications;
 
@@ -8,7 +9,8 @@ public sealed record PipelineItem(
     string CvName,
     PipelineStage Stage,
     DateTimeOffset SubmittedAt,
-    CvFlags Flags);
+    CvFlags Flags,
+    AssessmentSummary? LatestAssessment = null);
 
 public sealed record PipelineDetail(
     Guid ApplicationId,

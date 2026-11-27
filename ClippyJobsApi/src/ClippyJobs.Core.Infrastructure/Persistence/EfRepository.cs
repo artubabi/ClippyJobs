@@ -6,6 +6,8 @@ namespace ClippyJobs.Core.Infrastructure.Persistence;
 public class EfRepository<T>(ClippyJobsDbContext context) : IRepository<T>
     where T : class, IAggregateRoot
 {
+    protected ClippyJobsDbContext Context => context;
+
     protected DbSet<T> Set => context.Set<T>();
 
     public virtual Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>

@@ -28,7 +28,11 @@ describe('JobPostingEditorComponent', () => {
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
   });
 
-  afterEach(() => controller.verify());
+  afterEach(() => {
+    // The screening panel of a published posting loads its own data. Its tests are elsewhere.
+    controller.match((request) => request.url.includes('/screening-'));
+    controller.verify();
+  });
 
   async function openNew() {
     fixture = TestBed.createComponent(JobPostingEditorComponent);

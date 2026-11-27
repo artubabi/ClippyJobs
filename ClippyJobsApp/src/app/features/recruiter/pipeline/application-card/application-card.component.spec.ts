@@ -36,6 +36,35 @@ describe('ApplicationCardComponent', () => {
     expect(element.querySelector('.card')?.classList).not.toContain('flagged');
   });
 
+  it('shows the latest assessment as score, recommendation and review badge', async () => {
+    const { element } = await render({
+      latestAssessment: {
+        screeningRunId: 'run-1',
+        score: 86,
+        recommendation: 'Shortlist',
+        requiresHumanReview: true,
+      },
+    });
+
+    expect(element.querySelector('.score')?.textContent).toBe('86');
+    expect(element.querySelector('.recommendation')?.textContent?.trim()).toBe(
+      'Recommend shortlisting',
+    );
+    expect(element.querySelector('.review')?.textContent).toContain('Needs human review');
+    expect(element.querySelector('.assessment')?.hasAttribute('aria-label')).toBe(false);
+    expect(element.querySelector('.assessment .visually-hidden')?.textContent?.trim()).toBe(
+      'Latest assessment: score 86, Recommend shortlisting',
+    );
+    expect(element.querySelector('.score')?.getAttribute('aria-hidden')).toBe('true');
+    expect(element.querySelector('.recommendation')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('shows no assessment before the CV was screened', async () => {
+    const { element } = await render();
+
+    expect(element.querySelector('.assessment')).toBeNull();
+  });
+
   it('opens the detail from the CV name', async () => {
     const { fixture, element } = await render();
     const opened = vi.fn();

@@ -23,7 +23,7 @@ public class PipelineService(
         }
 
         var items = await reader.ListByPostingAsync(postingId, stage, cancellationToken);
-        return [.. items.Select(item => new PipelineItemDto(item.ApplicationId, item.ReferenceNumber, item.CvName, item.Stage, item.SubmittedAt, FlagNames(item.Flags)))];
+        return [.. items.Select(item => new PipelineItemDto(item.ApplicationId, item.ReferenceNumber, item.CvName, item.Stage, item.SubmittedAt, FlagNames(item.Flags), item.LatestAssessment))];
     }
 
     public async Task<ApplicationDetailDto> GetDetailAsync(Guid applicationId, CancellationToken cancellationToken)

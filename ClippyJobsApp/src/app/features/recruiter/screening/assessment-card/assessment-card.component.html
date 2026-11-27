@@ -1,0 +1,76 @@
+@let item = assessment();
+<article class="assessment" [class.flagged]="item.flags.length > 0">
+  <header class="head">
+    <p class="score">
+      <span class="score-value">{{ item.score }}</span>
+      <span class="score-label">{{ 'screening.assessment.score' | transloco }}</span>
+    </p>
+    <div class="who">
+      <h3 class="reference">{{ item.referenceNumber }}</h3>
+      <p class="cv">{{ item.cvName }}</p>
+    </div>
+    <span [class]="'recommendation recommendation-' + item.recommendation.toLowerCase()">
+      {{ 'screening.recommendation.' + item.recommendation | transloco }}
+    </span>
+  </header>
+
+  @if (item.requiresHumanReview) {
+    <p class="review" role="note">{{ 'screening.assessment.humanReview' | transloco }}</p>
+  }
+  <app-cv-flags [flags]="item.flags" [explain]="true" />
+
+  <section class="rationale">
+    <h4>{{ 'screening.assessment.rationale' | transloco }}</h4>
+    <p>{{ item.rationale }}</p>
+  </section>
+
+  @if (item.evidence.length > 0) {
+    <div class="table-wrap">
+      <table class="evidence">
+        <caption>
+          {{
+            'screening.assessment.evidence' | transloco
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ 'screening.assessment.requirement' | transloco }}</th>
+            <th scope="col">{{ 'screening.assessment.level' | transloco }}</th>
+            <th scope="col">{{ 'screening.assessment.quote' | transloco }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of item.evidence; track row.requirementId) {
+            <tr>
+              <th scope="row">
+                {{
+                  row.requirementDescription ||
+                    ('screening.assessment.unknownRequirement' | transloco)
+                }}
+                @if (row.requirementKind) {
+                  <span class="kind">{{
+                    'jobPostings.kind.' + row.requirementKind | transloco
+                  }}</span>
+                }
+              </th>
+              <td>
+                <span [class]="'level level-' + row.level.toLowerCase()">
+                  {{ 'screening.level.' + row.level | transloco }}
+                </span>
+              </td>
+              <td class="quote">{{ row.cvQuote }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <a
+    class="open"
+    [routerLink]="'/recruiter/pipeline'"
+    [queryParams]="{ posting: postingId(), application: item.applicationId }"
+  >
+    {{ 'screening.assessment.open' | transloco: { reference: item.referenceNumber } }}
+  </a>
+</article>

@@ -85,7 +85,6 @@
   "placeholders": {
     "dashboard": "Ogłoszenia, kandydaci i wyniki selekcji będą dostępne w jednym miejscu.",
     "jobPostings": "Twórz, edytuj i publikuj ogłoszenia o pracę.",
-    "screening": "Pozwól asystentowi ocenić CV, a potem przejrzyj jego listę kandydatów.",
     "fairnessAudits": "Sprawdź, czy selekcja traktuje kandydatów równo."
   },
   "notifications": {
@@ -144,7 +143,11 @@
       "proposal_not_allowed": "To uruchomienie nie przyjmuje propozycji krótkiej listy.",
       "proposal_exists": "To uruchomienie ma już propozycję krótkiej listy.",
       "completion_invalid": "Raport z zakończenia jest nieprawidłowy.",
-      "changed_concurrently": "To uruchomienie selekcji zmieniła inna osoba. Odśwież stronę i spróbuj ponownie."
+      "changed_concurrently": "To uruchomienie selekcji zmieniła inna osoba. Odśwież stronę i spróbuj ponownie.",
+      "invalid_count": "Wybierz liczbę CV mieszczącą się w limitach i nie większą niż liczba dostępnych nowych zgłoszeń.",
+      "daily_budget_exceeded": "Dzienny budżet selekcji został wykorzystany. Spróbuj jutro lub poproś administratora o jego podniesienie.",
+      "nothing_to_screen": "Ta oferta nie ma nowych zgłoszeń do oceny.",
+      "agent_unavailable": "Asystent selekcji jest teraz niedostępny (może nie być skonfigurowany). Nic nie zostało ocenione, spróbuj ponownie później."
     },
     "assessment": {
       "invalid": "Ocena jest nieprawidłowa."
@@ -268,7 +271,9 @@
       }
     },
     "card": {
-      "open": "Otwórz aplikację {{ reference }}"
+      "open": "Otwórz aplikację {{ reference }}",
+      "assessment": "Ostatnia ocena: wynik {{ score }}, {{ recommendation }}",
+      "review": "Wymaga oceny człowieka"
     },
     "actions": {
       "shortlist": "Dodaj do krótkiej listy",
@@ -306,6 +311,91 @@
     "history": {
       "created": "Aplikacja złożona",
       "stageChanged": "Przeniesiono z etapu „{{ from }}” na „{{ to }}”"
+    }
+  },
+  "screening": {
+    "title": "Selekcja",
+    "postingLabel": "Oferta pracy",
+    "loading": "Wczytywanie…",
+    "retry": "Spróbuj ponownie",
+    "noPostingsTitle": "Brak ofert do selekcji",
+    "noPostingsText": "Opublikuj ofertę i poczekaj na zgłoszenia, a potem poproś asystenta o ocenę CV.",
+    "status": {
+      "Pending": "Uruchamianie",
+      "Running": "W toku",
+      "Completed": "Zakończone",
+      "LimitExceeded": "Zatrzymane na limicie",
+      "Failed": "Niepowodzenie",
+      "TimedOut": "Przekroczono czas"
+    },
+    "recommendation": {
+      "Shortlist": "Polecany na krótką listę",
+      "Hold": "Wstrzymaj",
+      "NotRecommended": "Niepolecany"
+    },
+    "level": {
+      "Met": "Spełnione",
+      "Partial": "Częściowo spełnione",
+      "NotMet": "Niespełnione"
+    },
+    "panel": {
+      "title": "Oceń CV",
+      "none": "Żadne nowe zgłoszenia nie czekają. Zgłoszenia, które wpłyną później, można ocenić tutaj.",
+      "waiting": "Zgłoszenia czekające na pierwszą ocenę: {{ count }}",
+      "countLabel": "Ile CV ocenić",
+      "countHint": "Najstarsze zgłoszenia idą pierwsze. Wpisz od 1 do {{ max }}.",
+      "countInvalid": "Wpisz liczbę całkowitą od 1 do {{ max }}.",
+      "start": "Rozpocznij selekcję",
+      "starting": "Uruchamianie…",
+      "loadFailed": "Nie udało się wczytać danych selekcji."
+    },
+    "history": {
+      "title": "Wcześniejsze uruchomienia",
+      "empty": "Nie było jeszcze żadnej selekcji.",
+      "open": "Otwórz uruchomienie",
+      "assessed": "Ocenione: {{ done }} z {{ total }}"
+    },
+    "run": {
+      "title": "Uruchomienie selekcji",
+      "back": "Wróć do oferty",
+      "loadFailedTitle": "Nie udało się wczytać uruchomienia",
+      "loadFailed": "Sprawdź połączenie i spróbuj ponownie.",
+      "progress": "Ocenione {{ done }} z {{ total }} CV",
+      "updating": "Odświeżanie co kilka sekund…",
+      "turns": "Tury",
+      "of": "{{ used }} z {{ max }}",
+      "cost": "Koszt",
+      "costOf": "{{ used }} z {{ max }} USD",
+      "created": "Utworzono",
+      "finished": "Zakończono",
+      "errorLabel": "Zgłoszony błąd:",
+      "notice": {
+        "LimitExceeded": "Uruchomienie osiągnęło limit tur lub kosztu. Poniższe oceny są częściowe.",
+        "Failed": "Uruchomienie zakończyło się niepowodzeniem. Oceny wykonane przed błędem zostały zachowane.",
+        "TimedOut": "Asystent nie zdążył skończyć. Oceny wykonane do tej pory zostały zachowane."
+      },
+      "assessments": "Oceny",
+      "noAssessments": "Nie ma jeszcze ocen."
+    },
+    "proposal": {
+      "title": "Propozycja krótkiej listy",
+      "empty": "Asystent nie zaproponował żadnych kandydatów.",
+      "status": {
+        "PendingReview": "Czeka na Twoją decyzję",
+        "Accepted": "Zaakceptowana",
+        "Dismissed": "Odrzucona"
+      }
+    },
+    "assessment": {
+      "score": "Wynik",
+      "humanReview": "Wymaga oceny człowieka",
+      "rationale": "Uzasadnienie",
+      "evidence": "Dowody dla poszczególnych wymagań",
+      "requirement": "Wymaganie",
+      "level": "Poziom",
+      "quote": "Cytat z CV",
+      "unknownRequirement": "Wymaganie nie jest już dostępne",
+      "open": "Otwórz zgłoszenie {{ reference }}"
     }
   }
 }

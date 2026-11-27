@@ -24,6 +24,7 @@ import {
 } from '../job-posting.models';
 import { JobPostingsApiService } from '../job-postings-api.service';
 import { JOB_POSTINGS_URL, jobPostingUrl } from '../job-postings.urls';
+import { ScreeningPanelComponent } from '../../screening/screening-panel/screening-panel.component';
 
 type FieldErrors = Record<string, string[]>;
 
@@ -44,7 +45,13 @@ function serverErrorKey(code: string) {
 
 @Component({
   selector: 'app-job-posting-editor',
-  imports: [ReactiveFormsModule, RouterLink, TranslocoPipe, SheetComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    TranslocoPipe,
+    SheetComponent,
+    ScreeningPanelComponent,
+  ],
   templateUrl: './job-posting-editor.component.html',
   styleUrl: './job-posting-editor.component.scss',
 })

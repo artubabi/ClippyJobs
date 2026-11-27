@@ -1,3 +1,5 @@
+import { Recommendation } from '../screening/screening.models';
+
 export const PIPELINE_STAGES = [
   'New',
   'Assessed',
@@ -12,6 +14,13 @@ export type ForwardStage = Extract<PipelineStage, 'Interviewed' | 'Offer'>;
 
 export const REJECTION_REASON_MAX_LENGTH = 1000;
 
+export interface AssessmentSummary {
+  screeningRunId: string;
+  score: number;
+  recommendation: Recommendation;
+  requiresHumanReview: boolean;
+}
+
 export interface PipelineItem {
   id: string;
   referenceNumber: string;
@@ -19,6 +28,7 @@ export interface PipelineItem {
   stage: PipelineStage;
   submittedAt: string;
   flags: string[];
+  latestAssessment: AssessmentSummary | null;
 }
 
 export interface AuditEntry {

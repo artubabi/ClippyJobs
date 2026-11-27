@@ -35,7 +35,10 @@ export const RECRUITER_ROUTES: Routes = [
         loadComponent: () =>
           import('./pipeline/board/pipeline-board.component').then((m) => m.PipelineBoardComponent),
       },
-      placeholderRoute('screening', 'recruiter.nav.screening', 'placeholders.screening'),
+      {
+        path: 'screening',
+        loadChildren: () => import('./screening/screening.routes').then((m) => m.SCREENING_ROUTES),
+      },
       placeholderRoute(
         'fairness-audits',
         'recruiter.nav.fairnessAudits',
