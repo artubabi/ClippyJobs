@@ -1,12 +1,16 @@
 using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Exceptions;
 
 namespace ClippyJobs.Core.Domain.Screening;
 
-public class ShortlistProposal : Entity<Guid>, IAggregateMember
+public class ShortlistProposal : Entity<Guid>, IAggregateMember, IHasAuditReason
 {
     public const int SummaryMaxLength = 2000;
     public const int JustificationMaxLength = 1000;
+    public const int DecisionReasonMaxLength = 1000;
+    public const string AcceptedAsProposedReason = "accepted as proposed";
+    public const string ModifiedReason = "modified";
 
     private readonly List<ShortlistProposalItem> _items = [];
 
@@ -28,6 +32,19 @@ public class ShortlistProposal : Entity<Guid>, IAggregateMember
     public string Summary { get; private set; }
 
     public ShortlistProposalStatus Status { get; private set; }
+
+    public bool? WasModified { get; private set; }
+
+    public string? DecisionReason { get; private set; }
+
+    public DateTimeOffset? DecidedAt { get; private set; }
+
+    string? IHasAuditReason.AuditReason => Status switch
+    {
+        ShortlistProposalStatus.Accepted => WasModified == true ? ModifiedReason : AcceptedAsProposedReason,
+        ShortlistProposalStatus.Dismissed => DecisionReason,
+        _ => null,
+    };
 
     public IReadOnlyCollection<ShortlistProposalItem> Items => [.. _items.OrderBy(item => item.Rank)];
 
@@ -85,5 +102,68 @@ public class ShortlistProposal : Entity<Guid>, IAggregateMember
         return proposal;
     }
 
+    public void Accept(IReadOnlyCollection<Guid> selectedApplicationIds, IReadOnlyCollection<Guid> runApplicationIds, Actor actor, IClock clock)
+    {
+        RequireRecruiter(actor);
+        EnsurePending();
+
+        var selected = selectedApplicationIds.Distinct().ToList();
+        var errors = new FieldErrorCollector();
+        var index = 0;
+        foreach (var applicationId in selectedApplicationIds)
+        {
+            if (!runApplicationIds.Contains(applicationId))
+            {
+                errors.Add($"applicationIds[{index}]", "not_in_run");
+            }
+
+            index++;
+        }
+
+        errors.ThrowIfAny(ScreeningErrorCodes.ShortlistSelectionInvalid);
+
+        var proposed = _items.Select(item => item.ApplicationId).ToHashSet();
+        WasModified = !proposed.SetEquals(selected);
+        Status = ShortlistProposalStatus.Accepted;
+        DecidedAt = clock.UtcNow;
+    }
+
+    public void Dismiss(Actor actor, string reason, IClock clock)
+    {
+        RequireRecruiter(actor);
+        EnsurePending();
+
+        var trimmed = reason.Trim();
+        if (trimmed.Length == 0)
+        {
+            throw new FriendlyException(ScreeningErrorCodes.ShortlistReasonRequired);
+        }
+
+        if (trimmed.Length > DecisionReasonMaxLength)
+        {
+            throw new FriendlyException(ScreeningErrorCodes.ShortlistReasonTooLong);
+        }
+
+        DecisionReason = trimmed;
+        Status = ShortlistProposalStatus.Dismissed;
+        DecidedAt = clock.UtcNow;
+    }
+
     internal void AssignTo(Guid screeningRunId) => ScreeningRunId = screeningRunId;
+
+    private static void RequireRecruiter(Actor actor)
+    {
+        if (actor != Actor.Recruiter)
+        {
+            throw new FriendlyException(ScreeningErrorCodes.ShortlistRecruiterOnly, 403);
+        }
+    }
+
+    private void EnsurePending()
+    {
+        if (Status != ShortlistProposalStatus.PendingReview)
+        {
+            throw new ConflictException(ScreeningErrorCodes.ShortlistAlreadyDecided);
+        }
+    }
 }
