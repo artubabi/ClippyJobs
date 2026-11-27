@@ -52,6 +52,9 @@ def build_options(
         env={
             "ANTHROPIC_API_KEY": settings.anthropic_api_key.get_secret_value(),
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+            # No memory or CLAUDE.md files of whoever runs the service reach the model's context.
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+            "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
         },
         # Transcripts would hold CV text and model output on disk.
         extra_args={"no-session-persistence": None},
