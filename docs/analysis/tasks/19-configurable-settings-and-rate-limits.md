@@ -32,11 +32,11 @@ The API already reads `RateLimiting:<Policy>:*` and `CvLimits:*`, and the audit 
 5. **Verification.** `docker compose config -q` for the default case and for a case with every variable set. Start the stack and check that 30 applications in a row are accepted and that a limit set to 1 gives `429 rate_limit.exceeded`.
 
 ## Acceptance Criteria
-- [ ] Every optional setting of 7.2 appears in `.env.example` with its default.
-- [ ] The three rate-limit policies, the audit settings and the CV limits can be changed from `.env` only.
-- [ ] With an untouched `.env` the stack starts and behaves as before, except for the relaxed public limit.
-- [ ] No empty value is passed to a numeric setting.
-- [ ] arc42 7.2, 8.4.4, the README and the demo agree.
+- [x] Every optional setting of 7.2 appears in `.env.example` with its default.
+- [x] The three rate-limit policies, the audit settings and the CV limits can be changed from `.env` only.
+- [x] With an untouched `.env` the stack starts and behaves as before, except for the relaxed public limit.
+- [x] No empty value is passed to a numeric setting.
+- [x] arc42 7.2, 8.4.4, the README and the demo agree.
 
 ## Tests
 - Integration test: the API honours `RateLimiting:PublicSubmissions:TokenLimit` from configuration (extend the existing public-endpoint rate-limit test).

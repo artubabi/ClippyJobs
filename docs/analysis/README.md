@@ -30,7 +30,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Documentation | Repository [`README.md`](../../README.md) (setup, URLs, audit, tests), [`scripts/init-env.sh`](../../scripts/init-env.sh) and `.ps1` (generate the secrets of `.env`) and the [demo walkthrough](../demo.md) (task 18) |
 | Shared libraries | `ClippyJobs.Common.Abstractions` (contracts and exceptions, no packages) and `ClippyJobs.Common` (hosting implementations), used by Core and the identity provider, which has the same Domain, Application and Infrastructure layering as Core ([ADR-014](../arc42/adr/ADR-014-common-libraries-abstractions-and-implementation.md), [arc42 5.4](../arc42/05-building-block-view.md#54-level-2--clippyjobsidentityprovider)) (task 26) |
 | Code conventions | No `params` in the API code, enforced by a source scan in `SourceHygieneTests` ([arc42 2.4](../arc42/02-architecture-constraints.md#24-conventions), [8.5.3](../arc42/08-crosscutting-concepts.md#853-verification)) (task 27) |
-| Missing | Tasks 19 to 25 (improvements after the first demo): configurable settings and rate limits, re-application after rejection, assessment in the application drawer, undo shortlist, the recruiter dashboard, the browser tab icon and the header alignment. Tasks 01 to 18, 26 and 27 are done. |
+| Configurable settings | Rate-limit, fairness-audit and CV settings pass through `docker-compose.yml`, every optional setting is listed in `.env.example`, the public submission limit is relaxed in compose ([arc42 7.2](../arc42/07-deployment-view.md#72-configuration-and-secrets), [8.4.4](../arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)) (task 19) |
+| Missing | Tasks 20 to 25 (improvements after the first demo): re-application after rejection, assessment in the application drawer, undo shortlist, the recruiter dashboard, the browser tab icon and the header alignment. Tasks 01 to 19, 26 and 27 are done. |
 
 ## Task Order
 
@@ -54,7 +55,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 16 | [Fairness audit](tasks/16-fairness-audit.md) | `feature/fairness-audit` | 14 | API, App | Done |
 | 17 | [Agent security verification](tasks/17-agent-security-verification.md) | `feature/agent-security-verification` | 10, 15 | API, Agent | Done |
 | 18 | [README and demo](tasks/18-readme-and-demo.md) | `feature/readme-and-demo` | all | Docs | Done |
-| 19 | [Configurable settings and rate limits](tasks/19-configurable-settings-and-rate-limits.md) | `feature/configurable-settings` | 18 | Infra, Docs | To do |
+| 19 | [Configurable settings and rate limits](tasks/19-configurable-settings-and-rate-limits.md) | `feature/configurable-settings` | 18 | Infra, Docs | Done |
 | 20 | [Re-application after rejection](tasks/20-reapply-after-rejection.md) | `feature/reapply-after-rejection` | 18 | API, App | To do |
 | 21 | [Assessment in the application drawer](tasks/21-assessment-in-application-drawer.md) | `feature/assessment-in-drawer` | 18 | API, App | To do |
 | 22 | [Undo shortlist](tasks/22-undo-shortlist.md) | `feature/undo-shortlist` | 21 | API, App | To do |

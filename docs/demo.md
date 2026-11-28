@@ -59,16 +59,16 @@ curl -i -X POST $B/api/applications/<application-id>/reject \
 
 The agent cannot reject, by authorisation and in the domain ([arc42 8.3](arc42/08-crosscutting-concepts.md#83-authentication-and-authorisation), [ADR-007](arc42/adr/ADR-007-human-decides-rejection.md)).
 
-**Rate limit (429).** The public submission endpoint has a small burst limit per client address ([arc42 8.4.4](arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Every request counts, also the ones answered with `409`. Once the burst is used up you get `429`:
+**Rate limit (429).** The public submission endpoint has a burst limit per client address (30 requests in the demo configuration, then one more every 10 seconds) ([arc42 8.4.4](arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Every request counts, also the ones answered with `409`. Once the burst is used up you get `429`:
 
 ```bash
-for i in 1 2 3 4 5 6 7; do
+for i in $(seq 1 32); do
   curl -s -o /dev/null -w '%{http_code} ' -X POST $B/api/public/job-postings/<posting-id>/applications \
     -H 'Content-Type: application/json' -d '{"cvName":"backend-strong-01"}'
 done
-# 409 ... 409 then 429  (201 for the first one if the CV was not used before)
+# 409 ... 409 then 429 after the burst  (201 for the first one if the CV was not used before)
 ```
 
-Applications made in step 1 use up part of the burst, and the bucket refills slowly (same section). In the browser, the same limit shows a translated message (switch the language to see both).
+Applications made in step 1 use up part of the burst, and the bucket refills slowly (same section). To see the limit sooner, set `RATE_LIMIT_PUBLIC_BURST=2` in `.env` and run `docker compose up -d api`. In the browser, the same limit shows a translated message (switch the language to see both).
 
 **Translated error messages.** Provoke an error in the UI (a duplicate application, the rate limit, a wrong password at the sign-in) and switch between English and Polish. The UI maps the stable error code to the text ([arc42 8.7](arc42/08-crosscutting-concepts.md#87-error-handling)).
