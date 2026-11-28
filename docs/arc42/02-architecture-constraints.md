@@ -50,6 +50,7 @@ This is the single list of code conventions. `CLAUDE.md` and the task files link
 | Repository pattern | Data access only through `IRepository<T>` and specific repository interfaces. |
 | Small services, SOLID | No "UberService" or "UberEntity". One service covers one use case or a cohesive group of use cases. |
 | C# style | Primary constructors, nullable reference types enabled. |
+| No `params` | Methods do not use the `params` keyword. They take a collection (`IReadOnlyList<T>`, or `IEnumerable<T>` when the caller may pass a lazy sequence) and callers pass a collection expression (`[a, b]`). The one exception are command-line arguments that Docker or the shell hand to an entry point (`string[] args`): they stay arrays. An implementation of an external interface that declares `params` simply omits the keyword. |
 | Self-descriptive code | Names explain the code. No unnecessary comments (no XML doc comments restating the signature). A comment is allowed only for a non-obvious reason. Use `var` for local variables. |
 | Nullability | Rely on nullable reference types. No defensive null or blank checks (`ArgumentNullException.ThrowIfNull` and similar) for values that are never null. |
 | No generated partial code | Do not use source-generated `partial` members (e.g. `[LoggerMessage]`). Call `logger.LogX(...)` directly. |

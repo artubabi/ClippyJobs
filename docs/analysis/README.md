@@ -28,7 +28,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Fairness audit | `FairnessAuditRun`, `CounterfactualPair`, `FairnessResult` and `FairnessStatistics` in `Core.Domain`, `CounterfactualGenerator` with the diff checks in `SyntheticData`, the `ClippyJobs.FairnessAudit` console host (compose profile `audit`), report endpoints ([arc42 5.2.10](../arc42/05-building-block-view.md#5210-fairness-audit-api)), audit list and report pages in the app (task 16) |
 | Security verification | Authorisation matrix over all endpoints, injection corpus with attack-free twins, agent scope, canary and log hygiene tests, nginx security headers (CSP without inline scripts), source scans, recorded-response scenarios against the real Claude Code CLI with a fake model, SDK configuration snapshot, opt-in live model test ([arc42 8.5.3](../arc42/08-crosscutting-concepts.md#853-verification), [8.4.6](../arc42/08-crosscutting-concepts.md#846-browser-security-headers)) (task 17) |
 | Documentation | Repository [`README.md`](../../README.md) (setup, URLs, audit, tests), [`scripts/init-env.sh`](../../scripts/init-env.sh) and `.ps1` (generate the secrets of `.env`) and the [demo walkthrough](../demo.md) (task 18) |
-| Missing | Nothing. All tasks are done. |
+| Missing | Tasks 19 to 27 (improvements after the first demo): configurable settings and rate limits, re-application after rejection, assessment in the application drawer, undo shortlist, the recruiter dashboard, the browser tab icon, the header alignment and the identity provider layering and the removal of `params`. Tasks 01 to 18 are done. |
 
 ## Task Order
 
@@ -52,6 +52,15 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 16 | [Fairness audit](tasks/16-fairness-audit.md) | `feature/fairness-audit` | 14 | API, App | Done |
 | 17 | [Agent security verification](tasks/17-agent-security-verification.md) | `feature/agent-security-verification` | 10, 15 | API, Agent | Done |
 | 18 | [README and demo](tasks/18-readme-and-demo.md) | `feature/readme-and-demo` | all | Docs | Done |
+| 19 | [Configurable settings and rate limits](tasks/19-configurable-settings-and-rate-limits.md) | `feature/configurable-settings` | 18 | Infra, Docs | To do |
+| 20 | [Re-application after rejection](tasks/20-reapply-after-rejection.md) | `feature/reapply-after-rejection` | 18 | API, App | To do |
+| 21 | [Assessment in the application drawer](tasks/21-assessment-in-application-drawer.md) | `feature/assessment-in-drawer` | 18 | API, App | To do |
+| 22 | [Undo shortlist](tasks/22-undo-shortlist.md) | `feature/undo-shortlist` | 21 | API, App | To do |
+| 23 | [Recruiter dashboard](tasks/23-recruiter-dashboard.md) | `feature/recruiter-dashboard` | 18 | API, App | To do |
+| 24 | [Browser tab icon](tasks/24-browser-tab-icon.md) | `feature/browser-tab-icon` | 18 | App | To do |
+| 25 | [Header alignment](tasks/25-header-alignment.md) | `feature/header-alignment` | 18 | App | To do |
+| 26 | [Identity provider layering and Common libraries](tasks/26-identity-provider-layering.md) | `feature/idp-layering` | 18 | IdP, API | To do |
+| 27 | [Remove `params` from the code](tasks/27-remove-params.md) | `feature/remove-params` | 18 | API | To do |
 
 ## Dependency Graph
 
@@ -77,6 +86,15 @@ flowchart LR
     t15 --> t17
     t16 --> t18["18 readme-and-demo"]
     t17 --> t18
+    t18 --> t19["19 configurable-settings"]
+    t18 --> t20["20 reapply-after-rejection"]
+    t18 --> t21["21 assessment-in-drawer"]
+    t21 --> t22["22 undo-shortlist"]
+    t18 --> t23["23 recruiter-dashboard"]
+    t18 --> t24["24 browser-tab-icon"]
+    t18 --> t25["25 header-alignment"]
+    t18 --> t26["26 idp-layering"]
+    t18 --> t27["27 remove-params"]
 ```
 
 ### Parallel Work
@@ -88,6 +106,7 @@ Tasks that share no dependency path can run in parallel on separate branches:
 | 01 | 02, 03 |
 | 03 + 02 | 04, 05 |
 | 14 | 15, 16 |
+| 18 | 19, 20, 21, 23, 24, 25, 26, 27 (22 after 21) |
 
 Task 13 can start in parallel with 12 once the HTTP contract of the agent endpoints ([`contracts/agent-tools.md`](contracts/agent-tools.md)) is merged or agreed. Task 13 then tests against a fake API.
 
