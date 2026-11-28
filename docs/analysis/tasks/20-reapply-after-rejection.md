@@ -36,11 +36,11 @@ Today one application per CV and posting is allowed: the table has `UQ_Applicati
 8. arc42 5.2.5 (endpoint and the new rule), 8.1 if a sentence mentions it, 8.4.4 or 8 table row "Mass anonymous applications" and R12 in 11, glossary if needed, the demo text on duplicate applications ([`docs/demo.md`](../../demo.md)).
 
 ## Acceptance Criteria
-- [ ] A second application with the same CV and posting is refused while the first is active (`409 application.already_submitted`).
-- [ ] After the first one is `Rejected`, the same CV can apply again and the pipeline shows both applications.
-- [ ] Two simultaneous requests still give one `201` and the rest `409`.
-- [ ] The CV list of the apply page disables used CVs before sending.
-- [ ] The new ADR exists and arc42 matches the code.
+- [x] A second application with the same CV and posting is refused while the first is active (`409 application.already_submitted`).
+- [x] After the first one is `Rejected`, the same CV can apply again and the pipeline shows both applications.
+- [x] Two simultaneous requests still give one `201` and the rest `409`.
+- [x] The CV list of the apply page disables used CVs before sending.
+- [x] The new ADR exists and arc42 matches the code.
 
 ## Tests
 - Domain/service: new application allowed after rejection, refused while `New`, `Assessed`, `Shortlisted`, `Interviewed` or `Offer`.
