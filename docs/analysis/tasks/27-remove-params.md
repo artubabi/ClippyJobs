@@ -37,11 +37,11 @@ A search for `params` in `ClippyJobsApi/` finds these usages (line numbers drift
 5. Docs: the rule is already in arc42 2.4. Check the code conventions mentioned in task files and in [`CLAUDE.md`](../../../CLAUDE.md) only link to 2.4 and do not repeat it.
 
 ## Acceptance Criteria
-- [ ] `grep -rnw params ClippyJobsApi --include=*.cs` finds no parameter modifier.
-- [ ] All callers compile and pass collection expressions.
-- [ ] The new source-scan test fails when a `params` parameter is added and passes on the code base.
-- [ ] No behaviour change: the full test suite passes without changed expectations (the theory data of the changed tests are equivalent).
-- [ ] Command-line argument handling is unchanged.
+- [x] `grep -rnw params ClippyJobsApi --include=*.cs` finds no parameter modifier.
+- [x] All callers compile and pass collection expressions.
+- [x] The new source-scan test fails when a `params` parameter is added and passes on the code base.
+- [x] No behaviour change: the full test suite passes without changed expectations (the theory data of the changed tests are equivalent).
+- [x] Command-line argument handling is unchanged.
 
 ## Tests
 - The source-scan test of step 4 (first red on a branch that still has `params`, then green).
