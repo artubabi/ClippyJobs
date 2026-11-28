@@ -19,6 +19,23 @@ public class ArchitectureTests
         Assert.DoesNotContain(references, r => r!.Contains("EntityFramework", StringComparison.Ordinal) || r.Contains("OpenIddict", StringComparison.Ordinal) || r.Contains("AspNetCore", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("ClippyJobs.IdentityProvider.Domain")]
+    [InlineData("ClippyJobs.IdentityProvider.Application")]
+    [InlineData("ClippyJobs.IdentityProvider.Infrastructure")]
+    [InlineData("ClippyJobs.IdentityProvider.Api")]
+    public void No_identity_provider_project_references_core(string project)
+    {
+        var csproj = Path.Combine(FindApiRoot(), "src", project, $"{project}.csproj");
+
+        var references = XDocument.Load(csproj)
+            .Descendants("ProjectReference")
+            .Select(e => (string?)e.Attribute("Include"))
+            .ToList();
+
+        Assert.DoesNotContain(references, r => r!.Contains("ClippyJobs.Core.", StringComparison.Ordinal));
+    }
+
     private static string FindApiRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

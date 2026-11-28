@@ -88,6 +88,7 @@ flowchart BT
     idomain --> abstractions
     iapp --> idomain
     iinfra --> iapp
+    ihost --> iapp
     ihost --> iinfra
     ihost --> common
 ```

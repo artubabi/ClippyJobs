@@ -3,6 +3,7 @@ using ClippyJobs.IdentityProvider.Api;
 using ClippyJobs.IdentityProvider.Application.Tokens;
 using ClippyJobs.IdentityProvider.Domain.Users;
 using ClippyJobs.IdentityProvider.Infrastructure.Security;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -70,8 +71,8 @@ public class ClaimsAndCliTests
     {
         var output = Run(["hash", "S3cret!"]);
 
-        var verification = new IdentityPasswordHasher().Verify(output.Trim(), "S3cret!");
-        Assert.True(verification);
+        var verification = new PasswordHasher<object>().VerifyHashedPassword(new object(), output.Trim(), "S3cret!");
+        Assert.Equal(PasswordVerificationResult.Success, verification);
     }
 
     [Fact]
