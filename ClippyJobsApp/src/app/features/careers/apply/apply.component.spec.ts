@@ -35,9 +35,10 @@ describe('ApplyComponent', () => {
 
   async function loadPage() {
     controller.expectOne('/api/public/job-postings/p-1').flush(testPublicPosting());
-    controller
-      .expectOne('/api/public/cvs')
-      .flush([{ cvName: 'backend-strong-01' }, { cvName: 'backend-weak-01' }]);
+    controller.expectOne('/api/public/cvs?jobPostingId=p-1').flush([
+      { cvName: 'backend-strong-01', alreadyApplied: false },
+      { cvName: 'backend-weak-01', alreadyApplied: false },
+    ]);
     await fixture.whenStable();
   }
 
@@ -60,11 +61,27 @@ describe('ApplyComponent', () => {
     return element.querySelector('[role="alert"]')?.textContent?.replace(/\s+/g, ' ').trim();
   }
 
+  it('disables the CVs already used for the posting and labels them', async () => {
+    controller.expectOne('/api/public/job-postings/p-1').flush(testPublicPosting());
+    controller.expectOne('/api/public/cvs?jobPostingId=p-1').flush([
+      { cvName: 'backend-strong-01', alreadyApplied: true },
+      { cvName: 'backend-weak-01', alreadyApplied: false },
+    ]);
+    await fixture.whenStable();
+
+    const options = Array.from(select().querySelectorAll('option')).slice(1);
+    expect(options.map((option) => option.disabled)).toEqual([true, false]);
+    expect(options[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'backend-strong-01 (Already applied)',
+    );
+    expect(options[1].textContent?.trim()).toBe('backend-weak-01');
+  });
+
   it('shows a loading message first', () => {
     expect(element.querySelector('.loading')?.textContent).toBe('Loading position…');
 
     controller.expectOne('/api/public/job-postings/p-1').flush(testPublicPosting());
-    controller.expectOne('/api/public/cvs').flush([]);
+    controller.expectOne('/api/public/cvs?jobPostingId=p-1').flush([]);
   });
 
   it('says the position is not available when it does not exist, without a retry', async () => {
@@ -72,7 +89,7 @@ describe('ApplyComponent', () => {
       .expectOne('/api/public/job-postings/p-1')
       .flush({ code: 'job_posting.not_found' }, { status: 404, statusText: 'Not Found' });
     await fixture.whenStable();
-    controller.match('/api/public/cvs');
+    controller.match('/api/public/cvs?jobPostingId=p-1');
 
     expect(element.querySelector('h1')?.textContent).toContain('not available');
     expect(element.querySelector('.load-failed')).toBeNull();
@@ -148,7 +165,7 @@ describe('ApplyComponent', () => {
     [
       409,
       'application.already_submitted',
-      'You have already applied for this position with this CV. Choose another CV or another position.',
+      'You have already applied for this position with this CV. Choose another CV, or wait until the earlier application is decided.',
     ],
     [429, 'rate_limit.exceeded', 'Too many requests. Please try again later.'],
     [404, 'job_posting.not_found', 'This posting does not exist.'],
@@ -221,7 +238,7 @@ describe('ApplyComponent', () => {
       .flush({}, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 
-    controller.match('/api/public/cvs');
+    controller.match('/api/public/cvs?jobPostingId=p-1');
 
     expect(element.textContent).toContain('The CVs could not be loaded.');
     expect(element.querySelector('form')).toBeNull();

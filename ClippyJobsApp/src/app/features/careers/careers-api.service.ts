@@ -23,8 +23,11 @@ export class CareersApiService {
     return this.http.get<PublicPosting>(`${PUBLIC_URL}/job-postings/${id}`, this.options());
   }
 
-  listCvs() {
-    return this.http.get<CvOption[]>(`${PUBLIC_URL}/cvs`, this.options());
+  listCvs(postingId: string) {
+    return this.http.get<CvOption[]>(`${PUBLIC_URL}/cvs`, {
+      ...this.options(),
+      params: { jobPostingId: postingId },
+    });
   }
 
   apply(postingId: string, cvName: string) {

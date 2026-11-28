@@ -63,7 +63,7 @@ describe('routes', () => {
 
     const controller = TestBed.inject(HttpTestingController);
     controller.expectOne('/api/public/job-postings/abc-123');
-    controller.expectOne('/api/public/cvs');
+    controller.expectOne('/api/public/cvs?jobPostingId=abc-123');
     expect((harness.routeNativeElement as HTMLElement).querySelector('app-apply')).not.toBeNull();
   });
 

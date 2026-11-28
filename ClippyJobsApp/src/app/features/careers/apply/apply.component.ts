@@ -91,7 +91,7 @@ export class ApplyComponent {
   }
 
   private load(id: string) {
-    return forkJoin([this.api.getPosting(id), this.api.listCvs()]).pipe(
+    return forkJoin([this.api.getPosting(id), this.api.listCvs(id)]).pipe(
       catchError((error: unknown) => {
         if (error instanceof ApiError && error.status === 404) {
           this.notAvailable.set(true);

@@ -47,10 +47,10 @@ describe('CareersApiService', () => {
     request.flush({});
   });
 
-  it('lists the CV names', () => {
-    service.listCvs().subscribe();
+  it('lists the CVs with the posting id so used CVs are flagged', () => {
+    service.listCvs('p-1').subscribe();
 
-    const request = controller.expectOne('/api/public/cvs');
+    const request = controller.expectOne('/api/public/cvs?jobPostingId=p-1');
     expect(request.request.method).toBe('GET');
     request.flush([]);
   });
@@ -67,7 +67,7 @@ describe('CareersApiService', () => {
   it('never sends an authorization header to the public endpoints, even when signed in', () => {
     service.listPostings().subscribe();
     service.getPosting('p-1').subscribe();
-    service.listCvs().subscribe();
+    service.listCvs('p-1').subscribe();
     service.apply('p-1', 'a').subscribe();
 
     for (const request of controller.match(() => true)) {

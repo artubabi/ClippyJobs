@@ -16,7 +16,12 @@
         >
           <option value="" disabled>{{ 'careers.apply.cvPlaceholder' | transloco }}</option>
           @for (cv of cvs(); track cv.cvName) {
-            <option [value]="cv.cvName">{{ cv.cvName }}</option>
+            <option [value]="cv.cvName" [disabled]="cv.alreadyApplied">
+              {{ cv.cvName }}
+              @if (cv.alreadyApplied) {
+                ({{ 'careers.apply.alreadyApplied' | transloco }})
+              }
+            </option>
           }
         </select>
         <p id="cv-hint" class="hint">{{ 'careers.apply.cvHint' | transloco }}</p>
