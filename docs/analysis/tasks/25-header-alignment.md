@@ -32,11 +32,13 @@ Both headers are flex rows with `align-items: center`:
 6. **Docs.** 5.5 only if the structure of the header changes (a sentence on how the baseline is shared). Otherwise nothing to update.
 
 ## Acceptance Criteria
-- [ ] "ClippyJobs" and "Recruiter panel" share one text baseline on the recruiter panel at desktop and phone width.
-- [ ] "ClippyJobs" and "Open positions" share one text baseline on the careers portal at desktop and phone width.
-- [ ] The language switcher and the sign-out button stay aligned with the row.
-- [ ] The paperclip keeps its size and angle.
-- [ ] Both languages (English and Polish) look right.
+- [x] "ClippyJobs" and "Recruiter panel" share one text baseline on the recruiter panel at desktop and phone width.
+- [x] "ClippyJobs" and "Open positions" share one text baseline on the careers portal at desktop and phone width.
+- [x] The language switcher and the sign-out button stay aligned with the row.
+- [x] The paperclip keeps its size and angle.
+- [x] Both languages (English and Polish) look right.
+
+Verified in headless Chromium only (Playwright's build, over the DevTools protocol) against the running stack at 1280 and 390 px wide, signed in for the recruiter panel, in English and Polish: the first-line baselines of "ClippyJobs" and the neighbouring text differ by 0 px (before: 2 px at desktop, 10.4 px where the text wrapped at phone width), the switcher and sign-out centres equal the brand's centre on the row, and the paperclip's rendered box and rotation matrix are unchanged. Not verified: Firefox and Safari, which are left for the user to confirm by eye.
 
 ## Tests
 - Component tests for both layouts: the header renders the brand and the text in one baseline group (assert the structure and the classes the fix relies on, since jsdom cannot measure layout).
