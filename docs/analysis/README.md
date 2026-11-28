@@ -36,7 +36,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Undo shortlist | `JobApplication.Unshortlist()` back to `Assessed` or `New`, `POST /applications/{id}/unshortlist` with an optional audited reason, `hasAssessment` in the pipeline list and detail, "Back to assessed"/"Back to new" with a dialog and the "Assessed by agent" badge in the app ([arc42 8.1](../arc42/08-crosscutting-concepts.md#candidate-pipeline), [5.2.6](../arc42/05-building-block-view.md#526-pipeline-api)) (task 22) |
 | Recruiter dashboard | `GET /dashboard` (`DashboardQueryService`, `DashboardReader`), the daily budget rule extracted into `DailyBudgetService`, the agent status relay `IAgentClient.GetStatusAsync` (agent `GET /health`, 2 s, no retry) behind `AgentStatusService` and `GET /agent-status`, the dashboard page at `/recruiter` and the agent status chip on the screening panel, which rechecks every 30 s and disables Start when the agent cannot screen ([arc42 5.2.11](../arc42/05-building-block-view.md#5211-dashboard-api), [5.5](../arc42/05-building-block-view.md#dashboard-ui)) (task 23) |
 | Browser tab icon | The brand paperclip as tab, bookmark and home-screen icon, linked from `index.html` ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 24) |
-| Missing | Task 25 (improvement after the first demo): the header alignment. Tasks 01 to 24, 26 and 27 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
+| Header alignment | The brand name defines the brand's baseline, and both shell headers align their text to it ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 25) |
+| Missing | Nothing. Tasks 01 to 27 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
 
 ## Task Order
 
@@ -66,7 +67,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 22 | [Undo shortlist](tasks/22-undo-shortlist.md) | `feature/undo-shortlist` | 21 | API, App | Done |
 | 23 | [Recruiter dashboard](tasks/23-recruiter-dashboard.md) | `feature/recruiter-dashboard` | 18 | API, App | Done |
 | 24 | [Browser tab icon](tasks/24-browser-tab-icon.md) | `feature/browser-tab-icon` | 18 | App | Done |
-| 25 | [Header alignment](tasks/25-header-alignment.md) | `feature/header-alignment` | 18 | App | To do |
+| 25 | [Header alignment](tasks/25-header-alignment.md) | `feature/header-alignment` | 18 | App | Done |
 | 26 | [Identity provider layering and Common libraries](tasks/26-identity-provider-layering.md) | `feature/idp-layering` | 18 | IdP, API | Done |
 | 27 | [Remove `params` from the code](tasks/27-remove-params.md) | `feature/remove-params` | 18 | API | Done |
 

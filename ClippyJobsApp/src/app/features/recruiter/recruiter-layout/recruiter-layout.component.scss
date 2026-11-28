@@ -2,17 +2,27 @@
   display: block;
 }
 
+// The brand and the title share the text baseline; the controls are centred on the row.
 .header {
   display: flex;
-  align-items: center;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
   padding: var(--space-4) var(--space-8);
   border-bottom: 1px solid var(--color-line);
 }
 
 .title {
-  flex: 1;
+  // auto basis: the row breaks at the title's full width, so the controls wrap before the title does.
+  flex: 1 1 auto;
   color: var(--color-ink-muted);
+}
+
+.actions {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  gap: var(--space-4);
 }
 
 .sign-out {

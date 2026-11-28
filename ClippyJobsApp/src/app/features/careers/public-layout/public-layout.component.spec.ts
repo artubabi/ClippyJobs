@@ -31,4 +31,27 @@ describe('PublicLayoutComponent', () => {
 
     expect(element.querySelector('nav')?.textContent).toContain('Otwarte stanowiska');
   });
+
+  // jsdom cannot measure layout, so the test checks the structure and styles the shared baseline relies on.
+  it('aligns the brand and the open positions link on one text baseline and centres the language switcher', async () => {
+    const { element } = await render();
+
+    const header = element.querySelector('header')!;
+    expect(getComputedStyle(header).alignItems).toBe('baseline');
+    expect(getComputedStyle(header).flexWrap).toBe('wrap');
+    expect(Array.from(header.children).map((child) => child.tagName.toLowerCase())).toEqual([
+      'app-brand',
+      'nav',
+      'app-language-switcher',
+    ]);
+    // The nav takes part in the baseline group: its own alignment, or the row's when it has none.
+    const navAlignSelf = getComputedStyle(header.querySelector('nav')!).alignSelf;
+    const navAlignment = ['', 'auto', 'normal'].includes(navAlignSelf)
+      ? getComputedStyle(header).alignItems
+      : navAlignSelf;
+    expect(navAlignment).toBe('baseline');
+    expect(getComputedStyle(header.querySelector('app-language-switcher')!).alignSelf).toBe(
+      'center',
+    );
+  });
 });

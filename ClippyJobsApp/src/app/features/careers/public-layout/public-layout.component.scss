@@ -2,16 +2,21 @@
   display: block;
 }
 
+// The brand and the navigation share the text baseline; the language switcher is centred on the row.
 .header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-2) var(--space-8);
   padding: var(--space-4) var(--space-8);
 }
 
 nav {
   flex: 1;
+}
+
+app-language-switcher {
+  align-self: center;
 }
 
 nav a {
