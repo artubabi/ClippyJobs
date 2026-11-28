@@ -1,9 +1,9 @@
 using ClippyJobs.Core.Application;
 using ClippyJobs.Core.Application.Candidates;
 using ClippyJobs.Core.Domain.Candidates;
-using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Infrastructure;
-using ClippyJobs.Hosting;
+using ClippyJobs.Common;
 using ClippyJobs.SyntheticData.Catalogue;
 using ClippyJobs.SyntheticData.Pdf;
 using ClippyJobs.SyntheticData.Seeding;
@@ -164,7 +164,7 @@ public class CvRegistrationTests : IClassFixture<SqlServerFixture>
         await using var scope = provider.CreateAsyncScope();
         var service = scope.ServiceProvider.GetRequiredService<CvRegistrationService>();
 
-        var exception = await Assert.ThrowsAsync<Core.Domain.Exceptions.FriendlyException>(() => service.RegisterAsync("rejected-cv", [1, 2, 3], CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<Common.Abstractions.Exceptions.FriendlyException>(() => service.RegisterAsync("rejected-cv", [1, 2, 3], CancellationToken.None));
 
         Assert.Equal("cv.invalid_pdf", exception.Code);
         Assert.Empty(Query("SELECT 1 FROM dbo.Candidates WHERE CvName = 'rejected-cv'", reader => reader.GetInt32(0)));
@@ -219,7 +219,7 @@ public class CvRegistrationTests : IClassFixture<SqlServerFixture>
         var outcomes = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => RegisterAsync()));
 
         Assert.Single(outcomes, outcome => outcome is null);
-        Assert.All(outcomes.OfType<Exception>(), outcome => Assert.Equal("cv.name_taken", Assert.IsType<Core.Domain.Exceptions.ConflictException>(outcome).Code));
+        Assert.All(outcomes.OfType<Exception>(), outcome => Assert.Equal("cv.name_taken", Assert.IsType<Common.Abstractions.Exceptions.ConflictException>(outcome).Code));
         Assert.Equal(1, Query("SELECT COUNT(*) FROM dbo.Candidates WHERE CvName = 'concurrent-cv'", reader => reader.GetInt32(0)).Single());
     }
 
@@ -232,7 +232,7 @@ public class CvRegistrationTests : IClassFixture<SqlServerFixture>
         var service = scope.ServiceProvider.GetRequiredService<CvRegistrationService>();
         await service.RegisterAsync("dup-cv", pdf, CancellationToken.None);
 
-        var exception = await Assert.ThrowsAsync<Core.Domain.Exceptions.ConflictException>(() => service.RegisterAsync("dup-cv", pdf, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<Common.Abstractions.Exceptions.ConflictException>(() => service.RegisterAsync("dup-cv", pdf, CancellationToken.None));
 
         Assert.Equal("cv.name_taken", exception.Code);
     }

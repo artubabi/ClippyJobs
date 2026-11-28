@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
-using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Domain.Applications;
-using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
 using Microsoft.Extensions.Options;

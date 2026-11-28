@@ -70,13 +70,13 @@ The conventions that are not met are in [2.4](../../arc42/02-architecture-constr
 12. `docs/analysis`: the repository layout and baseline rows of the README (`ClippyJobs.Hosting`, `IdentityProvider.Infrastructure # + .Domain / .Application when needed`), the sentence in [task 06](06-identity-provider-auth.md) that describes Api + Infrastructure as the IdP structure, and the links to `ClippyJobs.Hosting/...` in [task 03](03-logging-error-handling.md) and [task 19](19-configurable-settings-and-rate-limits.md).
 
 ## Acceptance Criteria
-- [ ] `IdentityProvider.Domain`, `.Application`, `.Infrastructure` and `.Api` exist with the dependency direction of arc42 5.4, and neither Domain nor Application references EF Core or OpenIddict.
-- [ ] Users are accessed through `IUserRepository` and saved through `IUnitOfWork`. No class outside Infrastructure uses `IdpDbContext`.
-- [ ] `TokenEndpoint` depends on Application services only.
-- [ ] `ClippyJobs.Common.Abstractions` has no package references and is the only shared project that Domain and Application layers reference. Core and the IdP both use it, and the IdP does not reference any Core project.
-- [ ] Behaviour is unchanged: the existing IdP integration tests pass without changes to their expectations, the database schema is untouched and `docker compose up --build` still works with the same `.env`.
-- [ ] `ClippyJobs.Hosting` is renamed to `ClippyJobs.Common` with unchanged behaviour, and no reference to the old name remains in code, Dockerfiles, CI or docs.
-- [ ] arc42 (2.4, 5.1, 5.2, 5.4), the ADR list and `docs/analysis` match the code.
+- [x] `IdentityProvider.Domain`, `.Application`, `.Infrastructure` and `.Api` exist with the dependency direction of arc42 5.4, and neither Domain nor Application references EF Core or OpenIddict.
+- [x] Users are accessed through `IUserRepository` and saved through `IUnitOfWork`. No class outside Infrastructure uses `IdpDbContext`.
+- [x] `TokenEndpoint` depends on Application services only.
+- [x] `ClippyJobs.Common.Abstractions` has no package references and is the only shared project that Domain and Application layers reference. Core and the IdP both use it, and the IdP does not reference any Core project.
+- [x] Behaviour is unchanged: the existing IdP integration tests pass without changes to their expectations, the database schema is untouched and `docker compose up --build` still works with the same `.env`.
+- [x] `ClippyJobs.Hosting` is renamed to `ClippyJobs.Common` with unchanged behaviour, and no reference to the old name remains in code, Dockerfiles, CI or docs.
+- [x] arc42 (2.4, 5.1, 5.2, 5.4), the ADR list and `docs/analysis` match the code.
 
 ## Tests
 - Domain (test-first): `User` creation, `ReplaceRoles` (add, remove, keep, duplicates), `ChangePasswordHash`, `VerifyPassword` with a fake hasher.

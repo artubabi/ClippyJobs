@@ -20,7 +20,7 @@ Shared logging, correlation and error-handling infrastructure, reusable by every
 
 ### API
 1. In `Core.Domain`, add `FriendlyException` with `string Code`, `int StatusCode` (default 422) and optional field errors (`IReadOnlyDictionary<string, string[]>` of codes). Add small subclasses for common statuses, e.g. `ConflictException` (409) and `NotFoundException` (404). Unit-test that the code and status are preserved.
-2. Add an `AddClippyJobsSerilog(this IHostApplicationBuilder)` extension in a small shared hosting library `src/ClippyJobs.Hosting` (arc42 5.1, referenced by every host, including the IdP, which must not reference Core):
+2. Add an `AddClippyJobsSerilog(this IHostApplicationBuilder)` extension in a small shared hosting library `src/ClippyJobs.Common` (arc42 5.1, referenced by every host, including the IdP, which must not reference Core):
    - read configuration from the `Serilog` section,
    - console sink and file sink `logs/<application-name>-.log`, `rollingInterval: Day`, `retainedFileCountLimit: 30` (declared in the host's `appsettings.json`, including an output template that prints `CorrelationId`),
    - enrichers: `FromLogContext`, application name, machine name,

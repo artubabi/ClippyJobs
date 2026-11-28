@@ -1,4 +1,4 @@
-using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Common.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClippyJobs.Core.Infrastructure.Persistence;

@@ -1,7 +1,7 @@
 using ClippyJobs.Core.Application.Applications;
 using ClippyJobs.Core.Application.JobPostings;
 using ClippyJobs.Core.Domain.Applications;
-using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.SyntheticData.Postings;
 using Microsoft.Extensions.Logging;

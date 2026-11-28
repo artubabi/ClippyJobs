@@ -1,7 +1,7 @@
 using System.Globalization;
-using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Domain.Auditing;
-using ClippyJobs.Hosting.Correlation;
+using ClippyJobs.Common.Correlation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;

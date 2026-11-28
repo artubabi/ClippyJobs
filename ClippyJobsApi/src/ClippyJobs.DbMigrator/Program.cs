@@ -1,7 +1,7 @@
 using ClippyJobs.Core.Application;
 using ClippyJobs.Core.Infrastructure;
 using ClippyJobs.DbMigrator;
-using ClippyJobs.Hosting;
+using ClippyJobs.Common;
 using ClippyJobs.SyntheticData;
 using ClippyJobs.SyntheticData.Seeding;
 using Microsoft.Extensions.Configuration;

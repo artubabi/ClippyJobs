@@ -17,7 +17,7 @@ Every setting that can be tuned is visible in `.env.example`, and the rate limit
 - Out: changing the code defaults of any limit, new limits, a UI for settings.
 
 ## Background
-The API already reads `RateLimiting:<Policy>:*` and `CvLimits:*`, and the audit host reads `FairnessAudit:*` ([`RateLimitingExtensions.cs`](../../../ClippyJobsApi/src/ClippyJobs.Hosting/RateLimiting/RateLimitingExtensions.cs)). Compose does not pass them on, and `.env.example` lists the other optional settings only as a sentence. A user does not learn that they exist.
+The API already reads `RateLimiting:<Policy>:*` and `CvLimits:*`, and the audit host reads `FairnessAudit:*` ([`RateLimitingExtensions.cs`](../../../ClippyJobsApi/src/ClippyJobs.Common/RateLimiting/RateLimitingExtensions.cs)). Compose does not pass them on, and `.env.example` lists the other optional settings only as a sentence. A user does not learn that they exist.
 
 ## Recipe
 1. **Compose.** Map new `.env` variables to the configuration keys, each with a `${VAR:-default}` fallback (the .NET binder rejects an empty number, so never pass an empty value):

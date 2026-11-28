@@ -1,6 +1,6 @@
 using ClippyJobs.Core.Application.Screening;
 using ClippyJobs.Core.Domain.Applications;
-using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Domain.Screening;
 using Microsoft.Extensions.DependencyInjection;

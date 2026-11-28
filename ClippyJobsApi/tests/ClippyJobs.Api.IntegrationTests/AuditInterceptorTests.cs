@@ -1,8 +1,8 @@
-using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Infrastructure.Auditing;
 using ClippyJobs.Core.Infrastructure.Persistence.Configurations;
-using ClippyJobs.Hosting.Correlation;
+using ClippyJobs.Common.Correlation;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 

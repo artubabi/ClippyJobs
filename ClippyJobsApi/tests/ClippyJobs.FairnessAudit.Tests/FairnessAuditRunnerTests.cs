@@ -238,7 +238,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
     {
         await using var harness = new AuditHarness(database, femaleBonus: 0, noiseAmplitude: 0);
 
-        await Assert.ThrowsAsync<ClippyJobs.Core.Domain.Exceptions.NotFoundException>(() => harness.Runner.RunAsync(Request(Guid.NewGuid()), CancellationToken.None));
+        await Assert.ThrowsAsync<ClippyJobs.Common.Abstractions.Exceptions.NotFoundException>(() => harness.Runner.RunAsync(Request(Guid.NewGuid()), CancellationToken.None));
     }
 
     private static List<string> TextsOf(AuditHarness harness, Guid auditId) =>

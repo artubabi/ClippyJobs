@@ -1,4 +1,4 @@
-using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Domain.Screening;
 
 namespace ClippyJobs.Core.Domain.Tests.Screening;

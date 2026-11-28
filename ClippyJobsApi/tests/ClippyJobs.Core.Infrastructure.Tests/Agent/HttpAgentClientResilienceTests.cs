@@ -2,7 +2,7 @@ using System.Net;
 using ClippyJobs.Core.Domain.Screening;
 using ClippyJobs.Core.Infrastructure;
 using ClippyJobs.Core.Infrastructure.Agent;
-using ClippyJobs.Hosting.Correlation;
+using ClippyJobs.Common.Correlation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;

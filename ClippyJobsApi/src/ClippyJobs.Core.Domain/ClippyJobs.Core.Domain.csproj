@@ -4,4 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\ClippyJobs.Common.Abstractions\ClippyJobs.Common.Abstractions.csproj" />
+  </ItemGroup>
+
 </Project>

@@ -3,7 +3,7 @@ using ClippyJobs.SyntheticData.Seeding;
 using ClippyJobs.TestSupport;
 using ClippyJobs.Core.Infrastructure;
 using ClippyJobs.Core.Application;
-using ClippyJobs.Hosting;
+using ClippyJobs.Common;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

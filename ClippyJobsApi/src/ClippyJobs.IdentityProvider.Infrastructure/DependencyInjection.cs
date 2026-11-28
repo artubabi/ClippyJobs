@@ -1,8 +1,11 @@
+using ClippyJobs.Common.Abstractions;
+using ClippyJobs.IdentityProvider.Application.Tokens;
+using ClippyJobs.IdentityProvider.Domain.Clients;
+using ClippyJobs.IdentityProvider.Domain.Users;
+using ClippyJobs.IdentityProvider.Infrastructure.Clients;
 using ClippyJobs.IdentityProvider.Infrastructure.Persistence;
 using ClippyJobs.IdentityProvider.Infrastructure.Provisioning;
-using ClippyJobs.IdentityProvider.Infrastructure.Tokens;
-using ClippyJobs.IdentityProvider.Infrastructure.Users;
-using Microsoft.AspNetCore.Identity;
+using ClippyJobs.IdentityProvider.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,12 +22,12 @@ public static class DependencyInjection
         services.AddDbContext<IdpDbContext>(options => options
             .UseSqlServer(configuration.GetConnectionString("Idp"))
             .UseOpenIddict());
+        services.AddOpenIddict().AddCore(core => core.UseEntityFrameworkCore().UseDbContext<IdpDbContext>());
 
-        services.AddSingleton<IPasswordHasher<IdpUser>, PasswordHasher<IdpUser>>();
-        services.AddScoped<UserCredentialValidator>();
-        services.AddSingleton<TokenClaimsFactory>();
-        services.AddScoped<ClientRoles>();
-        services.AddScoped<IdentityProvisioner>();
+        services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<IdpDbContext>());
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IClientDirectory, OpenIddictClientDirectory>();
+        services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddHostedService<ProvisioningHostedService>();
 
         return services;

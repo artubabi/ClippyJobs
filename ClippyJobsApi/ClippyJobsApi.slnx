@@ -6,16 +6,22 @@
     <Project Path="src/ClippyJobs.Core.Infrastructure/ClippyJobs.Core.Infrastructure.csproj" />
     <Project Path="src/ClippyJobs.DbMigrator/ClippyJobs.DbMigrator.csproj" />
     <Project Path="src/ClippyJobs.FairnessAudit/ClippyJobs.FairnessAudit.csproj" />
-    <Project Path="src/ClippyJobs.Hosting/ClippyJobs.Hosting.csproj" />
+    <Project Path="src/ClippyJobs.Common.Abstractions/ClippyJobs.Common.Abstractions.csproj" />
+    <Project Path="src/ClippyJobs.Common/ClippyJobs.Common.csproj" />
     <Project Path="src/ClippyJobs.SyntheticData/ClippyJobs.SyntheticData.csproj" />
     <Project Path="src/ClippyJobs.IdentityProvider.Api/ClippyJobs.IdentityProvider.Api.csproj" />
+    <Project Path="src/ClippyJobs.IdentityProvider.Domain/ClippyJobs.IdentityProvider.Domain.csproj" />
+    <Project Path="src/ClippyJobs.IdentityProvider.Application/ClippyJobs.IdentityProvider.Application.csproj" />
     <Project Path="src/ClippyJobs.IdentityProvider.Infrastructure/ClippyJobs.IdentityProvider.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ClippyJobs.Api.IntegrationTests/ClippyJobs.Api.IntegrationTests.csproj" />
     <Project Path="tests/ClippyJobs.Core.Application.Tests/ClippyJobs.Core.Application.Tests.csproj" />
     <Project Path="tests/ClippyJobs.FairnessAudit.Tests/ClippyJobs.FairnessAudit.Tests.csproj" />
-    <Project Path="tests/ClippyJobs.Hosting.Tests/ClippyJobs.Hosting.Tests.csproj" />
+    <Project Path="tests/ClippyJobs.Common.Abstractions.Tests/ClippyJobs.Common.Abstractions.Tests.csproj" />
+    <Project Path="tests/ClippyJobs.Common.Tests/ClippyJobs.Common.Tests.csproj" />
+    <Project Path="tests/ClippyJobs.IdentityProvider.Domain.Tests/ClippyJobs.IdentityProvider.Domain.Tests.csproj" />
+    <Project Path="tests/ClippyJobs.IdentityProvider.Application.Tests/ClippyJobs.IdentityProvider.Application.Tests.csproj" />
     <Project Path="tests/ClippyJobs.IdentityProvider.Tests/ClippyJobs.IdentityProvider.Tests.csproj" />
     <Project Path="tests/ClippyJobs.SyntheticData.Tests/ClippyJobs.SyntheticData.Tests.csproj" />
     <Project Path="tests/ClippyJobs.TestSupport/ClippyJobs.TestSupport.csproj" />

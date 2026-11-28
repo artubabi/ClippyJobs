@@ -21,7 +21,7 @@ A search for `params` in `ClippyJobsApi/` finds these usages (line numbers drift
 
 | Where | Usage | Change |
 |-------|-------|--------|
-| `ClippyJobs.Hosting/RateLimiting/RateLimitingExtensions.cs` (two methods) | `params RateLimitPolicy[] policies` | `IReadOnlyList<RateLimitPolicy>`. Callers in the `Program.cs` of the API and the IdP pass `[new RateLimitPolicy(...)]`. If task 26 is merged first, the file is in `ClippyJobs.Common`. |
+| `ClippyJobs.Common/RateLimiting/RateLimitingExtensions.cs` (two methods) | `params RateLimitPolicy[] policies` | `IReadOnlyList<RateLimitPolicy>`. Callers in the `Program.cs` of the API and the IdP pass `[new RateLimitPolicy(...)]`. |
 | `ClippyJobs.SyntheticData/Randomness/DeterministicRandom.cs` | `Derive(int seed, params string[] parts)` | `IReadOnlyList<string> parts`, update the call sites (about 10). |
 | `ClippyJobs.DbMigrator/LoggerUpgradeLog.cs` (six methods) and the log in `ClippyJobs.TestSupport/SqlServerFixture.cs` (six methods) | `params object[] args` on the implementation of the DbUp `IUpgradeLog` | Omit the keyword. `params` is not part of a method signature, so the implementations still satisfy the interface, and callers use the interface. Keep `object[] args`. |
 | Tests | `params (string Name, object Value)[] parameters` in `AuditHarness`, `AgentSecurityTests`, `ShortlistEndpointsTests`, `PublicEndpointsTests`, `ScreeningEndpointsTests` | `IReadOnlyList<(string Name, object Value)>`, callers pass `[("@id", id)]`. |

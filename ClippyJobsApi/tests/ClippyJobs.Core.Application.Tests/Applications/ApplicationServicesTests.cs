@@ -1,8 +1,8 @@
 using ClippyJobs.Core.Application.Applications;
-using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Candidates;
-using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Domain.Jobs;
 
 namespace ClippyJobs.Core.Application.Tests.Applications;

@@ -26,7 +26,7 @@ public class ArchitectureTests
     }
 
     [Fact]
-    public void Domain_project_has_no_package_or_project_references()
+    public void Domain_project_references_only_the_common_abstractions()
     {
         var csproj = Path.Combine(FindApiRoot(), "src", "ClippyJobs.Core.Domain", "ClippyJobs.Core.Domain.csproj");
 
@@ -36,7 +36,7 @@ public class ArchitectureTests
             .Select(e => (string?)e.Attribute("Include"))
             .ToList();
 
-        Assert.Empty(references);
+        Assert.Equal(["..\\ClippyJobs.Common.Abstractions\\ClippyJobs.Common.Abstractions.csproj"], references);
     }
 
     private static string FindApiRoot()

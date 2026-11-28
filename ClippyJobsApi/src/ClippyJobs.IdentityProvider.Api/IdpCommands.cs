@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
-using ClippyJobs.IdentityProvider.Infrastructure.Users;
-using Microsoft.AspNetCore.Identity;
+using ClippyJobs.IdentityProvider.Infrastructure.Security;
 
 namespace ClippyJobs.IdentityProvider.Api;
 
@@ -11,7 +10,7 @@ public static class IdpCommands
         switch (args)
         {
             case ["hash", var password]:
-                Console.WriteLine(new PasswordHasher<IdpUser>().HashPassword(new IdpUser("hash", string.Empty, []), password));
+                Console.WriteLine(new IdentityPasswordHasher().Hash(password));
                 return true;
             case ["generate-key"]:
                 using (var rsa = RSA.Create(2048))

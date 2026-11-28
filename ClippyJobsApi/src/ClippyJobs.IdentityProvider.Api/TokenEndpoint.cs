@@ -1,6 +1,6 @@
-using ClippyJobs.IdentityProvider.Infrastructure.Provisioning;
-using ClippyJobs.IdentityProvider.Infrastructure.Tokens;
-using ClippyJobs.IdentityProvider.Infrastructure.Users;
+using ClippyJobs.IdentityProvider.Application.Authentication;
+using ClippyJobs.IdentityProvider.Application.Clients;
+using ClippyJobs.IdentityProvider.Application.Tokens;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using OpenIddict.Abstractions;
@@ -15,30 +15,30 @@ public static class TokenEndpoint
 
     public static async Task<IResult> HandleAsync(
         HttpContext context,
-        UserCredentialValidator credentialValidator,
-        ClientRoles clientRoles,
-        TokenClaimsFactory claimsFactory)
+        UserAuthenticationService authentication,
+        ClientTokenService clients,
+        TokenGrantFactory grantFactory)
     {
         var request = context.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException("The OpenID Connect request cannot be retrieved.");
 
         if (request.IsPasswordGrantType())
         {
-            var user = await credentialValidator.ValidateAsync(request.Username!, request.Password!, context.RequestAborted);
-            return user is null ? InvalidGrant() : SignIn(claimsFactory.ForUser(user));
+            var user = await authentication.AuthenticateAsync(request.Username!, request.Password!, context.RequestAborted);
+            return user is null ? InvalidGrant() : SignIn(grantFactory.ForUser(user));
         }
 
         if (request.IsClientCredentialsGrantType())
         {
-            var roles = await clientRoles.GetAsync(request.ClientId!, context.RequestAborted);
-            return SignIn(claimsFactory.ForClient(request.ClientId!, roles));
+            var roles = await clients.GetRolesAsync(request.ClientId!, context.RequestAborted);
+            return SignIn(grantFactory.ForClient(request.ClientId!, roles));
         }
 
         throw new InvalidOperationException("The specified grant type is not supported.");
     }
 
-    private static IResult SignIn(System.Security.Claims.ClaimsPrincipal principal) =>
-        Results.SignIn(principal, authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+    private static IResult SignIn(TokenGrant grant) =>
+        Results.SignIn(TokenPrincipal.Create(grant), authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
 
     private static IResult InvalidGrant() => Results.Forbid(
         new AuthenticationProperties(new Dictionary<string, string?>

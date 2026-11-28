@@ -6,8 +6,8 @@ using ClippyJobs.Core.Application;
 using ClippyJobs.Core.Application.Screening;
 using ClippyJobs.Core.Infrastructure;
 using ClippyJobs.Core.Infrastructure.Persistence;
-using ClippyJobs.Hosting;
-using ClippyJobs.Hosting.RateLimiting;
+using ClippyJobs.Common;
+using ClippyJobs.Common.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
