@@ -28,7 +28,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Fairness audit | `FairnessAuditRun`, `CounterfactualPair`, `FairnessResult` and `FairnessStatistics` in `Core.Domain`, `CounterfactualGenerator` with the diff checks in `SyntheticData`, the `ClippyJobs.FairnessAudit` console host (compose profile `audit`), report endpoints ([arc42 5.2.10](../arc42/05-building-block-view.md#5210-fairness-audit-api)), audit list and report pages in the app (task 16) |
 | Security verification | Authorisation matrix over all endpoints, injection corpus with attack-free twins, agent scope, canary and log hygiene tests, nginx security headers (CSP without inline scripts), source scans, recorded-response scenarios against the real Claude Code CLI with a fake model, SDK configuration snapshot, opt-in live model test ([arc42 8.5.3](../arc42/08-crosscutting-concepts.md#853-verification), [8.4.6](../arc42/08-crosscutting-concepts.md#846-browser-security-headers)) (task 17) |
 | Documentation | Repository [`README.md`](../../README.md) (setup, URLs, audit, tests), [`scripts/init-env.sh`](../../scripts/init-env.sh) and `.ps1` (generate the secrets of `.env`) and the [demo walkthrough](../demo.md) (task 18) |
-| Missing | Tasks 19 to 23 (improvements after the first demo): configurable settings and rate limits, re-application after rejection, assessment in the application drawer, undo shortlist and the recruiter dashboard. Tasks 01 to 18 are done. |
+| Missing | Tasks 19 to 24 (improvements after the first demo): configurable settings and rate limits, re-application after rejection, assessment in the application drawer, undo shortlist, the recruiter dashboard and the browser tab icon. Tasks 01 to 18 are done. |
 
 ## Task Order
 
@@ -57,6 +57,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 21 | [Assessment in the application drawer](tasks/21-assessment-in-application-drawer.md) | `feature/assessment-in-drawer` | 18 | API, App | To do |
 | 22 | [Undo shortlist](tasks/22-undo-shortlist.md) | `feature/undo-shortlist` | 21 | API, App | To do |
 | 23 | [Recruiter dashboard](tasks/23-recruiter-dashboard.md) | `feature/recruiter-dashboard` | 18 | API, App | To do |
+| 24 | [Browser tab icon](tasks/24-browser-tab-icon.md) | `feature/browser-tab-icon` | 18 | App | To do |
 
 ## Dependency Graph
 
@@ -87,6 +88,7 @@ flowchart LR
     t18 --> t21["21 assessment-in-drawer"]
     t21 --> t22["22 undo-shortlist"]
     t18 --> t23["23 recruiter-dashboard"]
+    t18 --> t24["24 browser-tab-icon"]
 ```
 
 ### Parallel Work
@@ -98,7 +100,7 @@ Tasks that share no dependency path can run in parallel on separate branches:
 | 01 | 02, 03 |
 | 03 + 02 | 04, 05 |
 | 14 | 15, 16 |
-| 18 | 19, 20, 21, 23 (22 after 21) |
+| 18 | 19, 20, 21, 23, 24 (22 after 21) |
 
 Task 13 can start in parallel with 12 once the HTTP contract of the agent endpoints ([`contracts/agent-tools.md`](contracts/agent-tools.md)) is merged or agreed. Task 13 then tests against a fake API.
 
