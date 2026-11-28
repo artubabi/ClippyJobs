@@ -21,7 +21,7 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
 
     private sealed record Seeded(Guid RunId, Guid PostingId, Guid ProposalId, Guid[] ApplicationIds);
 
-    private HttpClient Recruiter() => factory.CreateAuthenticatedClient(PolicyNames.Recruiter);
+    private HttpClient Recruiter() => factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
 
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
@@ -78,7 +78,7 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
         return new Seeded(run.Id, postingId, proposal.Id, [.. applicationIds]);
     }
 
-    private string Scalar(string sql, params (string Name, object Value)[] parameters)
+    private string Scalar(string sql, IReadOnlyList<(string Name, object Value)> parameters)
     {
         using var connection = factory.Database.OpenConnection();
         using var command = new SqlCommand(sql, connection);
@@ -90,7 +90,7 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
         return Convert.ToString(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture)!;
     }
 
-    private string StageOf(Guid applicationId) => Scalar("SELECT Stage FROM dbo.Applications WHERE Id = @id", ("@id", applicationId));
+    private string StageOf(Guid applicationId) => Scalar("SELECT Stage FROM dbo.Applications WHERE Id = @id", [("@id", applicationId)]);
 
     private List<(string Actor, string Action, string? Reason)> Audit(string entityType, Guid id)
     {
@@ -108,7 +108,7 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
         return rows;
     }
 
-    private static async Task<HttpResponseMessage> AcceptAsync(HttpClient client, Guid proposalId, params Guid[] applicationIds) =>
+    private static async Task<HttpResponseMessage> AcceptAsync(HttpClient client, Guid proposalId, IReadOnlyList<Guid> applicationIds) =>
         await client.PostAsJsonAsync($"/shortlist-proposals/{proposalId}/accept", new { applicationIds }, CancellationToken.None);
 
     private static async Task<HttpResponseMessage> DismissAsync(HttpClient client, Guid proposalId, string? reason) =>
@@ -152,12 +152,12 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
         var seeded = await SeedAsync();
         using var recruiter = Recruiter();
 
-        using var response = await AcceptAsync(recruiter, seeded.ProposalId, seeded.ApplicationIds[0], seeded.ApplicationIds[1]);
+        using var response = await AcceptAsync(recruiter, seeded.ProposalId, [seeded.ApplicationIds[0], seeded.ApplicationIds[1]]);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(["Shortlisted", "Shortlisted", "New"], seeded.ApplicationIds.Select(StageOf));
-        Assert.Equal("Accepted", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", ("@id", seeded.ProposalId)));
-        Assert.Equal("0", Scalar("SELECT CAST(WasModified AS INT) FROM dbo.ShortlistProposals WHERE Id = @id", ("@id", seeded.ProposalId)));
+        Assert.Equal("Accepted", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", [("@id", seeded.ProposalId)]));
+        Assert.Equal("0", Scalar("SELECT CAST(WasModified AS INT) FROM dbo.ShortlistProposals WHERE Id = @id", [("@id", seeded.ProposalId)]));
 
         var decision = Audit("ScreeningRun", seeded.RunId).Single(entry => entry.Action.Contains("ShortlistProposal.Status: PendingReview → Accepted", StringComparison.Ordinal));
         Assert.Equal("Recruiter", decision.Actor);
@@ -176,11 +176,11 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
         var seeded = await SeedAsync();
         using var recruiter = Recruiter();
 
-        using var response = await AcceptAsync(recruiter, seeded.ProposalId, seeded.ApplicationIds[1], seeded.ApplicationIds[2]);
+        using var response = await AcceptAsync(recruiter, seeded.ProposalId, [seeded.ApplicationIds[1], seeded.ApplicationIds[2]]);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(["New", "Shortlisted", "Shortlisted"], seeded.ApplicationIds.Select(StageOf));
-        Assert.Equal("1", Scalar("SELECT CAST(WasModified AS INT) FROM dbo.ShortlistProposals WHERE Id = @id", ("@id", seeded.ProposalId)));
+        Assert.Equal("1", Scalar("SELECT CAST(WasModified AS INT) FROM dbo.ShortlistProposals WHERE Id = @id", [("@id", seeded.ProposalId)]));
         Assert.Contains(Audit("ScreeningRun", seeded.RunId), entry => entry.Actor == "Recruiter" && entry.Reason == "modified");
     }
 
@@ -190,9 +190,9 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
         var seeded = await SeedAsync();
         using var recruiter = Recruiter();
 
-        (await AcceptAsync(recruiter, seeded.ProposalId, seeded.ApplicationIds[0])).Dispose();
+        (await AcceptAsync(recruiter, seeded.ProposalId, [seeded.ApplicationIds[0]])).Dispose();
 
-        Assert.Equal("0", Scalar("SELECT COUNT(*) FROM dbo.Applications WHERE JobPostingId = @id AND Stage = 'Rejected'", ("@id", seeded.PostingId)));
+        Assert.Equal("0", Scalar("SELECT COUNT(*) FROM dbo.Applications WHERE JobPostingId = @id AND Stage = 'Rejected'", [("@id", seeded.PostingId)]));
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
     {
         var seeded = await SeedAsync();
         using var recruiter = Recruiter();
-        (await AcceptAsync(recruiter, seeded.ProposalId, seeded.ApplicationIds[0])).Dispose();
+        (await AcceptAsync(recruiter, seeded.ProposalId, [seeded.ApplicationIds[0]])).Dispose();
 
         using var response = await recruiter.GetAsync($"/job-postings/{seeded.PostingId}/applications?stage=Shortlisted", CancellationToken.None);
 
@@ -218,8 +218,8 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.All(seeded.ApplicationIds, applicationId => Assert.Equal("New", StageOf(applicationId)));
-        Assert.Equal("Dismissed", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", ("@id", seeded.ProposalId)));
-        Assert.Equal("Wrong profile.", Scalar("SELECT DecisionReason FROM dbo.ShortlistProposals WHERE Id = @id", ("@id", seeded.ProposalId)));
+        Assert.Equal("Dismissed", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", [("@id", seeded.ProposalId)]));
+        Assert.Equal("Wrong profile.", Scalar("SELECT DecisionReason FROM dbo.ShortlistProposals WHERE Id = @id", [("@id", seeded.ProposalId)]));
         var decision = Audit("ScreeningRun", seeded.RunId).Single(entry => entry.Action.Contains("→ Dismissed", StringComparison.Ordinal));
         Assert.Equal("Recruiter", decision.Actor);
         Assert.Equal("Wrong profile.", decision.Reason);
@@ -237,7 +237,7 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         Assert.Equal("shortlist.reason_required", (await ReadAsync(response)).GetProperty("code").GetString());
-        Assert.Equal("PendingReview", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", ("@id", seeded.ProposalId)));
+        Assert.Equal("PendingReview", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", [("@id", seeded.ProposalId)]));
     }
 
     [Fact]
@@ -245,9 +245,9 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
     {
         var seeded = await SeedAsync();
         using var recruiter = Recruiter();
-        (await AcceptAsync(recruiter, seeded.ProposalId, seeded.ApplicationIds[0])).Dispose();
+        (await AcceptAsync(recruiter, seeded.ProposalId, [seeded.ApplicationIds[0]])).Dispose();
 
-        using var accept = await AcceptAsync(recruiter, seeded.ProposalId, seeded.ApplicationIds[1]);
+        using var accept = await AcceptAsync(recruiter, seeded.ProposalId, [seeded.ApplicationIds[1]]);
         using var dismiss = await DismissAsync(recruiter, seeded.ProposalId, "Too late.");
 
         foreach (var response in new[] { accept, dismiss })
@@ -267,7 +267,7 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
         using var second = Recruiter();
 
         var responses = await Task.WhenAll(
-            AcceptAsync(first, seeded.ProposalId, seeded.ApplicationIds[0]),
+            AcceptAsync(first, seeded.ProposalId, [seeded.ApplicationIds[0]]),
             DismissAsync(second, seeded.ProposalId, "Not now."));
 
         Assert.Equal(1, responses.Count(response => response.StatusCode == HttpStatusCode.NoContent));
@@ -284,12 +284,12 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
         var seeded = await SeedAsync();
         using var recruiter = Recruiter();
 
-        using var response = await AcceptAsync(recruiter, seeded.ProposalId, seeded.ApplicationIds[0], Guid.NewGuid());
+        using var response = await AcceptAsync(recruiter, seeded.ProposalId, [seeded.ApplicationIds[0], Guid.NewGuid()]);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         Assert.Equal("shortlist.selection_invalid", (await ReadAsync(response)).GetProperty("code").GetString());
         Assert.Equal("New", StageOf(seeded.ApplicationIds[0]));
-        Assert.Equal("PendingReview", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", ("@id", seeded.ProposalId)));
+        Assert.Equal("PendingReview", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", [("@id", seeded.ProposalId)]));
     }
 
     [Fact]
@@ -310,14 +310,14 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
         using var recruiter = Recruiter();
         (await recruiter.PostAsJsonAsync($"/applications/{seeded.ApplicationIds[0]}/reject", new { reason = "Withdrawn." }, CancellationToken.None)).Dispose();
 
-        using var response = await AcceptAsync(recruiter, seeded.ProposalId, seeded.ApplicationIds[0], seeded.ApplicationIds[1]);
+        using var response = await AcceptAsync(recruiter, seeded.ProposalId, [seeded.ApplicationIds[0], seeded.ApplicationIds[1]]);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var body = await ReadAsync(response);
         Assert.Equal("pipeline.transition_not_allowed", body.GetProperty("code").GetString());
         Assert.Equal("transition_not_allowed", body.GetProperty("errors").GetProperty("applicationIds[0]")[0].GetString());
         Assert.Equal("New", StageOf(seeded.ApplicationIds[1]));
-        Assert.Equal("PendingReview", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", ("@id", seeded.ProposalId)));
+        Assert.Equal("PendingReview", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", [("@id", seeded.ProposalId)]));
         Assert.DoesNotContain(Audit("ScreeningRun", seeded.RunId), entry => entry.Action.Contains("→ Accepted", StringComparison.Ordinal));
     }
 
@@ -339,20 +339,20 @@ public class ShortlistEndpointsTests(ClippyJobsApiFactory factory)
     public async Task Agent_tokens_and_anonymous_callers_cannot_use_the_review_endpoints()
     {
         var seeded = await SeedAsync();
-        using var agent = factory.CreateAuthenticatedClient(PolicyNames.Agent);
+        using var agent = factory.CreateAuthenticatedClient([PolicyNames.Agent]);
         using var anonymous = factory.CreateClient();
 
         foreach (var client in new[] { agent, anonymous })
         {
             var expected = ReferenceEquals(client, agent) ? HttpStatusCode.Forbidden : HttpStatusCode.Unauthorized;
             using var get = await client.GetAsync($"/shortlist-proposals/{seeded.ProposalId}", CancellationToken.None);
-            using var accept = await AcceptAsync(client, seeded.ProposalId, seeded.ApplicationIds[0]);
+            using var accept = await AcceptAsync(client, seeded.ProposalId, [seeded.ApplicationIds[0]]);
             using var dismiss = await DismissAsync(client, seeded.ProposalId, "No.");
 
             Assert.Equal([expected, expected, expected], [get.StatusCode, accept.StatusCode, dismiss.StatusCode]);
         }
 
-        Assert.Equal("PendingReview", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", ("@id", seeded.ProposalId)));
+        Assert.Equal("PendingReview", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE Id = @id", [("@id", seeded.ProposalId)]));
         Assert.Equal("New", StageOf(seeded.ApplicationIds[0]));
     }
 }

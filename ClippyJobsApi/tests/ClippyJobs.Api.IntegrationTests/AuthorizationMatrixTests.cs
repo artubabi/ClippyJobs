@@ -100,7 +100,7 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
     [Fact]
     public void The_audit_accepts_the_three_allowed_rules()
     {
-        Endpoint Build(string pattern, params object[] metadata)
+        Endpoint Build(string pattern, IReadOnlyList<object> metadata)
         {
             var builder = new RouteEndpointBuilder(_ => Task.CompletedTask, RoutePatternFactory.Parse(pattern), 0);
             foreach (var item in metadata)
@@ -113,9 +113,9 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
 
         var findings = EndpointPolicyAudit.Audit(
         [
-            Build("/health", new AllowAnonymousAttribute()),
-            Build("/x", new AuthorizeAttribute(PolicyNames.Recruiter)),
-            Build("/y", new AuthorizeAttribute(PolicyNames.Agent)),
+            Build("/health", [new AllowAnonymousAttribute()]),
+            Build("/x", [new AuthorizeAttribute(PolicyNames.Recruiter)]),
+            Build("/y", [new AuthorizeAttribute(PolicyNames.Agent)]),
         ]);
 
         Assert.All(findings, finding => Assert.Null(finding.Violation));
@@ -132,8 +132,8 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
     private static IEnumerable<(string Caller, string? Token)> Callers()
     {
         yield return ("anonymous", null);
-        yield return (PolicyNames.Recruiter, TestTokens.Create(PolicyNames.Recruiter));
-        yield return (PolicyNames.Agent, TestTokens.Create(PolicyNames.Agent));
+        yield return (PolicyNames.Recruiter, TestTokens.Create([PolicyNames.Recruiter]));
+        yield return (PolicyNames.Agent, TestTokens.Create([PolicyNames.Agent]));
     }
 
     private static Expect Expectation(EndpointAccess access, string caller) => (access, caller) switch

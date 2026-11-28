@@ -44,7 +44,7 @@ public class CorrelationIdTests(ClippyJobsApiFactory factory)
     [Fact]
     public async Task Is_present_on_error_responses()
     {
-        using var client = factory.CreateAuthenticatedClient();
+        using var client = factory.CreateAuthenticatedClient([]);
 
         using var response = await client.GetAsync("/test/unexpected", CancellationToken.None);
 

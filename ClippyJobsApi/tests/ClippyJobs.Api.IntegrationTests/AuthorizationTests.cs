@@ -24,20 +24,20 @@ public class AuthorizationTests(ClippyJobsApiFactory factory)
     public static TheoryData<string, string?, HttpStatusCode> PolicyMatrix => new()
     {
         { "/me", NoToken, HttpStatusCode.Unauthorized },
-        { "/me", TestTokens.Create(PolicyNames.Recruiter), HttpStatusCode.OK },
-        { "/me", TestTokens.Create(PolicyNames.Agent), HttpStatusCode.Forbidden },
+        { "/me", TestTokens.Create([PolicyNames.Recruiter]), HttpStatusCode.OK },
+        { "/me", TestTokens.Create([PolicyNames.Agent]), HttpStatusCode.Forbidden },
         { "/agent/test", NoToken, HttpStatusCode.Unauthorized },
-        { "/agent/test", TestTokens.Create(PolicyNames.Agent), HttpStatusCode.OK },
-        { "/agent/test", TestTokens.Create(PolicyNames.Recruiter), HttpStatusCode.Forbidden },
+        { "/agent/test", TestTokens.Create([PolicyNames.Agent]), HttpStatusCode.OK },
+        { "/agent/test", TestTokens.Create([PolicyNames.Recruiter]), HttpStatusCode.Forbidden },
         { "/test-recruiter/", NoToken, HttpStatusCode.Unauthorized },
-        { "/test-recruiter/", TestTokens.Create(PolicyNames.Recruiter), HttpStatusCode.OK },
-        { "/test-recruiter/", TestTokens.Create(PolicyNames.Agent), HttpStatusCode.Forbidden },
+        { "/test-recruiter/", TestTokens.Create([PolicyNames.Recruiter]), HttpStatusCode.OK },
+        { "/test-recruiter/", TestTokens.Create([PolicyNames.Agent]), HttpStatusCode.Forbidden },
         { "/public/test", NoToken, HttpStatusCode.OK },
-        { "/public/test", TestTokens.Create(PolicyNames.Agent), HttpStatusCode.OK },
+        { "/public/test", TestTokens.Create([PolicyNames.Agent]), HttpStatusCode.OK },
         { "/", NoToken, HttpStatusCode.OK },
         { "/health", NoToken, HttpStatusCode.OK },
         { "/test-fallback", NoToken, HttpStatusCode.Unauthorized },
-        { "/test-fallback", TestTokens.Create("SomeOtherRole"), HttpStatusCode.OK },
+        { "/test-fallback", TestTokens.Create(["SomeOtherRole"]), HttpStatusCode.OK },
     };
 
     [Theory]
@@ -54,7 +54,7 @@ public class AuthorizationTests(ClippyJobsApiFactory factory)
     [Fact]
     public async Task Me_returns_the_roles_of_the_token()
     {
-        using var client = CreateClient(TestTokens.Create(PolicyNames.Recruiter, "Extra"));
+        using var client = CreateClient(TestTokens.Create([PolicyNames.Recruiter, "Extra"]));
 
         using var response = await client.GetAsync("/me", CancellationToken.None);
 
@@ -78,7 +78,7 @@ public class AuthorizationTests(ClippyJobsApiFactory factory)
     [Fact]
     public async Task Wrong_role_returns_problem_details_with_forbidden_code()
     {
-        using var client = CreateClient(TestTokens.Create(PolicyNames.Agent));
+        using var client = CreateClient(TestTokens.Create([PolicyNames.Agent]));
 
         using var response = await client.GetAsync("/me", CancellationToken.None);
 

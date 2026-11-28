@@ -33,15 +33,15 @@ A search for `params` in `ClippyJobsApi/` finds these usages (line numbers drift
 1. Search again: `grep -rnw params ClippyJobsApi --include=*.cs` (and the Angular and Python parts, which should have none).
 2. Change each usage as in the table. Prefer `IReadOnlyList<T>`. Use `IEnumerable<T>` only where a lazy sequence is a reasonable argument. Do not change a method into a `List<T>` parameter. Call sites use collection expressions (`[a, b]`).
 3. Constructors with primary constructors that used `params` (`FakeRuns(params ScreeningRun[] runs)`) take `IReadOnlyList<ScreeningRun> runs`.
-4. **Enforce the rule.** Add a test to the source-hygiene tests (the pattern of [task 17](17-agent-security-verification.md), `SourceHygieneTests`) that scans `ClippyJobsApi/src` and `ClippyJobsApi/tests` for the word `params` as a parameter modifier (regex `\bparams\s+\S+\[\]`, ignoring `bin`, `obj`, comments and string literals the same way the existing scans do) and fails with the file and line. There is no allow-list: the entry-point `args` arrays do not use the keyword.
+4. **Enforce the rule.** Add a test to the source-hygiene tests (the pattern of [task 17](17-agent-security-verification.md), `SourceHygieneTests`) that scans `ClippyJobsApi/src` and `ClippyJobsApi/tests` for the word `params` as a parameter modifier (regex `\bparams\s+[\w(]`, which also catches tuple-array and `ReadOnlySpan<T>` forms, ignoring `bin`, `obj`, comments and string literals the same way the existing scans do) and fails with the file and line. There is no allow-list: the entry-point `args` arrays do not use the keyword.
 5. Docs: the rule is already in arc42 2.4. Check the code conventions mentioned in task files and in [`CLAUDE.md`](../../../CLAUDE.md) only link to 2.4 and do not repeat it.
 
 ## Acceptance Criteria
-- [ ] `grep -rnw params ClippyJobsApi --include=*.cs` finds no parameter modifier.
-- [ ] All callers compile and pass collection expressions.
-- [ ] The new source-scan test fails when a `params` parameter is added and passes on the code base.
-- [ ] No behaviour change: the full test suite passes without changed expectations (the theory data of the changed tests are equivalent).
-- [ ] Command-line argument handling is unchanged.
+- [x] `grep -rnw params ClippyJobsApi --include=*.cs` finds no parameter modifier.
+- [x] All callers compile and pass collection expressions.
+- [x] The new source-scan test fails when a `params` parameter is added and passes on the code base.
+- [x] No behaviour change: the full test suite passes without changed expectations (the theory data of the changed tests are equivalent).
+- [x] Command-line argument handling is unchanged.
 
 ## Tests
 - The source-scan test of step 4 (first red on a branch that still has `params`, then green).

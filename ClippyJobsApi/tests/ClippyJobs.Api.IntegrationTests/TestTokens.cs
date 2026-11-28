@@ -12,7 +12,7 @@ public static class TestTokens
 
     public static RsaSecurityKey SigningKey { get; } = new(RSA.Create(2048)) { KeyId = "test-key" };
 
-    public static string Create(params string[] roles)
+    public static string Create(IReadOnlyList<string> roles)
     {
         var claims = roles.Select(role => new Claim("role", role)).Append(new Claim("sub", "test-subject"));
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor

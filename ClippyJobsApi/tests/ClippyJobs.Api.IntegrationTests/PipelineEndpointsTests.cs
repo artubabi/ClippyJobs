@@ -28,7 +28,7 @@ public class PipelineEndpointsTests
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
 
-    private HttpClient Recruiter() => Factory.CreateAuthenticatedClient(PolicyNames.Recruiter);
+    private HttpClient Recruiter() => Factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
 
     private async Task EnsureCvAsync(string name)
     {
@@ -401,7 +401,7 @@ public class PipelineEndpointsTests
         {
             var posting = await CreatePublishedPostingAsync("Pipeline agent posting");
             var application = await ApplyAsync(posting, StrongCv);
-            using var agent = Factory.CreateAuthenticatedClient(PolicyNames.Agent);
+            using var agent = Factory.CreateAuthenticatedClient([PolicyNames.Agent]);
 
             using var response = await agent.PostAsJsonAsync($"/applications/{application}/reject", new { reason = "Because" }, CancellationToken.None);
 
@@ -425,7 +425,7 @@ public class PipelineEndpointsTests
         {
             var path = template.Replace("{posting}", Guid.NewGuid().ToString()).Replace("{application}", Guid.NewGuid().ToString());
             using var anonymous = Factory.CreateClient();
-            using var agent = Factory.CreateAuthenticatedClient(PolicyNames.Agent);
+            using var agent = Factory.CreateAuthenticatedClient([PolicyNames.Agent]);
 
             using var withoutToken = await anonymous.SendAsync(new HttpRequestMessage(new HttpMethod(method), path), CancellationToken.None);
             using var withAgent = await agent.SendAsync(new HttpRequestMessage(new HttpMethod(method), path), CancellationToken.None);

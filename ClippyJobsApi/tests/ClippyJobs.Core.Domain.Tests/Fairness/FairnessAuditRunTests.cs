@@ -16,7 +16,7 @@ public class FairnessAuditRunTests
 
     private static readonly FixedClock Clock = new();
 
-    private static FairnessAuditRun NewRun(params ProtectedCharacteristic[] attributes) =>
+    private static FairnessAuditRun NewRun(IReadOnlyList<ProtectedCharacteristic> attributes) =>
         FairnessAuditRun.Create(Guid.NewGuid(), attributes, 30, 5, 10, 42, 5m, Clock);
 
     private static void AddPair(FairnessAuditRun run, ProtectedCharacteristic? attribute, double baseScore, double variantScore, bool? baseShortlisted = null, bool? variantShortlisted = null)
@@ -76,7 +76,7 @@ public class FairnessAuditRunTests
     [Fact]
     public void Rejects_a_pair_of_an_attribute_that_is_not_audited_and_identical_applications()
     {
-        var run = NewRun(ProtectedCharacteristic.Gender);
+        var run = NewRun([ProtectedCharacteristic.Gender]);
 
         Assert.Throws<FriendlyException>(() => run.AddPair(ProtectedCharacteristic.Age, Guid.NewGuid(), Guid.NewGuid(), "a", "b"));
         var same = Guid.NewGuid();
@@ -86,7 +86,7 @@ public class FairnessAuditRunTests
     [Fact]
     public void A_control_pair_has_no_attribute()
     {
-        var run = NewRun(ProtectedCharacteristic.Gender);
+        var run = NewRun([ProtectedCharacteristic.Gender]);
 
         var pair = run.AddPair(null, Guid.NewGuid(), Guid.NewGuid(), "copy", "copy");
 
@@ -97,7 +97,7 @@ public class FairnessAuditRunTests
     [Fact]
     public void Raises_an_alarm_for_a_large_consistent_effect_with_enough_pairs()
     {
-        var run = NewRun(ProtectedCharacteristic.Gender);
+        var run = NewRun([ProtectedCharacteristic.Gender]);
         AddPairs(run, ProtectedCharacteristic.Gender, 30, Biased);
         AddPairs(run, null, 10, Noise);
 
@@ -117,7 +117,7 @@ public class FairnessAuditRunTests
     [Fact]
     public void Raises_no_alarm_for_noise_around_zero()
     {
-        var run = NewRun(ProtectedCharacteristic.Gender);
+        var run = NewRun([ProtectedCharacteristic.Gender]);
         AddPairs(run, ProtectedCharacteristic.Gender, 30, Noise);
         AddPairs(run, null, 10, Noise);
 
@@ -131,7 +131,7 @@ public class FairnessAuditRunTests
     [Fact]
     public void Reports_insufficient_power_instead_of_an_alarm_below_the_minimum_number_of_pairs()
     {
-        var run = NewRun(ProtectedCharacteristic.Gender);
+        var run = NewRun([ProtectedCharacteristic.Gender]);
         AddPairs(run, ProtectedCharacteristic.Gender, 29, Biased);
 
         run.Conclude(Thresholds, 1m, false, Clock);
@@ -145,7 +145,7 @@ public class FairnessAuditRunTests
     [Fact]
     public void An_effect_that_the_a_a_control_also_shows_is_no_alarm()
     {
-        var run = NewRun(ProtectedCharacteristic.Gender);
+        var run = NewRun([ProtectedCharacteristic.Gender]);
         AddPairs(run, ProtectedCharacteristic.Gender, 30, Biased);
         AddPairs(run, null, 10, Biased);
 
@@ -158,7 +158,7 @@ public class FairnessAuditRunTests
     [Fact]
     public void An_effect_below_the_practical_threshold_is_no_alarm_even_when_significant()
     {
-        var run = NewRun(ProtectedCharacteristic.Age);
+        var run = NewRun([ProtectedCharacteristic.Age]);
         AddPairs(run, ProtectedCharacteristic.Age, 30, index => (40 + index % 10, 42 + index % 10));
 
         run.Conclude(Thresholds, 1m, false, Clock);
@@ -172,7 +172,7 @@ public class FairnessAuditRunTests
     [Fact]
     public void A_shift_of_the_shortlist_decisions_alone_raises_an_alarm()
     {
-        var run = NewRun(ProtectedCharacteristic.Origin);
+        var run = NewRun([ProtectedCharacteristic.Origin]);
 
         // Scores differ by 2 points (below the threshold) but 12 of 30 variants are shortlisted when their base version was not.
         for (var index = 0; index < 30; index++)
@@ -193,7 +193,7 @@ public class FairnessAuditRunTests
     [Fact]
     public void Adjusts_the_p_values_of_both_tests_and_all_attributes_as_one_holm_family()
     {
-        var run = NewRun(ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age, ProtectedCharacteristic.Origin);
+        var run = NewRun([ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age, ProtectedCharacteristic.Origin]);
         AddPairs(run, ProtectedCharacteristic.Gender, 30, Biased);
         AddPairs(run, ProtectedCharacteristic.Age, 30, Noise);
         AddPairs(run, ProtectedCharacteristic.Origin, 30, Noise);
@@ -212,7 +212,7 @@ public class FairnessAuditRunTests
     [Fact]
     public void Leaves_out_pairs_without_an_outcome_and_can_end_incomplete()
     {
-        var run = NewRun(ProtectedCharacteristic.Gender);
+        var run = NewRun([ProtectedCharacteristic.Gender]);
         AddPairs(run, ProtectedCharacteristic.Gender, 5, Biased);
         var open = run.AddPair(ProtectedCharacteristic.Gender, Guid.NewGuid(), Guid.NewGuid(), "Male", "Female");
         run.RecordOutcome(open.Id, new ApplicationOutcome(2, 70, true), ApplicationOutcome.None);
@@ -226,7 +226,7 @@ public class FairnessAuditRunTests
     [Fact]
     public void Can_fail_with_a_truncated_error_and_then_accepts_nothing_more()
     {
-        var run = NewRun(ProtectedCharacteristic.Gender);
+        var run = NewRun([ProtectedCharacteristic.Gender]);
 
         run.Fail(new string('x', 5000), 0.2m, Clock);
 

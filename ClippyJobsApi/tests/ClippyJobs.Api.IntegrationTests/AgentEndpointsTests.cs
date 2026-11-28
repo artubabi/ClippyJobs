@@ -23,7 +23,7 @@ public class AgentEndpointsTests(ClippyJobsApiFactory factory)
 
     private readonly AgentRunSeeder _seeder = new(factory);
 
-    private HttpClient Agent() => factory.CreateAuthenticatedClient(PolicyNames.Agent);
+    private HttpClient Agent() => factory.CreateAuthenticatedClient([PolicyNames.Agent]);
 
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
@@ -79,7 +79,7 @@ public class AgentEndpointsTests(ClippyJobsApiFactory factory)
     {
         var url = $"/agent/runs/{Guid.NewGuid()}/{path}";
         using var anonymous = factory.CreateClient();
-        using var recruiter = factory.CreateAuthenticatedClient(PolicyNames.Recruiter);
+        using var recruiter = factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
 
         using var anonymousResponse = await Send(anonymous, method, url);
         using var recruiterResponse = await Send(recruiter, method, url);
@@ -368,7 +368,7 @@ public class AgentEndpointsTests(ClippyJobsApiFactory factory)
             builder.UseSetting("RateLimiting:AgentTools:ReplenishmentPeriodSeconds", "3600");
         });
         using var agent = limited.CreateClient();
-        agent.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestTokens.Create(PolicyNames.Agent));
+        agent.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestTokens.Create([PolicyNames.Agent]));
 
         var statuses = new List<HttpStatusCode>();
         for (var attempt = 0; attempt < 5; attempt++)
@@ -395,7 +395,7 @@ public class AgentEndpointsTests(ClippyJobsApiFactory factory)
             builder.UseSetting("RateLimiting:AgentTools:ReplenishmentPeriodSeconds", "3600");
         });
         using var agent = limited.CreateClient();
-        agent.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestTokens.Create(PolicyNames.Agent));
+        agent.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestTokens.Create([PolicyNames.Agent]));
 
         using var lower = await agent.GetAsync($"/agent/runs/{run.RunId:D}/job", CancellationToken.None);
         using var upper = await agent.GetAsync($"/agent/runs/{run.RunId.ToString("D").ToUpperInvariant()}/job", CancellationToken.None);

@@ -49,7 +49,7 @@ public sealed class AgentRunSeeder(ClippyJobsApiFactory factory)
 
     public async Task<Seeded> SeedAsync(bool start = true)
     {
-        using var recruiter = factory.CreateAuthenticatedClient(PolicyNames.Recruiter);
+        using var recruiter = factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
         using var created = await recruiter.PostAsJsonAsync("/job-postings", new { title = "Agent posting", description = "Agent posting description" }, CancellationToken.None);
         var postingId = Guid.Parse((await ReadAsync(created)).GetProperty("id").GetString()!);
         (await recruiter.PostAsJsonAsync($"/job-postings/{postingId}/requirements", new { description = "C# and .NET", kind = "Mandatory", weight = 5 }, CancellationToken.None)).Dispose();
@@ -79,7 +79,7 @@ public sealed class AgentRunSeeder(ClippyJobsApiFactory factory)
 
     public async Task<Guid> CreatePublishedPostingAsync()
     {
-        using var recruiter = factory.CreateAuthenticatedClient(PolicyNames.Recruiter);
+        using var recruiter = factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
         using var created = await recruiter.PostAsJsonAsync("/job-postings", new { title = "Other posting", description = "Other posting description" }, CancellationToken.None);
         var id = Guid.Parse((await ReadAsync(created)).GetProperty("id").GetString()!);
         (await recruiter.PostAsJsonAsync($"/job-postings/{id}/requirements", new { description = "Must have", kind = "Mandatory", weight = 5 }, CancellationToken.None)).Dispose();

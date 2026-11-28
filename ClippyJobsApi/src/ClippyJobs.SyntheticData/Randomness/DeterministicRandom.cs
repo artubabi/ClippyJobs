@@ -14,7 +14,7 @@ public sealed class DeterministicRandom(ulong seed)
     {
     }
 
-    public static ulong Derive(int seed, params string[] parts)
+    public static ulong Derive(int seed, IReadOnlyList<string> parts)
     {
         var hash = FnvOffset;
         hash = Mix(hash, BitConverter.GetBytes(seed));

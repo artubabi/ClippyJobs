@@ -16,7 +16,7 @@ public class CurrentActorAccessorTests
     private static Actor ActorFor(HttpContext? context) =>
         new CurrentActorAccessor(new FakeHttpContextAccessor(context)).Current;
 
-    private static DefaultHttpContext ContextWithRoles(params string[] roles)
+    private static DefaultHttpContext ContextWithRoles(IReadOnlyList<string> roles)
     {
         var identity = new ClaimsIdentity(roles.Select(r => new Claim(ClaimTypes.Role, r)), "test");
         return new DefaultHttpContext { User = new ClaimsPrincipal(identity) };
@@ -37,27 +37,32 @@ public class CurrentActorAccessorTests
     [Fact]
     public void Recruiter_role_maps_to_recruiter()
     {
-        Assert.Equal(Actor.Recruiter, ActorFor(ContextWithRoles("Recruiter")));
+        Assert.Equal(Actor.Recruiter, ActorFor(ContextWithRoles(["Recruiter"])));
     }
 
     [Fact]
     public void Agent_role_maps_to_agent()
     {
-        Assert.Equal(Actor.Agent, ActorFor(ContextWithRoles("Agent")));
+        Assert.Equal(Actor.Agent, ActorFor(ContextWithRoles(["Agent"])));
     }
 
-    private static DefaultHttpContext AnonymousEndpointContext(params string[] roles)
+    private static DefaultHttpContext AnonymousEndpointContext(IReadOnlyList<string> roles)
     {
         var context = ContextWithRoles(roles);
         context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new AllowAnonymousAttribute()), "public"));
         return context;
     }
 
+    public static TheoryData<string[]> TokenRoles =>
+    [
+        ["Recruiter"],
+        ["Agent"],
+        ["Recruiter", "Agent"],
+    ];
+
     [Theory]
-    [InlineData("Recruiter")]
-    [InlineData("Agent")]
-    [InlineData("Recruiter", "Agent")]
-    public void On_an_anonymous_endpoint_the_actor_is_a_candidate_even_when_a_token_is_sent(params string[] roles)
+    [MemberData(nameof(TokenRoles))]
+    public void On_an_anonymous_endpoint_the_actor_is_a_candidate_even_when_a_token_is_sent(string[] roles)
     {
         Assert.Equal(Actor.Candidate, ActorFor(AnonymousEndpointContext(roles)));
     }
@@ -65,7 +70,7 @@ public class CurrentActorAccessorTests
     [Fact]
     public void On_a_protected_endpoint_the_roles_still_decide()
     {
-        var context = ContextWithRoles("Recruiter");
+        var context = ContextWithRoles(["Recruiter"]);
         context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new AuthorizeAttribute()), "private"));
 
         Assert.Equal(Actor.Recruiter, ActorFor(context));

@@ -40,27 +40,27 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
     private sealed class NoopUpgradeLog : IUpgradeLog
     {
-        public void LogTrace(string format, params object[] args)
+        public void LogTrace(string format, object[] args)
         {
         }
 
-        public void LogDebug(string format, params object[] args)
+        public void LogDebug(string format, object[] args)
         {
         }
 
-        public void LogInformation(string format, params object[] args)
+        public void LogInformation(string format, object[] args)
         {
         }
 
-        public void LogWarning(string format, params object[] args)
+        public void LogWarning(string format, object[] args)
         {
         }
 
-        public void LogError(string format, params object[] args)
+        public void LogError(string format, object[] args)
         {
         }
 
-        public void LogError(Exception ex, string format, params object[] args)
+        public void LogError(Exception ex, string format, object[] args)
         {
         }
     }

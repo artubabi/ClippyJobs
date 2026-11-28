@@ -12,7 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddClippyJobsSerilog();
 builder.Services.AddClippyJobsHosting();
-builder.Services.AddClientIpTokenBucketPolicies(builder.Configuration, new RateLimitPolicy("Token", 10, 1, 30));
+builder.Services.AddClientIpTokenBucketPolicies(builder.Configuration, [new RateLimitPolicy("Token", 10, 1, 30)]);
 builder.Services.AddIdentityProviderInfrastructure(builder.Configuration);
 builder.Services.AddIdpOpenIddict();
 

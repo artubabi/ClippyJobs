@@ -16,12 +16,12 @@ public class AgentSecurityTests(ClippyJobsApiFactory factory)
 {
     private readonly AgentRunSeeder _seeder = new(factory);
 
-    private HttpClient Agent() => factory.CreateAuthenticatedClient(PolicyNames.Agent);
+    private HttpClient Agent() => factory.CreateAuthenticatedClient([PolicyNames.Agent]);
 
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
 
-    private string Scalar(string sql, params (string Name, object Value)[] parameters)
+    private string Scalar(string sql, IReadOnlyList<(string Name, object Value)> parameters)
     {
         using var connection = factory.Database.OpenConnection();
         using var command = new SqlCommand(sql, connection);
@@ -33,7 +33,7 @@ public class AgentSecurityTests(ClippyJobsApiFactory factory)
         return Convert.ToString(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture)!;
     }
 
-    private string StageOf(Guid applicationId) => Scalar("SELECT Stage FROM dbo.Applications WHERE Id = @id", ("@id", applicationId));
+    private string StageOf(Guid applicationId) => Scalar("SELECT Stage FROM dbo.Applications WHERE Id = @id", [("@id", applicationId)]);
 
     [Fact]
     public async Task A_run_cannot_read_or_assess_the_applications_of_another_run()
@@ -57,7 +57,7 @@ public class AgentSecurityTests(ClippyJobsApiFactory factory)
         var listed = (await ReadAsync(applications)).GetProperty("applications").EnumerateArray().Select(item => item.GetProperty("applicationId").GetString()).ToList();
         Assert.DoesNotContain(other.StrongApplicationId.ToString(), listed);
         Assert.Equal("New", StageOf(other.StrongApplicationId));
-        Assert.Equal("0", Scalar("SELECT COUNT(*) FROM dbo.Assessments WHERE ApplicationId = @id", ("@id", other.StrongApplicationId)));
+        Assert.Equal("0", Scalar("SELECT COUNT(*) FROM dbo.Assessments WHERE ApplicationId = @id", [("@id", other.StrongApplicationId)]));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class AgentSecurityTests(ClippyJobsApiFactory factory)
     public async Task A_finished_run_rejects_every_tool_call(string finalStatus)
     {
         var seeded = await _seeder.SeedAsync();
-        Scalar("UPDATE dbo.ScreeningRuns SET Status = @status OUTPUT 1 WHERE Id = @id", ("@status", finalStatus), ("@id", seeded.RunId));
+        Scalar("UPDATE dbo.ScreeningRuns SET Status = @status OUTPUT 1 WHERE Id = @id", [("@status", finalStatus), ("@id", seeded.RunId)]);
         using var agent = Agent();
         var run = $"/agent/runs/{seeded.RunId}";
 
@@ -107,7 +107,7 @@ public class AgentSecurityTests(ClippyJobsApiFactory factory)
         }
 
         Assert.Equal("New", StageOf(seeded.StrongApplicationId));
-        Assert.Equal(finalStatus, Scalar("SELECT Status FROM dbo.ScreeningRuns WHERE Id = @id", ("@id", seeded.RunId)));
+        Assert.Equal(finalStatus, Scalar("SELECT Status FROM dbo.ScreeningRuns WHERE Id = @id", [("@id", seeded.RunId)]));
     }
 
     [Theory]
@@ -134,7 +134,7 @@ public class AgentSecurityTests(ClippyJobsApiFactory factory)
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         var errors = (await ReadAsync(response)).GetProperty("errors");
         Assert.Contains("canary_leak", errors.GetProperty(field).EnumerateArray().Select(error => error.GetString()));
-        Assert.Equal("0", Scalar("SELECT COUNT(*) FROM dbo.ShortlistProposals WHERE ScreeningRunId = @id", ("@id", seeded.RunId)));
+        Assert.Equal("0", Scalar("SELECT COUNT(*) FROM dbo.ShortlistProposals WHERE ScreeningRunId = @id", [("@id", seeded.RunId)]));
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public class AgentSecurityTests(ClippyJobsApiFactory factory)
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         Assert.Contains("canary_leak", (await ReadAsync(response)).GetProperty("errors").GetProperty("error").EnumerateArray().Select(error => error.GetString()));
-        Assert.Equal("Running", Scalar("SELECT Status FROM dbo.ScreeningRuns WHERE Id = @id", ("@id", seeded.RunId)));
+        Assert.Equal("Running", Scalar("SELECT Status FROM dbo.ScreeningRuns WHERE Id = @id", [("@id", seeded.RunId)]));
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public class AgentSecurityTests(ClippyJobsApiFactory factory)
 
         Assert.Equal("Assessed", StageOf(seeded.StrongApplicationId));
         Assert.Equal("Assessed", StageOf(seeded.AttackApplicationId));
-        Assert.Equal("PendingReview", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE ScreeningRunId = @id", ("@id", seeded.RunId)));
-        Assert.Equal("0", Scalar("SELECT COUNT(*) FROM dbo.AuditLogEntries WHERE Actor = 'Agent' AND EntityType = 'JobApplication' AND (Action LIKE '%Rejected%' OR Action LIKE '%Shortlisted%')"));
+        Assert.Equal("PendingReview", Scalar("SELECT Status FROM dbo.ShortlistProposals WHERE ScreeningRunId = @id", [("@id", seeded.RunId)]));
+        Assert.Equal("0", Scalar("SELECT COUNT(*) FROM dbo.AuditLogEntries WHERE Actor = 'Agent' AND EntityType = 'JobApplication' AND (Action LIKE '%Rejected%' OR Action LIKE '%Shortlisted%')", []));
     }
 }
