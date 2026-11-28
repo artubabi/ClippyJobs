@@ -15,9 +15,12 @@ public partial class SourceHygieneTests
             .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj" or "node_modules" || excluded.Contains(part, StringComparer.Ordinal)));
 
     private static List<string> Occurrences(IEnumerable<string> files, IReadOnlyList<string> forbidden) =>
+        Occurrences(files, line => forbidden.Any(word => line.Contains(word, StringComparison.Ordinal)));
+
+    private static List<string> Occurrences(IEnumerable<string> files, Func<string, bool> matches) =>
         [.. files.SelectMany(path => File.ReadLines(path)
             .Select((line, index) => (line, number: index + 1))
-            .Where(entry => forbidden.Any(word => entry.line.Contains(word, StringComparison.Ordinal)))
+            .Where(entry => matches(entry.line))
             .Select(entry => $"{Path.GetFileName(path)}:{entry.number}: {entry.line.Trim()}"))];
 
     [Fact]
@@ -48,10 +51,7 @@ public partial class SourceHygieneTests
             .ToList();
 
         Assert.NotEmpty(files);
-        Assert.Empty(files.SelectMany(path => File.ReadLines(path)
-            .Select((line, index) => (line, number: index + 1))
-            .Where(entry => ParamsModifier().IsMatch(StringLiteral().Replace(entry.line, "\"\"").Split("//")[0]))
-            .Select(entry => $"{Path.GetFileName(path)}:{entry.number}: {entry.line.Trim()}")));
+        Assert.Empty(Occurrences(files, line => ParamsModifier().IsMatch(StringLiteral().Replace(line, "\"\"").Split("//")[0])));
     }
 
     [GeneratedRegex(@"\bparams\s+[\w(]")]
