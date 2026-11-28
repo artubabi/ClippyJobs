@@ -80,13 +80,26 @@ describe('UnshortlistDialogComponent', () => {
     expect(element.querySelector('.field-error')).not.toBeNull();
   });
 
-  it('cancels with the button and the Escape key', async () => {
+  it('cancels with the button, the backdrop and the Escape key', async () => {
     const { element, cancelled } = await render();
 
-    (element.querySelector('button[type="button"]') as HTMLButtonElement).click();
+    element.querySelector<HTMLButtonElement>('button.secondary')!.click();
+    element.querySelector<HTMLElement>('.scrim')!.click();
     element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 
-    expect(cancelled).toHaveBeenCalledTimes(2);
+    expect(cancelled).toHaveBeenCalledTimes(3);
+  });
+
+  it('ignores cancel, the backdrop and Escape while a request is running', async () => {
+    const { fixture, element, cancelled } = await render();
+    fixture.componentRef.setInput('busy', true);
+    await fixture.whenStable();
+
+    element.querySelector<HTMLButtonElement>('button.secondary')!.click();
+    element.querySelector<HTMLElement>('.scrim')!.click();
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(cancelled).not.toHaveBeenCalled();
   });
 
   it('is translated', async () => {

@@ -56,6 +56,13 @@ export class UnshortlistDialogComponent {
 
   protected onEscape(event: Event) {
     event.stopPropagation();
-    this.cancelled.emit();
+    this.cancel();
+  }
+
+  /** A request is in flight, so the dialog stays until it has answered. */
+  protected cancel() {
+    if (!this.busy()) {
+      this.cancelled.emit();
+    }
   }
 }

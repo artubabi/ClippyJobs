@@ -82,6 +82,18 @@ describe('RejectDialogComponent', () => {
     expect(cancelled).toHaveBeenCalledTimes(3);
   });
 
+  it('ignores cancel, the backdrop and Escape while a request is running', async () => {
+    const { fixture, element, cancelled } = await render();
+    fixture.componentRef.setInput('busy', true);
+    await fixture.whenStable();
+
+    element.querySelector<HTMLButtonElement>('button.secondary')!.click();
+    element.querySelector<HTMLElement>('.scrim')!.click();
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(cancelled).not.toHaveBeenCalled();
+  });
+
   it('keeps the Tab key inside the dialog', async () => {
     const { element } = await render();
     const confirm = element.querySelector<HTMLButtonElement>('button[type="submit"]')!;
