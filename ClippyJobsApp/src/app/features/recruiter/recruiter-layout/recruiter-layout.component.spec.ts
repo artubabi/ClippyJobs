@@ -108,12 +108,10 @@ describe('RecruiterLayoutComponent', () => {
 
     const header = element.querySelector('header')!;
     expect(getComputedStyle(header).alignItems).toBe('baseline');
-    expect(Array.from(header.children).map((child) => child.tagName.toLowerCase())).toEqual([
-      'app-brand',
-      'span',
-      'div',
-    ]);
+    expect(header.children[0].tagName.toLowerCase()).toBe('app-brand');
     expect(header.children[1].classList).toContain('title');
+    expect(header.children[2].classList).toContain('actions');
+    expect(header.children).toHaveLength(3);
 
     const actions = header.querySelector(':scope > .actions')!;
     expect(getComputedStyle(actions).alignSelf).toBe('center');

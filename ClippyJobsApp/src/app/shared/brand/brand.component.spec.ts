@@ -36,7 +36,8 @@ describe('BrandComponent', () => {
     const element = await render();
 
     const link = element.querySelector('a')!;
-    expect(getComputedStyle(link).display).toBe('inline-block');
+    // Any inline-level display keeps the text as the baseline; a flex or grid box would not.
+    expect(getComputedStyle(link).display).not.toMatch(/flex|grid/);
     expect(link.firstElementChild?.tagName.toLowerCase()).toBe('svg');
     expect(link.lastElementChild?.textContent?.trim()).toBe('ClippyJobs');
     expect(getComputedStyle(element.querySelector('svg')!).verticalAlign).toBe('middle');

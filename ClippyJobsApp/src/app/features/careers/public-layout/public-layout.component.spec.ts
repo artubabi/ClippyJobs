@@ -44,7 +44,12 @@ describe('PublicLayoutComponent', () => {
       'nav',
       'app-language-switcher',
     ]);
-    expect(getComputedStyle(header.querySelector('nav')!).alignSelf).not.toBe('center');
+    // The nav takes part in the baseline group: its own alignment, or the row's when it has none.
+    const navAlignSelf = getComputedStyle(header.querySelector('nav')!).alignSelf;
+    const navAlignment = ['', 'auto', 'normal'].includes(navAlignSelf)
+      ? getComputedStyle(header).alignItems
+      : navAlignSelf;
+    expect(navAlignment).toBe('baseline');
     expect(getComputedStyle(header.querySelector('app-language-switcher')!).alignSelf).toBe(
       'center',
     );

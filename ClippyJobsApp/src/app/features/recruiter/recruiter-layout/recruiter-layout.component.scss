@@ -13,7 +13,8 @@
 }
 
 .title {
-  flex: 1;
+  // auto basis: the row breaks at the title's full width, so the controls wrap before the title does.
+  flex: 1 1 auto;
   color: var(--color-ink-muted);
 }
 

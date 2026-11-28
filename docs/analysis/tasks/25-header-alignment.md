@@ -36,10 +36,15 @@ Both headers are flex rows with `align-items: center`:
 - [x] "ClippyJobs" and "Open positions" share one text baseline on the careers portal at desktop and phone width.
 - [x] The language switcher and the sign-out button stay aligned with the row.
 - [x] The paperclip keeps its size and angle.
-- [x] Both languages (English and Polish) look right.
+- [x] Both languages (English and Polish) look right (careers header: see the known limitation below).
 
-Verified in headless Chromium only (Playwright's build, over the DevTools protocol) against the running stack at 1280 and 390 px wide, signed in for the recruiter panel, in English and Polish: the first-line baselines of "ClippyJobs" and the neighbouring text differ by 0 px (before: 2 px at desktop, 10.4 px where the text wrapped at phone width), the switcher and sign-out centres equal the brand's centre on the row, and the paperclip's rendered box and rotation matrix are unchanged. Not verified: Firefox and Safari, which are left for the user to confirm by eye.
+Verified in headless Chromium only (Playwright's build, over the DevTools protocol), in English and Polish, on `/recruiter` and `/careers`:
+- At 1280 and 390 px against the running stack, signed in for the recruiter panel: the first-line baselines of "ClippyJobs" and the neighbouring text differ by 0 px (before: 2 px at desktop, 10.4 px where the text wrapped at phone width), the switcher and sign-out centres equal the brand's centre on the row, and the paperclip's rendered box and rotation matrix are unchanged.
+- At 320, 360, 390, 400, 440, 480, 520, 600, 800 and 1280 px against a static build with a test Recruiter token: the baseline difference is 0 px at every width in both languages and both headers, and no width scrolls horizontally. The recruiter title stays on one line at every width; the controls sit on the brand's row (centres equal) from 480 px in English and 520 px in Polish, and on a second row below that. At 480 px in Polish the first review round still broke "Panel rekrutera" into two lines with the controls 10 px below the brand centre, which `flex: 1 1 auto` on the title fixed.
+- Known limitation, careers: at 440 px (both languages) and 480 px (Polish) "Open positions" / "Otwarte stanowiska" breaks into two lines with the switcher on the first row 10 px below the brand centre, and at 320 px (both) and 360 px (Polish) the link breaks into two lines with the switcher on a second row. The baseline difference is still 0 px. `flex: 1 1 auto` on the nav would keep the link on one line but push it onto its own row at 320–360 px (baseline difference 37.6 px), so the careers header is left as it is.
+
+Not verified: Firefox and Safari, which are left for the user to confirm by eye.
 
 ## Tests
 - Component tests for both layouts: the header renders the brand and the text in one baseline group (assert the structure and the classes the fix relies on, since jsdom cannot measure layout).
-- Manual: screenshots before and after at desktop and phone width in both shells, attached to the PR.
+- Manual: measurements in a browser at the widths listed under the acceptance criteria, in both shells and both languages: baseline difference, control centres relative to the brand and horizontal overflow. They replace screenshots on the PR, because images cannot be attached from the command line. Screenshots before and after were taken and reviewed during the check but are not attached.

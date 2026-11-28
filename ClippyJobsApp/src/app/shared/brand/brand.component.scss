@@ -1,4 +1,4 @@
-// The brand is inline content, so its baseline is the baseline of "ClippyJobs".
+// The brand is an inline-block with only inline content, so its baseline is the baseline of "ClippyJobs".
 // The paperclip is an inline box centred on the text (vertical-align: middle) and
 // never defines the baseline. Headers can therefore align their own text to the
 // brand with align-items: baseline.
