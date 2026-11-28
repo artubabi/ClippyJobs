@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 52 52">
+  <!-- Browser tab icon: the paperclip of shared/brand/brand.component.html (same path, same tilt)
+       on a sheet-coloured page, in the brand colour, with a heavier stroke so it stays legible at 16 px. -->
+  <rect x="-2" y="-2" width="52" height="52" rx="4" fill="#ffffff" />
+  <path
+    transform="rotate(14 24 24) translate(12 0)"
+    d="M7 14V34a5 5 0 0 0 10 0V9a7 7 0 0 0-14 0V37a9 9 0 0 0 18 0V16"
+    fill="none"
+    stroke="#0a6b73"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>
