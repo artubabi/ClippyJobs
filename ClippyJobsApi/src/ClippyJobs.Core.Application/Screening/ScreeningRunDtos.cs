@@ -24,6 +24,7 @@ public sealed record ScreeningRunSummaryDto(
 public sealed record EvidenceDto(Guid RequirementId, string RequirementDescription, RequirementKind? RequirementKind, EvidenceLevel Level, string CvQuote);
 
 public sealed record AssessmentDto(
+    Guid ScreeningRunId,
     Guid ApplicationId,
     string ReferenceNumber,
     string CvName,

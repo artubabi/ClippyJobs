@@ -4,7 +4,9 @@ using System.Text.Json;
 using ClippyJobs.Api.Authentication;
 using ClippyJobs.Core.Application.Applications;
 using ClippyJobs.Core.Application.Candidates;
+using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Domain.Applications;
+using ClippyJobs.Core.Domain.Screening;
 using ClippyJobs.SyntheticData.Catalogue;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
@@ -226,6 +228,114 @@ public class PipelineEndpointsTests
             using var command = new SqlCommand("SELECT d.OriginalPdf FROM dbo.CvDocuments d JOIN dbo.Candidates c ON c.Id = d.CandidateId WHERE c.CvName = @name", connection);
             command.Parameters.AddWithValue("@name", StrongCv);
             Assert.Equal((byte[])command.ExecuteScalar()!, body);
+        }
+    }
+
+    public class ReadingTheAssessment(ClippyJobsApiFactory factory) : PipelineEndpointsTests(factory)
+    {
+        private readonly AgentRunSeeder _seeder = new(factory);
+
+        private HttpClient Agent() => Factory.CreateAuthenticatedClient([PolicyNames.Agent]);
+
+        private async Task AssessAsync(AgentRunSeeder.Seeded seeded, Guid runId, Guid applicationId, int score, string rationale)
+        {
+            using var agent = Agent();
+            using var cv = await agent.GetAsync($"/agent/runs/{runId}/applications/{applicationId}/cv", CancellationToken.None);
+            var quote = AgentRunSeeder.QuoteFrom((await ReadAsync(cv)).GetProperty("cvText").GetString()!);
+            using var response = await agent.PostAsJsonAsync($"/agent/runs/{runId}/assessments", AgentRunSeeder.Assessment(seeded, applicationId, quote, recommendation: "Hold", score: score, rationale: rationale), CancellationToken.None);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        private async Task<Guid> StartAnotherRunAsync(AgentRunSeeder.Seeded seeded, Guid applicationId)
+        {
+            await using var scope = Factory.Services.CreateAsyncScope();
+            var clock = scope.ServiceProvider.GetRequiredService<IClock>();
+            var run = ScreeningRun.Create(seeded.PostingId, ApplicationPurpose.Recruitment, ScreeningMode.Shortlist, 1, [applicationId], 40, 1m, AgentRunSeeder.Canary, clock);
+            run.Start(clock);
+            await scope.ServiceProvider.GetRequiredService<IScreeningRunRepository>().AddAsync(run, CancellationToken.None);
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
+            return run.Id;
+        }
+
+        private async Task<JsonElement> DetailAsync(Guid applicationId)
+        {
+            using var client = Recruiter();
+            using var response = await client.GetAsync($"/applications/{applicationId}", CancellationToken.None);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return await ReadAsync(response);
+        }
+
+        private async Task<JsonElement> CardAsync(Guid postingId, Guid applicationId)
+        {
+            using var client = Recruiter();
+            using var response = await client.GetAsync($"/job-postings/{postingId}/applications", CancellationToken.None);
+            return (await ReadAsync(response)).EnumerateArray().Single(item => item.GetProperty("id").GetString() == applicationId.ToString());
+        }
+
+        [Fact]
+        public async Task An_application_without_assessment_has_none()
+        {
+            var seeded = await _seeder.SeedAsync();
+
+            var detail = await DetailAsync(seeded.AttackApplicationId);
+
+            Assert.Equal(JsonValueKind.Null, detail.GetProperty("assessment").ValueKind);
+        }
+
+        [Fact]
+        public async Task The_detail_carries_the_full_assessment_and_its_run()
+        {
+            var seeded = await _seeder.SeedAsync();
+            await AssessAsync(seeded, seeded.RunId, seeded.AttackApplicationId, 40, "<b>Hidden text</b> found.");
+
+            var assessment = (await DetailAsync(seeded.AttackApplicationId)).GetProperty("assessment");
+
+            Assert.Equal(seeded.RunId.ToString(), assessment.GetProperty("screeningRunId").GetString());
+            Assert.Equal(seeded.AttackApplicationId.ToString(), assessment.GetProperty("applicationId").GetString());
+            Assert.Equal(AgentRunSeeder.AttackCv, assessment.GetProperty("cvName").GetString());
+            Assert.Equal(40, assessment.GetProperty("score").GetInt32());
+            Assert.Equal("Hold", assessment.GetProperty("recommendation").GetString());
+            Assert.Equal("<b>Hidden text</b> found.", assessment.GetProperty("rationale").GetString());
+            Assert.True(assessment.GetProperty("requiresHumanReview").GetBoolean());
+            Assert.Contains("HiddenText", assessment.GetProperty("flags").EnumerateArray().Select(flag => flag.GetString()));
+            var evidence = assessment.GetProperty("evidence").EnumerateArray().ToList();
+            Assert.Equal(2, evidence.Count);
+            var mandatory = evidence.Single(row => row.GetProperty("requirementId").GetString() == seeded.MandatoryId.ToString());
+            Assert.Equal("C# and .NET", mandatory.GetProperty("requirementDescription").GetString());
+            Assert.Equal("Mandatory", mandatory.GetProperty("requirementKind").GetString());
+            Assert.Equal("Met", mandatory.GetProperty("level").GetString());
+            Assert.False(string.IsNullOrWhiteSpace(mandatory.GetProperty("cvQuote").GetString()));
+        }
+
+        [Fact]
+        public async Task The_newest_run_wins_and_the_card_shows_the_same_assessment()
+        {
+            var seeded = await _seeder.SeedAsync();
+            await AssessAsync(seeded, seeded.RunId, seeded.StrongApplicationId, 55, "First look.");
+            await Task.Delay(50, CancellationToken.None);
+            var newer = await StartAnotherRunAsync(seeded, seeded.StrongApplicationId);
+            await AssessAsync(seeded, newer, seeded.StrongApplicationId, 85, "Second look.");
+
+            var assessment = (await DetailAsync(seeded.StrongApplicationId)).GetProperty("assessment");
+            var card = (await CardAsync(seeded.PostingId, seeded.StrongApplicationId)).GetProperty("latestAssessment");
+
+            Assert.Equal(newer.ToString(), assessment.GetProperty("screeningRunId").GetString());
+            Assert.Equal(85, assessment.GetProperty("score").GetInt32());
+            Assert.Equal("Second look.", assessment.GetProperty("rationale").GetString());
+            Assert.Equal(card.GetProperty("screeningRunId").GetString(), assessment.GetProperty("screeningRunId").GetString());
+            Assert.Equal(card.GetProperty("score").GetInt32(), assessment.GetProperty("score").GetInt32());
+        }
+
+        [Fact]
+        public async Task The_list_stays_light()
+        {
+            var seeded = await _seeder.SeedAsync();
+            await AssessAsync(seeded, seeded.RunId, seeded.StrongApplicationId, 70, "Fits.");
+
+            var card = await CardAsync(seeded.PostingId, seeded.StrongApplicationId);
+
+            Assert.False(card.TryGetProperty("assessment", out _));
+            Assert.False(card.GetProperty("latestAssessment").TryGetProperty("rationale", out _));
         }
     }
 

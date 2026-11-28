@@ -41,8 +41,7 @@ public class ScreeningRunQueryService(
             throw new NotFoundException(ScreeningErrorCodes.RunNotFound);
         }
 
-        var posting = await postings.GetByIdAsync(run.JobPostingId, cancellationToken);
-        var requirements = posting?.Requirements.ToDictionary(requirement => requirement.Id) ?? [];
+        var requirements = AssessmentMapper.RequirementsOf(await postings.GetByIdAsync(run.JobPostingId, cancellationToken));
 
         var ids = run.AssessedApplicationIds.Concat(run.Proposal?.Items.Select(item => item.ApplicationId) ?? []).Distinct().ToList();
         var info = (await reader.GetApplicationInfoAsync(ids, cancellationToken)).ToDictionary(item => item.ApplicationId);
@@ -51,16 +50,12 @@ public class ScreeningRunQueryService(
             .Select(assessment =>
             {
                 info.TryGetValue(assessment.ApplicationId, out var application);
-                return new AssessmentDto(
-                    assessment.ApplicationId,
+                return AssessmentMapper.ToDto(
+                    assessment,
                     application?.ReferenceNumber ?? string.Empty,
                     application?.CvName ?? string.Empty,
-                    assessment.Score,
-                    assessment.Recommendation,
-                    assessment.Rationale,
-                    assessment.RequiresHumanReview,
                     FlagNames(application?.Flags ?? CvFlags.None),
-                    [.. assessment.Evidence.Select(evidence => ToEvidence(evidence, requirements))]);
+                    requirements);
             })
             .OrderByDescending(assessment => assessment.Score)
             .ThenBy(assessment => assessment.ReferenceNumber, StringComparer.Ordinal)
@@ -86,11 +81,6 @@ public class ScreeningRunQueryService(
             assessments,
             proposal);
     }
-
-    private static EvidenceDto ToEvidence(RequirementEvidence evidence, Dictionary<Guid, JobRequirement> requirements) =>
-        requirements.TryGetValue(evidence.RequirementId, out var requirement)
-            ? new EvidenceDto(evidence.RequirementId, requirement.Description, requirement.Kind, evidence.Level, evidence.CvQuote)
-            : new EvidenceDto(evidence.RequirementId, string.Empty, null, evidence.Level, evidence.CvQuote);
 
     private static string[] FlagNames(CvFlags flags) =>
         [.. Enum.GetValues<CvFlags>().Where(flag => flag != CvFlags.None && flags.HasFlag(flag)).Select(flag => flag.ToString())];

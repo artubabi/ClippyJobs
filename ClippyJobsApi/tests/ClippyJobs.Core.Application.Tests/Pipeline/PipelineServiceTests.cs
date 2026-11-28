@@ -1,10 +1,12 @@
 using ClippyJobs.Core.Application.Pipeline;
+using ClippyJobs.Core.Application.Screening;
 using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Candidates;
 using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Domain.Jobs;
+using ClippyJobs.Core.Domain.Screening;
 
 namespace ClippyJobs.Core.Application.Tests.Pipeline;
 
@@ -88,7 +90,13 @@ public class PipelineServiceTests
             return Task.FromResult<IReadOnlyList<PipelineItem>>(Items);
         }
 
-        public Task<PipelineDetail?> GetDetailAsync(Guid applicationId, CancellationToken cancellationToken) => Task.FromResult<PipelineDetail?>(null);
+        public PipelineDetail? Detail { get; set; }
+
+        public Assessment? LatestAssessment { get; set; }
+
+        public Task<PipelineDetail?> GetDetailAsync(Guid applicationId, CancellationToken cancellationToken) => Task.FromResult(Detail);
+
+        public Task<Assessment?> GetLatestAssessmentAsync(Guid applicationId, CancellationToken cancellationToken) => Task.FromResult(LatestAssessment);
 
         public Task<CvFile?> GetCvAsync(Guid applicationId, CancellationToken cancellationToken) => Task.FromResult<CvFile?>(null);
     }
@@ -232,5 +240,59 @@ public class PipelineServiceTests
         Assert.Equal(PipelineStage.New, _reader.RequestedStage);
         Assert.Equal(["HiddenText", "InstructionPattern"], items[0].Flags);
         Assert.Empty(items[1].Flags);
+    }
+
+    private PipelineDetail DetailFor(Guid applicationId, Guid postingId) =>
+        new(applicationId, postingId, "ABCDEFGHJK", "backend-weak-hidden-white-text", PipelineStage.Assessed, _clock.UtcNow, CvFlags.HiddenText, "text", null);
+
+    [Fact]
+    public async Task The_detail_carries_the_latest_assessment_with_its_run_and_the_requirement_texts()
+    {
+        var posting = JobPosting.Create("Backend", "Build the API", _clock);
+        posting.AddRequirement("Five years of C#", RequirementKind.Mandatory, 5);
+        _postings.Postings.Add(posting);
+        var requirement = posting.Requirements.Single();
+        var applicationId = Guid.NewGuid();
+        var run = ScreeningRun.Create(posting.Id, ApplicationPurpose.Recruitment, ScreeningMode.Shortlist, 1, [applicationId], 40, 1m, "canary", _clock);
+        run.Start(_clock);
+        run.RecordAssessment(Assessment.Create(applicationId, 72, Recommendation.Hold, "Partly fits.", [RequirementEvidence.Create(requirement.Id, EvidenceLevel.Partial, "three years of C# at a bank")], true));
+        _reader.Detail = DetailFor(applicationId, posting.Id);
+        _reader.LatestAssessment = run.Assessments.Single();
+
+        var detail = await ServiceFor(Actor.Recruiter).GetDetailAsync(applicationId, CancellationToken.None);
+
+        var assessment = Assert.IsType<AssessmentDto>(detail.Assessment);
+        Assert.Equal(run.Id, assessment.ScreeningRunId);
+        Assert.Equal(applicationId, assessment.ApplicationId);
+        Assert.Equal("ABCDEFGHJK", assessment.ReferenceNumber);
+        Assert.Equal(72, assessment.Score);
+        Assert.Equal(Recommendation.Hold, assessment.Recommendation);
+        Assert.Equal("Partly fits.", assessment.Rationale);
+        Assert.True(assessment.RequiresHumanReview);
+        Assert.Equal(["HiddenText"], assessment.Flags);
+        var evidence = Assert.Single(assessment.Evidence);
+        Assert.Equal("Five years of C#", evidence.RequirementDescription);
+        Assert.Equal(RequirementKind.Mandatory, evidence.RequirementKind);
+        Assert.Equal(EvidenceLevel.Partial, evidence.Level);
+        Assert.Equal("three years of C# at a bank", evidence.CvQuote);
+    }
+
+    [Fact]
+    public async Task The_detail_of_an_application_without_assessment_has_none()
+    {
+        var applicationId = Guid.NewGuid();
+        _reader.Detail = DetailFor(applicationId, Guid.NewGuid());
+
+        var detail = await ServiceFor(Actor.Recruiter).GetDetailAsync(applicationId, CancellationToken.None);
+
+        Assert.Null(detail.Assessment);
+    }
+
+    [Fact]
+    public async Task The_detail_of_an_unknown_application_is_not_found()
+    {
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => ServiceFor(Actor.Recruiter).GetDetailAsync(Guid.NewGuid(), CancellationToken.None));
+
+        Assert.Equal(PipelineErrorCodes.NotFound, exception.Code);
     }
 }
