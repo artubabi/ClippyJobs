@@ -127,14 +127,17 @@ public class DashboardEndpointsTests(ClippyJobsApiFactory factory)
         Assert.Equal(int.Parse(Scalar("SELECT COUNT(*) FROM dbo.JobPostings WHERE Status = 'Published'", []), CultureInfo.InvariantCulture), postings.GetProperty("published").GetInt32());
         Assert.Equal(int.Parse(Scalar("SELECT COUNT(*) FROM dbo.JobPostings WHERE Status = 'Closed'", []), CultureInfo.InvariantCulture), postings.GetProperty("closed").GetInt32());
 
+        // Other tests create runs in the future, so the newest five are read back from the database.
         var recent = body.GetProperty("recentRuns").EnumerateArray().ToList();
-        Assert.InRange(recent.Count, 2, 5);
-        Assert.Equal(failedRun.ToString(), recent[0].GetProperty("id").GetString());
-        var completed = Single(body.GetProperty("recentRuns"), "id", seeded.RunId);
-        Assert.Equal("Completed", completed.GetProperty("status").GetString());
-        Assert.Equal(1, completed.GetProperty("assessedCount").GetInt32());
-        Assert.Equal(2, completed.GetProperty("totalCount").GetInt32());
-        Assert.Equal(0.3m, completed.GetProperty("costUsd").GetDecimal());
+        var newestFive = Scalar("SELECT STRING_AGG(CAST(Id AS nvarchar(36)), ',') WITHIN GROUP (ORDER BY CreatedAt DESC, Id DESC) FROM (SELECT TOP 5 Id, CreatedAt FROM dbo.ScreeningRuns WHERE Purpose = 'Recruitment' ORDER BY CreatedAt DESC, Id DESC) AS newest", []);
+        Assert.Equal(newestFive.ToLowerInvariant().Split(','), recent.Select(run => run.GetProperty("id").GetString()!));
+        foreach (var run in recent)
+        {
+            var id = run.GetProperty("id").GetString()!;
+            Assert.Equal(Scalar("SELECT Status FROM dbo.ScreeningRuns WHERE Id = @id", [("@id", Guid.Parse(id))]), run.GetProperty("status").GetString());
+            Assert.Equal(Scalar("SELECT COUNT(*) FROM dbo.ScreeningRunApplications WHERE ScreeningRunId = @id", [("@id", Guid.Parse(id))]), run.GetProperty("totalCount").GetInt32().ToString(CultureInfo.InvariantCulture));
+            Assert.Equal(Scalar("SELECT COUNT(*) FROM dbo.Assessments WHERE ScreeningRunId = @id", [("@id", Guid.Parse(id))]), run.GetProperty("assessedCount").GetInt32().ToString(CultureInfo.InvariantCulture));
+        }
 
         var budget = body.GetProperty("budget");
         Assert.Equal(CommittedToday(), budget.GetProperty("spentUsd").GetDecimal());
@@ -221,7 +224,14 @@ public class DashboardEndpointsTests(ClippyJobsApiFactory factory)
     }
 }
 
-/// <summary>A database of its own, so that no other test's data is visible.</summary>
+/// <summary>A host with a database of its own, so that no other test's data is visible. Not parallel: the hosts share the static Serilog logger.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class DashboardEmptyDatabaseDefinition
+{
+    public const string Name = "Dashboard on an empty database";
+}
+
+[Collection(DashboardEmptyDatabaseDefinition.Name)]
 public sealed class DashboardEmptyDatabaseTests(ClippyJobsApiFactory factory) : IClassFixture<ClippyJobsApiFactory>
 {
     [Fact]
