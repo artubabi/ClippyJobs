@@ -80,7 +80,23 @@ export class ApplyComponent {
           void this.router.navigateByUrl(appliedUrl(this.id()), {
             state: { referenceNumber: receipt.referenceNumber, postingTitle: posting?.title },
           }),
-        error: (error: unknown) => this.showError(error),
+        error: (error: unknown) => {
+          this.showError(error);
+          if (isAlreadySubmitted(error)) {
+            this.reloadCvs();
+          }
+        },
+      });
+  }
+
+  private reloadCvs() {
+    this.api
+      .listCvs(this.id())
+      .pipe(catchError(() => EMPTY))
+      .subscribe((cvs) => {
+        this.cvs.set(cvs);
+        this.form.controls.cvName.reset('', { emitEvent: false });
+        this.submitted.set(false);
       });
   }
 
@@ -91,7 +107,7 @@ export class ApplyComponent {
   }
 
   private load(id: string) {
-    return forkJoin([this.api.getPosting(id), this.api.listCvs()]).pipe(
+    return forkJoin([this.api.getPosting(id), this.api.listCvs(id)]).pipe(
       catchError((error: unknown) => {
         if (error instanceof ApiError && error.status === 404) {
           this.notAvailable.set(true);
@@ -110,4 +126,12 @@ export class ApplyComponent {
         : describeErrorKey(this.transloco, 0, undefined, undefined),
     );
   }
+}
+
+function isAlreadySubmitted(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    error.status === 409 &&
+    error.code === 'application.already_submitted'
+  );
 }

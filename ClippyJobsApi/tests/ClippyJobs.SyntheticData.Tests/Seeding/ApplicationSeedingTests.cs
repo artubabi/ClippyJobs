@@ -131,6 +131,25 @@ public class ApplicationSeedingTests : IClassFixture<SqlServerFixture>
     }
 
     [Fact]
+    public async Task Re_seeding_does_not_replace_a_rejected_demo_application()
+    {
+        await SeedAsync();
+        var before = Applications();
+        using (var connection = _database.OpenConnection())
+        {
+            using var command = new SqlCommand(
+                "UPDATE TOP (3) dbo.Applications SET Stage = N'Rejected' WHERE JobPostingId = (SELECT Id FROM dbo.JobPostings WHERE Title = 'Backend .NET Developer')",
+                connection);
+            Assert.Equal(3, command.ExecuteNonQuery());
+        }
+
+        await SeedAsync();
+
+        Assert.Equal(before.Count, Applications().Count);
+        Assert.Equal(3, Applications().Count(row => row.Stage == "Rejected"));
+    }
+
+    [Fact]
     public async Task Seeding_after_a_partial_failure_adds_only_the_missing_applications()
     {
         await SeedAsync();

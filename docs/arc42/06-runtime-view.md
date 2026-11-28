@@ -61,7 +61,7 @@ sequenceDiagram
     C->>App: /careers: published postings
     App->>Api: GET /api/public/job-postings
     C->>App: /careers/:id/apply: choose a CV
-    App->>Api: GET /api/public/cvs (names only)
+    App->>Api: GET /api/public/cvs?jobPostingId={id} (names and alreadyApplied)
     App->>Api: POST /api/public/job-postings/{id}/applications { cvName }
     Api->>Api: per-IP token bucket, input validation
     alt no tokens left

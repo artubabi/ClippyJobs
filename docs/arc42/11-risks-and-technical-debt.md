@@ -17,7 +17,7 @@
 | R9 | **Agent hallucinations** (competences not present in the CV) | Medium / high | Verbatim CV quotes required, validation in the API, recruiter decision |
 | R10 | **Secrets leaking** into the repository | Low / high | `.env` in `.gitignore`, `.env.example` without values, secret scanning in CI |
 | R11 | **Malicious or unusual PDF** in the seed or audit data (parser exploit, hidden content missed by the extractor) | Low / medium | CVs come only from the synthetic data library. Limits and rejection of active content, flagging, PDF library updates. |
-| R12 | **Spam applications** through the anonymous portal (rate limit bypassed with many IPs) | Medium / low | Token bucket per IP, one application per CV and posting, no automatic screening, recruiter review |
+| R12 | **Spam applications** through the anonymous portal (rate limit bypassed with many IPs) | Medium / low | Token bucket per IP, one active application per CV and posting ([ADR-015](adr/ADR-015-one-active-application-per-cv-and-posting.md)), no automatic screening, recruiter review |
 | R13 | **Full CV processed by the agent** (personal data reaches the model) | Low / medium | Isolated environment assumption ([2.3](02-architecture-constraints.md#23-assumptions)), synthetic data only. Real data would require PII redaction before the agent. |
 | R14 | **Package licence changes** (a free package becomes commercial) | Medium / medium | Free-licence constraint ([2.1](02-architecture-constraints.md#21-technical-constraints)), pinned versions, licence check on upgrades |
 

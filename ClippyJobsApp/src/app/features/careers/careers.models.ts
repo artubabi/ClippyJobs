@@ -17,6 +17,7 @@ export interface PublicPosting extends PublicPostingSummary {
 
 export interface CvOption {
   cvName: string;
+  alreadyApplied: boolean;
 }
 
 export interface ApplicationReceipt {

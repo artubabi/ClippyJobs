@@ -39,7 +39,7 @@ public class ApplicationSubmissionService(
             throw new NotFoundException(ApplicationErrorCodes.CvNotFound);
         }
 
-        if (await applications.ExistsAsync(candidate.Id, posting.Id, cancellationToken))
+        if (await applications.ExistsActiveAsync(candidate.Id, posting.Id, cancellationToken))
         {
             throw new ConflictException(ApplicationErrorCodes.AlreadySubmitted);
         }

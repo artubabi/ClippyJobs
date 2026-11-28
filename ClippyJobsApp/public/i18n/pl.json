@@ -45,6 +45,7 @@
       "submit": "Wyślij aplikację",
       "submitting": "Wysyłanie…",
       "loadFailed": "Nie udało się wczytać listy CV.",
+      "alreadyApplied": "Już aplikowano",
       "retry": "Spróbuj ponownie"
     },
     "done": {
@@ -121,7 +122,7 @@
       "not_found": "To CV nie jest dostępne. Wybierz inne."
     },
     "application": {
-      "already_submitted": "Aplikowano już na to stanowisko z tym CV. Wybierz inne CV albo inne stanowisko.",
+      "already_submitted": "Aplikowano już na to stanowisko z tym CV. Wybierz inne CV albo poczekaj, aż wcześniejsza aplikacja zostanie rozstrzygnięta.",
       "posting_not_published": "To stanowisko nie przyjmuje już aplikacji."
     },
     "pipeline": {

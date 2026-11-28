@@ -21,7 +21,10 @@ public class JobApplicationConfiguration : IEntityTypeConfiguration<JobApplicati
             .HasMaxLength(ReferenceNumber.Length);
         builder.Property(application => application.RejectionReason).HasMaxLength(JobApplication.MaxReasonLength);
         builder.HasIndex(application => application.ReferenceNumber).IsUnique();
-        builder.HasIndex(application => new { application.CandidateId, application.JobPostingId }).IsUnique();
+        builder.HasIndex(application => new { application.CandidateId, application.JobPostingId })
+            .IsUnique()
+            .HasFilter("[Stage] <> N'Rejected'")
+            .HasDatabaseName("UX_Applications_Candidate_Posting_Active");
         builder.HasIndex(application => new { application.JobPostingId, application.Stage, application.SubmittedAt });
         builder.HasOne<Candidate>().WithMany().HasForeignKey(application => application.CandidateId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne<JobPosting>().WithMany().HasForeignKey(application => application.JobPostingId).OnDelete(DeleteBehavior.NoAction);

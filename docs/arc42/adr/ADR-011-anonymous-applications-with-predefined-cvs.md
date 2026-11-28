@@ -10,7 +10,7 @@ Candidates have no accounts, so applying must be possible without signing in. A 
 ## Decision
 - `ClippyJobsApp` contains public routes (published postings and the application form) and the recruiter panel behind sign-in, in one Angular application.
 - Candidates **cannot upload CVs or provide contact data**. They choose one of the predefined CVs seeded into the system ([8.10](../08-crosscutting-concepts.md#810-synthetic-data)). The API receives only the CV name: `POST /api/public/job-postings/{id}/applications { cvName }`. The candidate receives an application number.
-- Public endpoints (`/api/public/*`) are explicitly marked `AllowAnonymous`. They return only published posting data and CV names, and accept applications only for `Published` postings, one per CV and posting.
+- Public endpoints (`/api/public/*`) are explicitly marked `AllowAnonymous`. They return only published posting data and CV names, and accept applications only for `Published` postings, one active application per CV and posting ([ADR-015](ADR-015-one-active-application-per-cv-and-posting.md)).
 - Abuse protection: per-IP token bucket ([8.4.4](../08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)) and **no automatic screening**. Only the recruiter starts the agent, so anonymous traffic generates no model cost.
 
 ## Consequences

@@ -45,6 +45,7 @@
       "submit": "Send application",
       "submitting": "Sending…",
       "loadFailed": "The CVs could not be loaded.",
+      "alreadyApplied": "Already applied",
       "retry": "Try again"
     },
     "done": {
@@ -121,7 +122,7 @@
       "not_found": "This CV is not available. Choose another one."
     },
     "application": {
-      "already_submitted": "You have already applied for this position with this CV. Choose another CV or another position.",
+      "already_submitted": "You have already applied for this position with this CV. Choose another CV, or wait until the earlier application is decided.",
       "posting_not_published": "This position no longer accepts applications."
     },
     "pipeline": {

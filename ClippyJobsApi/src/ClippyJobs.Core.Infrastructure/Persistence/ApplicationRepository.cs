@@ -1,4 +1,5 @@
 using ClippyJobs.Core.Domain.Applications;
+using ClippyJobs.Core.Domain.Candidates;
 using ClippyJobs.Core.Domain.Screening;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,8 +7,20 @@ namespace ClippyJobs.Core.Infrastructure.Persistence;
 
 public class ApplicationRepository(ClippyJobsDbContext context) : EfRepository<JobApplication>(context), IApplicationRepository
 {
-    public Task<bool> ExistsAsync(Guid candidateId, Guid jobPostingId, CancellationToken cancellationToken) =>
+    public Task<bool> ExistsActiveAsync(Guid candidateId, Guid jobPostingId, CancellationToken cancellationToken) =>
+        Set.AnyAsync(application => application.CandidateId == candidateId && application.JobPostingId == jobPostingId && application.Stage != PipelineStage.Rejected, cancellationToken);
+
+    public Task<bool> ExistsAnyAsync(Guid candidateId, Guid jobPostingId, CancellationToken cancellationToken) =>
         Set.AnyAsync(application => application.CandidateId == candidateId && application.JobPostingId == jobPostingId, cancellationToken);
+
+    public async Task<IReadOnlyList<string>> ListActiveCvNamesAsync(Guid jobPostingId, CancellationToken cancellationToken)
+    {
+        var names = await (from application in Set
+                           join candidate in Context.Set<Candidate>() on application.CandidateId equals candidate.Id
+                           where application.JobPostingId == jobPostingId && application.Stage != PipelineStage.Rejected
+                           select candidate.CvName).Distinct().ToListAsync(cancellationToken);
+        return [.. names.Select(name => name.Value)];
+    }
 
     public Task<int> CountForPostingAsync(Guid jobPostingId, CancellationToken cancellationToken) =>
         Set.CountAsync(application => application.JobPostingId == jobPostingId, cancellationToken);

@@ -1,6 +1,7 @@
 using ClippyJobs.Core.Application.Applications;
 using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Domain.Applications;
+using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Candidates;
 using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Domain.Jobs;
@@ -65,7 +66,7 @@ public class ApplicationServicesTests
             Task.FromResult<IReadOnlyList<string>>([.. Candidates.Select(candidate => candidate.CvName.Value).Order(StringComparer.Ordinal)]);
     }
 
-    private sealed class FakeApplications : IApplicationRepository
+    private sealed class FakeApplications(FakeCandidates candidates) : IApplicationRepository
     {
         public List<JobApplication> Applications { get; } = [];
 
@@ -79,8 +80,16 @@ public class ApplicationServicesTests
 
         public void Remove(JobApplication aggregate) => Applications.Remove(aggregate);
 
-        public Task<bool> ExistsAsync(Guid candidateId, Guid jobPostingId, CancellationToken cancellationToken) =>
+        public Task<bool> ExistsActiveAsync(Guid candidateId, Guid jobPostingId, CancellationToken cancellationToken) =>
+            Task.FromResult(Applications.Any(application => application.CandidateId == candidateId && application.JobPostingId == jobPostingId && application.Stage != PipelineStage.Rejected));
+
+        public Task<bool> ExistsAnyAsync(Guid candidateId, Guid jobPostingId, CancellationToken cancellationToken) =>
             Task.FromResult(Applications.Any(application => application.CandidateId == candidateId && application.JobPostingId == jobPostingId));
+
+        public Task<IReadOnlyList<string>> ListActiveCvNamesAsync(Guid jobPostingId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<string>>([.. Applications
+                .Where(application => application.JobPostingId == jobPostingId && application.Stage != PipelineStage.Rejected)
+                .Select(application => candidates.Candidates.Single(candidate => candidate.Id == application.CandidateId).CvName.Value)]);
 
         public Task<int> CountForPostingAsync(Guid jobPostingId, CancellationToken cancellationToken) =>
             Task.FromResult(Applications.Count(application => application.JobPostingId == jobPostingId));
@@ -96,14 +105,15 @@ public class ApplicationServicesTests
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakePostings _postings = new();
     private readonly FakeCandidates _candidates = new();
-    private readonly FakeApplications _applications = new();
+    private readonly FakeApplications _applications;
     private readonly ApplicationSubmissionService _submission;
     private readonly PublicJobBoardQueryService _board;
 
     public ApplicationServicesTests()
     {
+        _applications = new FakeApplications(_candidates);
         _submission = new ApplicationSubmissionService(_candidates, _postings, _applications, _unitOfWork, _clock);
-        _board = new PublicJobBoardQueryService(_postings, _candidates);
+        _board = new PublicJobBoardQueryService(_postings, _candidates, _applications);
     }
 
     private JobPosting AddPosting(string title, JobStatus status)
@@ -123,6 +133,31 @@ public class ApplicationServicesTests
 
         _postings.Postings.Add(posting);
         return posting;
+    }
+
+    private static void MoveTo(JobApplication application, PipelineStage stage)
+    {
+        switch (stage)
+        {
+            case PipelineStage.Assessed:
+                application.MarkAssessed();
+                break;
+            case PipelineStage.Shortlisted:
+                application.Shortlist(Actor.Recruiter);
+                break;
+            case PipelineStage.Interviewed:
+                application.Shortlist(Actor.Recruiter);
+                application.MoveTo(PipelineStage.Interviewed, Actor.Recruiter);
+                break;
+            case PipelineStage.Offer:
+                application.Shortlist(Actor.Recruiter);
+                application.MoveTo(PipelineStage.Interviewed, Actor.Recruiter);
+                application.MoveTo(PipelineStage.Offer, Actor.Recruiter);
+                break;
+            case PipelineStage.Rejected:
+                application.Reject(Actor.Recruiter, "Not a fit");
+                break;
+        }
     }
 
     private Candidate AddCandidate(string name)
@@ -201,6 +236,53 @@ public class ApplicationServicesTests
             Assert.Equal("application.already_submitted", exception.Code);
             Assert.Equal(409, exception.StatusCode);
             Assert.Single(_applications.Applications);
+        }
+
+        [Theory]
+        [InlineData(PipelineStage.New)]
+        [InlineData(PipelineStage.Assessed)]
+        [InlineData(PipelineStage.Shortlisted)]
+        [InlineData(PipelineStage.Interviewed)]
+        [InlineData(PipelineStage.Offer)]
+        public async Task Applying_again_is_refused_while_the_earlier_application_is_active(PipelineStage stage)
+        {
+            var posting = AddPosting("Backend", JobStatus.Published);
+            AddCandidate("backend-strong-01");
+            await _submission.ApplyAsync(posting.Id, "backend-strong-01", ApplicationPurpose.Recruitment, CancellationToken.None);
+            MoveTo(Assert.Single(_applications.Applications), stage);
+
+            var exception = await Assert.ThrowsAsync<ConflictException>(() => _submission.ApplyAsync(posting.Id, "backend-strong-01", ApplicationPurpose.Recruitment, CancellationToken.None));
+
+            Assert.Equal("application.already_submitted", exception.Code);
+            Assert.Single(_applications.Applications);
+        }
+
+        [Fact]
+        public async Task Applying_again_is_allowed_once_the_earlier_application_is_rejected()
+        {
+            var posting = AddPosting("Backend", JobStatus.Published);
+            var candidate = AddCandidate("backend-strong-01");
+            await _submission.ApplyAsync(posting.Id, "backend-strong-01", ApplicationPurpose.Recruitment, CancellationToken.None);
+            MoveTo(Assert.Single(_applications.Applications), PipelineStage.Rejected);
+
+            await _submission.ApplyAsync(posting.Id, "backend-strong-01", ApplicationPurpose.Recruitment, CancellationToken.None);
+
+            Assert.Equal([PipelineStage.Rejected, PipelineStage.New], _applications.Applications.Select(application => application.Stage));
+            Assert.All(_applications.Applications, application => Assert.Equal(candidate.Id, application.CandidateId));
+        }
+
+        [Fact]
+        public async Task A_second_rejection_cycle_is_allowed_too()
+        {
+            var posting = AddPosting("Backend", JobStatus.Published);
+            AddCandidate("backend-strong-01");
+            for (var round = 0; round < 3; round++)
+            {
+                await _submission.ApplyAsync(posting.Id, "backend-strong-01", ApplicationPurpose.Recruitment, CancellationToken.None);
+                MoveTo(_applications.Applications[^1], PipelineStage.Rejected);
+            }
+
+            Assert.Equal(3, _applications.Applications.Count);
         }
 
         [Fact]
@@ -326,6 +408,42 @@ public class ApplicationServicesTests
 
             Assert.Equal(["a-cv", "b-cv"], names.Select(cv => cv.CvName));
             Assert.Equal(["CvName"], typeof(PublicCvDto).GetProperties().Select(property => property.Name));
+        }
+
+        [Fact]
+        public async Task Marks_the_cvs_with_an_active_application_for_the_posting()
+        {
+            var posting = AddPosting("Backend", JobStatus.Published);
+            var other = AddPosting("Frontend", JobStatus.Published);
+            AddCandidate("cv-a");
+            AddCandidate("cv-b");
+            AddCandidate("cv-c");
+            await _submission.ApplyAsync(posting.Id, "cv-a", ApplicationPurpose.Recruitment, CancellationToken.None);
+            await _submission.ApplyAsync(posting.Id, "cv-b", ApplicationPurpose.Recruitment, CancellationToken.None);
+            await _submission.ApplyAsync(other.Id, "cv-c", ApplicationPurpose.Recruitment, CancellationToken.None);
+            MoveTo(_applications.Applications.Single(application => application.JobPostingId == posting.Id && application.CandidateId == _candidates.Candidates.Single(candidate => candidate.CvName.Value == "cv-b").Id), PipelineStage.Rejected);
+
+            var cvs = await _board.ListCvsForPostingAsync(posting.Id, CancellationToken.None);
+
+            Assert.Equal([("cv-a", true), ("cv-b", false), ("cv-c", false)], cvs.Select(cv => (cv.CvName, cv.AlreadyApplied)));
+        }
+
+        [Theory]
+        [InlineData(JobStatus.Draft)]
+        [InlineData(JobStatus.Closed)]
+        public async Task Listing_the_cvs_of_a_posting_that_is_not_published_is_not_found(JobStatus status)
+        {
+            var posting = AddPosting("Hidden", status);
+
+            var exception = await Assert.ThrowsAsync<NotFoundException>(() => _board.ListCvsForPostingAsync(posting.Id, CancellationToken.None));
+
+            Assert.Equal("job_posting.not_found", exception.Code);
+        }
+
+        [Fact]
+        public async Task Listing_the_cvs_of_an_unknown_posting_is_not_found()
+        {
+            await Assert.ThrowsAsync<NotFoundException>(() => _board.ListCvsForPostingAsync(Guid.NewGuid(), CancellationToken.None));
         }
     }
 }

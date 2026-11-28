@@ -10,4 +10,6 @@ public sealed record PublicJobPostingDto(Guid Id, string Title, string Descripti
 
 public sealed record PublicCvDto(string CvName);
 
+public sealed record PublicCvAvailabilityDto(string CvName, bool AlreadyApplied);
+
 public sealed record ApplicationSubmissionResult(string ReferenceNumber);

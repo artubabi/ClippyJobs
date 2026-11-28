@@ -17,8 +17,10 @@ public static class PublicEndpoints
         group.MapGet("/job-postings/{id:guid}", async (Guid id, PublicJobBoardQueryService board, CancellationToken cancellationToken) =>
             TypedResults.Ok(await board.GetPostingAsync(id, cancellationToken)));
 
-        group.MapGet("/cvs", async (PublicJobBoardQueryService board, CancellationToken cancellationToken) =>
-            TypedResults.Ok(await board.ListCvsAsync(cancellationToken)));
+        group.MapGet("/cvs", async (Guid? jobPostingId, PublicJobBoardQueryService board, CancellationToken cancellationToken) =>
+            jobPostingId is { } postingId
+                ? Results.Ok(await board.ListCvsForPostingAsync(postingId, cancellationToken))
+                : Results.Ok(await board.ListCvsAsync(cancellationToken)));
 
         group.MapPost("/job-postings/{id:guid}/applications", async (Guid id, ApplyRequest request, ApplicationSubmissionService submission, CancellationToken cancellationToken) =>
             Results.Json(await submission.ApplyAsync(id, request.CvName, ApplicationPurpose.Recruitment, cancellationToken), statusCode: StatusCodes.Status201Created))
