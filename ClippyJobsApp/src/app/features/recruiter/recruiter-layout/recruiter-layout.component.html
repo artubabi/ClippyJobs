@@ -1,10 +1,12 @@
 <header class="header">
   <app-brand link="/recruiter" />
   <span class="title">{{ 'recruiter.title' | transloco }}</span>
-  <app-language-switcher />
-  <button class="sign-out" type="button" (click)="signOut()">
-    {{ 'recruiter.signOut' | transloco }}
-  </button>
+  <div class="actions">
+    <app-language-switcher />
+    <button class="sign-out" type="button" (click)="signOut()">
+      {{ 'recruiter.signOut' | transloco }}
+    </button>
+  </div>
 </header>
 <div class="body">
   <nav [attr.aria-label]="'recruiter.nav.label' | transloco">

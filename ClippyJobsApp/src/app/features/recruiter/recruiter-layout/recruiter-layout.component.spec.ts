@@ -101,4 +101,23 @@ describe('RecruiterLayoutComponent', () => {
 
     expect(element.querySelector('.sign-out')?.textContent?.trim()).toBe('Wyloguj się');
   });
+
+  // jsdom cannot measure layout, so the test checks the structure and styles the shared baseline relies on.
+  it('aligns the brand and the title on one text baseline and centres the controls', async () => {
+    const { element } = await render();
+
+    const header = element.querySelector('header')!;
+    expect(getComputedStyle(header).alignItems).toBe('baseline');
+    expect(Array.from(header.children).map((child) => child.tagName.toLowerCase())).toEqual([
+      'app-brand',
+      'span',
+      'div',
+    ]);
+    expect(header.children[1].classList).toContain('title');
+
+    const actions = header.querySelector(':scope > .actions')!;
+    expect(getComputedStyle(actions).alignSelf).toBe('center');
+    expect(actions.querySelector('app-language-switcher')).not.toBeNull();
+    expect(actions.querySelector('.sign-out')).not.toBeNull();
+  });
 });
