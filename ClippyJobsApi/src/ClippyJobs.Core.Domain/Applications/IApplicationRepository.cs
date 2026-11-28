@@ -4,7 +4,13 @@ namespace ClippyJobs.Core.Domain.Applications;
 
 public interface IApplicationRepository : IRepository<JobApplication>
 {
-    Task<bool> ExistsAsync(Guid candidateId, Guid jobPostingId, CancellationToken cancellationToken);
+    /// <summary>Whether the CV has an application for the posting in any stage except <c>Rejected</c> (ADR-020).</summary>
+    Task<bool> ExistsActiveAsync(Guid candidateId, Guid jobPostingId, CancellationToken cancellationToken);
+
+    /// <summary>Whether the CV ever applied to the posting, in any stage. Lets the demo seeder stay idempotent after a rejection.</summary>
+    Task<bool> ExistsAnyAsync(Guid candidateId, Guid jobPostingId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<string>> ListActiveCvNamesAsync(Guid jobPostingId, CancellationToken cancellationToken);
 
     Task<int> CountForPostingAsync(Guid jobPostingId, CancellationToken cancellationToken);
 

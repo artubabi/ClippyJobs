@@ -1,6 +1,7 @@
 using ClippyJobs.Core.Application.Applications;
 using ClippyJobs.Core.Application.JobPostings;
 using ClippyJobs.Core.Domain.Applications;
+using ClippyJobs.Core.Domain.Candidates;
 using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.SyntheticData.Postings;
@@ -11,6 +12,8 @@ namespace ClippyJobs.SyntheticData.Seeding;
 public sealed class ApplicationSeedStep(
     JobPostingService postings,
     ApplicationSubmissionService submission,
+    ICandidateRepository candidates,
+    IApplicationRepository applications,
     ILogger<ApplicationSeedStep> logger) : ISeedStep
 {
     public string Name => "demo applications";
@@ -40,6 +43,12 @@ public sealed class ApplicationSeedStep(
 
     private async Task SubmitIfMissingAsync(Guid postingId, string cvName, CancellationToken cancellationToken)
     {
+        var candidate = await candidates.GetByCvNameAsync(CvName.Create(cvName), cancellationToken);
+        if (candidate is not null && await applications.ExistsAnyAsync(candidate.Id, postingId, cancellationToken))
+        {
+            return;
+        }
+
         try
         {
             await submission.ApplyAsync(postingId, cvName, ApplicationPurpose.Recruitment, cancellationToken);

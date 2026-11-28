@@ -172,6 +172,56 @@ public class PublicEndpointsTests
         }
 
         [Fact]
+        public async Task The_cv_list_of_a_posting_flags_the_cvs_with_an_active_application()
+        {
+            await EnsureCvAsync("backend-strong-01");
+            await EnsureCvAsync("data-strong-01");
+            var id = await CreatePostingAsync("Public flag posting", publish: true);
+            using var client = Factory.CreateClient();
+            (await ApplyAsync(client, id, new { cvName = "backend-strong-01" })).Dispose();
+
+            using var response = await client.GetAsync($"/public/cvs?jobPostingId={id}", CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var cvs = (await ReadAsync(response)).EnumerateArray().ToList();
+            Assert.All(cvs, cv => Assert.Equal(["cvName", "alreadyApplied"], cv.EnumerateObject().Select(property => property.Name)));
+            Assert.True(cvs.Single(cv => cv.GetProperty("cvName").GetString() == "backend-strong-01").GetProperty("alreadyApplied").GetBoolean());
+            Assert.False(cvs.Single(cv => cv.GetProperty("cvName").GetString() == "data-strong-01").GetProperty("alreadyApplied").GetBoolean());
+        }
+
+        [Fact]
+        public async Task The_cv_list_of_a_posting_clears_the_flag_after_rejection()
+        {
+            await EnsureCvAsync("backend-strong-01");
+            var id = await CreatePostingAsync("Public flag cleared posting", publish: true);
+            using var client = Factory.CreateClient();
+            (await ApplyAsync(client, id, new { cvName = "backend-strong-01" })).Dispose();
+            var applicationId = Query("SELECT CONVERT(nvarchar(100), Id) FROM dbo.Applications WHERE JobPostingId = @posting", [("@posting", Guid.Parse(id))]);
+            using var recruiter = Factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
+            (await recruiter.PostAsJsonAsync($"/applications/{applicationId}/reject", new { reason = "Not a fit" }, CancellationToken.None)).Dispose();
+
+            using var response = await client.GetAsync($"/public/cvs?jobPostingId={id}", CancellationToken.None);
+
+            var cv = (await ReadAsync(response)).EnumerateArray().Single(item => item.GetProperty("cvName").GetString() == "backend-strong-01");
+            Assert.False(cv.GetProperty("alreadyApplied").GetBoolean());
+        }
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        public async Task The_cv_list_of_an_unknown_or_unpublished_posting_is_not_found(bool unknown, bool publishedThenClosed)
+        {
+            var id = unknown ? Guid.NewGuid().ToString() : await CreatePostingAsync("Public flag hidden posting", publish: publishedThenClosed, close: publishedThenClosed);
+            using var client = Factory.CreateClient();
+
+            using var response = await client.GetAsync($"/public/cvs?jobPostingId={id}", CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.Equal("job_posting.not_found", (await ReadAsync(response)).GetProperty("code").GetString());
+        }
+
+        [Fact]
         public void No_public_route_mentions_screening()
         {
             var routes = Factory.Services.GetServices<EndpointDataSource>().SelectMany(source => source.Endpoints)
@@ -325,6 +375,41 @@ public class PublicEndpointsTests
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             var applicationId = Query("SELECT CONVERT(nvarchar(100), Id) FROM dbo.Applications WHERE JobPostingId = @posting", [("@posting", Guid.Parse(id))]);
             Assert.Equal(("Candidate", "JobApplication created"), Assert.Single(Audit("JobApplication", $"EntityId = '{applicationId}'")));
+        }
+
+        [Fact]
+        public async Task The_same_cv_can_apply_again_after_the_earlier_application_is_rejected_and_the_pipeline_shows_both()
+        {
+            await EnsureCvAsync("backend-strong-01");
+            var id = await CreatePostingAsync("Apply again posting", publish: true);
+            using var client = Factory.CreateClient();
+            using var first = await ApplyAsync(client, id, new { cvName = "backend-strong-01" });
+            using var duplicate = await ApplyAsync(client, id, new { cvName = "backend-strong-01" });
+            var applicationId = Query("SELECT CONVERT(nvarchar(100), Id) FROM dbo.Applications WHERE JobPostingId = @posting", [("@posting", Guid.Parse(id))]);
+            using var recruiter = Factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
+            using var rejected = await recruiter.PostAsJsonAsync($"/applications/{applicationId}/reject", new { reason = "Not a fit" }, CancellationToken.None);
+
+            using var again = await ApplyAsync(client, id, new { cvName = "backend-strong-01" });
+            using var third = await ApplyAsync(client, id, new { cvName = "backend-strong-01" });
+
+            Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, rejected.StatusCode);
+            Assert.Equal(HttpStatusCode.Created, again.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, third.StatusCode);
+            Assert.Equal("application.already_submitted", (await ReadAsync(third)).GetProperty("code").GetString());
+            using var list = await recruiter.GetAsync($"/job-postings/{id}/applications", CancellationToken.None);
+            var rows = (await ReadAsync(list)).EnumerateArray().ToList();
+            Assert.Equal(2, rows.Count);
+            Assert.Equal(["New", "Rejected"], rows.Select(row => row.GetProperty("stage").GetString()).Order(StringComparer.Ordinal));
+        }
+
+        [Fact]
+        public void Uniqueness_is_a_filtered_index_that_ignores_rejected_applications()
+        {
+            Assert.Equal(0, Count("SELECT COUNT(*) FROM sys.key_constraints WHERE name = N'UQ_Applications_Candidate_Posting'", []));
+            var filter = Query("SELECT filter_definition FROM sys.indexes WHERE name = N'UX_Applications_Candidate_Posting_Active' AND is_unique = 1", []);
+            Assert.Contains("Rejected", filter, StringComparison.Ordinal);
         }
 
         [Fact]
