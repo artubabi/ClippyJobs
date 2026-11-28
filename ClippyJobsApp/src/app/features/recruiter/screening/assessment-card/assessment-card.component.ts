@@ -13,6 +13,9 @@ import { Assessment } from '../screening.models';
 })
 export class AssessmentCardComponent {
   readonly assessment = input.required<Assessment>();
-  /** Shown inside a view that already names the application and explains its flags, such as the application drawer. */
+  /**
+   * Shown inside a view that already names the application and explains its flags, such as the
+   * application drawer. The card then shows neither, so the flags are not listed twice.
+   */
   readonly embedded = input(false);
 }

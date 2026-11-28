@@ -237,6 +237,11 @@ public class PipelineEndpointsTests
 
         private HttpClient Agent() => Factory.CreateAuthenticatedClient([PolicyNames.Agent]);
 
+        private sealed class FixedClock(DateTimeOffset now) : IClock
+        {
+            public DateTimeOffset UtcNow => now;
+        }
+
         private async Task AssessAsync(AgentRunSeeder.Seeded seeded, Guid runId, Guid applicationId, int score, string rationale)
         {
             using var agent = Agent();
@@ -246,10 +251,17 @@ public class PipelineEndpointsTests
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         }
 
-        private async Task<Guid> StartAnotherRunAsync(AgentRunSeeder.Seeded seeded, Guid applicationId)
+        // The seeded run is created with the real clock, so an hour later (whole seconds) is reliably newer.
+        private static DateTimeOffset LaterThanTheSeededRun()
+        {
+            var now = DateTimeOffset.UtcNow.AddHours(1);
+            return new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, TimeSpan.Zero);
+        }
+
+        private async Task<Guid> StartAnotherRunAsync(AgentRunSeeder.Seeded seeded, Guid applicationId, DateTimeOffset createdAt)
         {
             await using var scope = Factory.Services.CreateAsyncScope();
-            var clock = scope.ServiceProvider.GetRequiredService<IClock>();
+            var clock = new FixedClock(createdAt);
             var run = ScreeningRun.Create(seeded.PostingId, ApplicationPurpose.Recruitment, ScreeningMode.Shortlist, 1, [applicationId], 40, 1m, AgentRunSeeder.Canary, clock);
             run.Start(clock);
             await scope.ServiceProvider.GetRequiredService<IScreeningRunRepository>().AddAsync(run, CancellationToken.None);
@@ -312,8 +324,7 @@ public class PipelineEndpointsTests
         {
             var seeded = await _seeder.SeedAsync();
             await AssessAsync(seeded, seeded.RunId, seeded.StrongApplicationId, 55, "First look.");
-            await Task.Delay(50, CancellationToken.None);
-            var newer = await StartAnotherRunAsync(seeded, seeded.StrongApplicationId);
+            var newer = await StartAnotherRunAsync(seeded, seeded.StrongApplicationId, LaterThanTheSeededRun());
             await AssessAsync(seeded, newer, seeded.StrongApplicationId, 85, "Second look.");
 
             var assessment = (await DetailAsync(seeded.StrongApplicationId)).GetProperty("assessment");
@@ -324,6 +335,28 @@ public class PipelineEndpointsTests
             Assert.Equal("Second look.", assessment.GetProperty("rationale").GetString());
             Assert.Equal(card.GetProperty("screeningRunId").GetString(), assessment.GetProperty("screeningRunId").GetString());
             Assert.Equal(card.GetProperty("score").GetInt32(), assessment.GetProperty("score").GetInt32());
+        }
+
+        [Fact]
+        public async Task Runs_with_the_same_creation_time_are_ordered_by_id()
+        {
+            var seeded = await _seeder.SeedAsync();
+            var createdAt = LaterThanTheSeededRun();
+            var first = await StartAnotherRunAsync(seeded, seeded.StrongApplicationId, createdAt);
+            var second = await StartAnotherRunAsync(seeded, seeded.StrongApplicationId, createdAt);
+            var larger = first.CompareTo(second) > 0 ? first : second;
+            var smaller = larger == first ? second : first;
+            // The run with the larger id is assessed first, so neither insertion order nor the newest assessment can explain the result.
+            await AssessAsync(seeded, larger, seeded.StrongApplicationId, 85, "Larger id.");
+            await AssessAsync(seeded, smaller, seeded.StrongApplicationId, 30, "Smaller id.");
+
+            var assessment = (await DetailAsync(seeded.StrongApplicationId)).GetProperty("assessment");
+            var card = (await CardAsync(seeded.PostingId, seeded.StrongApplicationId)).GetProperty("latestAssessment");
+
+            Assert.Equal(larger.ToString(), assessment.GetProperty("screeningRunId").GetString());
+            Assert.Equal("Larger id.", assessment.GetProperty("rationale").GetString());
+            Assert.Equal(larger.ToString(), card.GetProperty("screeningRunId").GetString());
+            Assert.Equal(85, card.GetProperty("score").GetInt32());
         }
 
         [Fact]

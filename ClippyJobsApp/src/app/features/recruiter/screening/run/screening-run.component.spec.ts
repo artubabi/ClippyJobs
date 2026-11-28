@@ -105,6 +105,15 @@ describe('ScreeningRunComponent', () => {
     expect(element.querySelector('table.evidence')).not.toBeNull();
   });
 
+  it('explains the CV flags on each assessment, as the card is not embedded here', async () => {
+    await answer(testRun({ assessments: [testAssessment({ flags: ['HiddenText'] })] }));
+
+    expect(element.querySelector('app-assessment-card')?.classList).not.toContain('embedded');
+    expect(element.querySelector('app-assessment-card app-cv-flags .flag')?.textContent).toContain(
+      'Hidden text detected',
+    );
+  });
+
   it('shows the shortlist proposal as plain text', async () => {
     await answer(
       testRun({

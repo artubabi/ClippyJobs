@@ -24,7 +24,9 @@
   @if (item.requiresHumanReview) {
     <p class="review" role="note">{{ 'screening.assessment.humanReview' | transloco }}</p>
   }
-  <app-cv-flags [flags]="item.flags" [explain]="!embedded()" />
+  @if (!embedded()) {
+    <app-cv-flags [flags]="item.flags" [explain]="true" />
+  }
 
   <section class="rationale">
     <h4>{{ 'screening.assessment.rationale' | transloco }}</h4>

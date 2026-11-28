@@ -79,6 +79,19 @@ describe('AssessmentCardComponent', () => {
     expect(element.classList).toContain('embedded');
   });
 
+  it('lists the CV flags only when it is not embedded, as the embedding view explains them', async () => {
+    await show({ flags: ['HiddenText'], requiresHumanReview: true });
+    expect(element.querySelector('app-cv-flags .flag')?.textContent).toContain(
+      'Hidden text detected',
+    );
+
+    fixture.componentRef.setInput('embedded', true);
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-cv-flags')).toBeNull();
+    expect(element.querySelector('.review')?.textContent).toContain('human review');
+  });
+
   it('shows the links its host projects below the assessment', async () => {
     @Component({
       imports: [AssessmentCardComponent],

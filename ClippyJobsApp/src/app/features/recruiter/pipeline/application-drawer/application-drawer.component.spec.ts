@@ -151,9 +151,9 @@ describe('ApplicationDrawerComponent', () => {
     );
     expect(section.querySelector('.rationale p')?.textContent).toContain('strong delivery record');
     expect(section.querySelector('.review')).not.toBeNull();
-    expect(section.querySelector('app-cv-flags .flag')?.textContent).toContain(
-      'Hidden text detected',
-    );
+    // The drawer explains the flags once at the top; the embedded card does not repeat them.
+    expect(section.querySelector('app-cv-flags')).toBeNull();
+    expect(element.querySelectorAll('app-cv-flags')).toHaveLength(1);
     expect(section.querySelector('.evidence tbody td.quote')?.textContent).toBe(
       'Five years of C# and .NET in production',
     );
