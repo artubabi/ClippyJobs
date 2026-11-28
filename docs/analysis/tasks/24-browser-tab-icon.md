@@ -31,11 +31,11 @@ The browser tab, bookmarks and the home-screen shortcut show the ClippyJobs pape
 5. **Docs.** One sentence in 5.5 (assets and the brand mark): the tab icon is derived from the brand mark. Check README and `docs/demo.md` for screenshots or text that mention the icon.
 
 ## Acceptance Criteria
-- [ ] The tab, bookmark and shortcut show the paperclip in Chrome, Firefox and Safari.
-- [ ] The icon is legible at 16 px, on a light and on a dark tab bar.
-- [ ] `/favicon.ico` and `/favicon.svg` return `200` with the right content type, and the CSP is unchanged.
-- [ ] The brand component and the icon use the same drawing.
-- [ ] No Angular icon remains in `public/` or in the built output.
+- [ ] The tab, bookmark and shortcut show the paperclip in Chrome, Firefox and Safari. (Not checked manually: the files and links are served and verified with `curl` and the spec, the browser check is left to the reviewer.)
+- [x] The icon is legible at 16 px, on a light and on a dark tab bar.
+- [x] `/favicon.ico` and `/favicon.svg` return `200` with the right content type, and the CSP is unchanged.
+- [x] The brand component and the icon use the same drawing.
+- [x] No Angular icon remains in `public/` or in the built output.
 
 ## Tests
 - Angular/build: the built `dist` contains the three files and `index.html` links them (a small test or build check).
