@@ -14,9 +14,11 @@ public class JobApplication : Entity<Guid>, IAggregateRoot, IHasAuditReason
     {
         [PipelineStage.New] = [PipelineStage.Shortlisted, PipelineStage.Rejected],
         [PipelineStage.Assessed] = [PipelineStage.Shortlisted, PipelineStage.Rejected],
-        [PipelineStage.Shortlisted] = [PipelineStage.Interviewed, PipelineStage.Rejected],
+        [PipelineStage.Shortlisted] = [PipelineStage.Interviewed, PipelineStage.Rejected, PipelineStage.Assessed, PipelineStage.New],
         [PipelineStage.Interviewed] = [PipelineStage.Offer, PipelineStage.Rejected],
     };
+
+    private string? _auditReason;
 
     private JobApplication()
         : base(Guid.Empty)
@@ -49,7 +51,7 @@ public class JobApplication : Entity<Guid>, IAggregateRoot, IHasAuditReason
 
     public string? RejectionReason { get; private set; }
 
-    string? IHasAuditReason.AuditReason => RejectionReason;
+    string? IHasAuditReason.AuditReason => _auditReason;
 
     public static JobApplication Submit(JobPosting posting, Candidate candidate, ApplicationPurpose purpose, IClock clock) =>
         purpose == ApplicationPurpose.Recruitment && posting.Status != JobStatus.Published
@@ -61,6 +63,7 @@ public class JobApplication : Entity<Guid>, IAggregateRoot, IHasAuditReason
         if (Stage == PipelineStage.New)
         {
             Stage = PipelineStage.Assessed;
+            _auditReason = null;
         }
     }
 
@@ -73,7 +76,7 @@ public class JobApplication : Entity<Guid>, IAggregateRoot, IHasAuditReason
     public void MoveTo(PipelineStage stage, Actor actor)
     {
         RequireRecruiter(actor);
-        if (stage is PipelineStage.Rejected or PipelineStage.Shortlisted)
+        if (stage is not (PipelineStage.Interviewed or PipelineStage.Offer))
         {
             throw new ConflictException(PipelineErrorCodes.TransitionNotAllowed);
         }
@@ -97,6 +100,20 @@ public class JobApplication : Entity<Guid>, IAggregateRoot, IHasAuditReason
 
         ChangeStage(PipelineStage.Rejected);
         RejectionReason = trimmed;
+        _auditReason = trimmed;
+    }
+
+    public void Unshortlist(Actor actor, bool hasAssessment, string? reason)
+    {
+        RequireRecruiter(actor);
+        var trimmed = reason?.Trim();
+        if (trimmed?.Length > MaxReasonLength)
+        {
+            throw new FriendlyException(PipelineErrorCodes.ReasonTooLong);
+        }
+
+        ChangeStage(hasAssessment ? PipelineStage.Assessed : PipelineStage.New);
+        _auditReason = string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
 
     private static void RequireRecruiter(Actor actor)
@@ -115,5 +132,6 @@ public class JobApplication : Entity<Guid>, IAggregateRoot, IHasAuditReason
         }
 
         Stage = target;
+        _auditReason = null;
     }
 }
