@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { translocoTesting } from '../../../../../testing/transloco-testing';
+import { testAssessment } from '../../screening/screening.testing';
 import { testDetail } from '../pipeline.testing';
 import { ApplicationDrawerComponent } from './application-drawer.component';
 
@@ -21,7 +23,7 @@ describe('ApplicationDrawerComponent', () => {
     );
     await TestBed.configureTestingModule({
       imports: [ApplicationDrawerComponent, translocoTesting()],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ApplicationDrawerComponent);
@@ -127,6 +129,90 @@ describe('ApplicationDrawerComponent', () => {
     expect(element.querySelector('.rejection')?.textContent).toContain(
       'Lacks the mandatory experience',
     );
+  });
+
+  it('shows the latest assessment with its evidence and links to its run', async () => {
+    await load(
+      testDetail({
+        flags: ['HiddenText'],
+        assessment: testAssessment({
+          screeningRunId: 'run-7',
+          flags: ['HiddenText'],
+          requiresHumanReview: true,
+        }),
+      }),
+    );
+
+    const section = element.querySelector('section[aria-labelledby="drawer-assessment"]')!;
+    expect(section.querySelector('h3')?.textContent?.trim()).toBe('Agent assessment');
+    expect(section.querySelector('.score-value')?.textContent).toBe('86');
+    expect(section.querySelector('.recommendation')?.textContent?.trim()).toBe(
+      'Recommend shortlisting',
+    );
+    expect(section.querySelector('.rationale p')?.textContent).toContain('strong delivery record');
+    expect(section.querySelector('.review')).not.toBeNull();
+    expect(section.querySelector('app-cv-flags .flag')?.textContent).toContain(
+      'Hidden text detected',
+    );
+    expect(section.querySelector('.evidence tbody td.quote')?.textContent).toBe(
+      'Five years of C# and .NET in production',
+    );
+    expect(section.querySelector('.reference')).toBeNull();
+    const link = section.querySelector<HTMLAnchorElement>('a.run-link')!;
+    expect(link.getAttribute('href')).toBe('/recruiter/screening/runs/run-7');
+    expect(link.textContent?.trim()).toBe('Open screening run');
+    expect(section.querySelector('.not-assessed')).toBeNull();
+  });
+
+  it('says that an application is not assessed yet and offers no start button', async () => {
+    await load();
+
+    const section = element.querySelector('section[aria-labelledby="drawer-assessment"]')!;
+    expect(section.querySelector('.not-assessed-title')?.textContent).toBe('Not assessed yet');
+    expect(section.querySelector('.not-assessed')?.textContent).toContain('posting editor');
+    expect(section.querySelector('.not-assessed')?.textContent).toContain('Screening page');
+    expect(section.querySelector('button')).toBeNull();
+    expect(section.querySelector('app-assessment-card')).toBeNull();
+  });
+
+  it('renders the agent text of the assessment as plain text, never as markup', async () => {
+    const markup = '<img src=x onerror=alert(1)><b>bold</b>';
+    await load(
+      testDetail({
+        assessment: testAssessment({
+          rationale: markup,
+          evidence: [
+            {
+              requirementId: 'r-1',
+              requirementDescription: 'Five years of C#',
+              requirementKind: 'Mandatory',
+              level: 'Met',
+              cvQuote: markup,
+            },
+          ],
+        }),
+      }),
+    );
+
+    const card = element.querySelector('app-assessment-card')!;
+    expect(card.querySelector('img')).toBeNull();
+    expect(card.querySelector('b')).toBeNull();
+    expect(card.querySelector('.rationale p')?.textContent).toBe(markup);
+    expect(card.querySelector('td.quote')?.textContent).toBe(markup);
+  });
+
+  it('shows the new assessment after a reload', async () => {
+    await load();
+
+    fixture.componentRef.setInput('version', 1);
+    await fixture.whenStable();
+    controller
+      .expectOne('/api/applications/a-1')
+      .flush(testDetail({ stage: 'Assessed', assessment: testAssessment({ score: 64 }) }));
+    await fixture.whenStable();
+
+    expect(element.querySelector('.not-assessed')).toBeNull();
+    expect(element.querySelector('app-assessment-card .score-value')?.textContent).toBe('64');
   });
 
   it('offers the decisions for the current stage', async () => {

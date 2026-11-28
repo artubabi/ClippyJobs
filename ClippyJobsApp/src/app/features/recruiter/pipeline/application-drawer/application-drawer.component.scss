@@ -98,6 +98,21 @@ h3 {
   font-weight: 600;
 }
 
+.not-assessed {
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--color-steel);
+  border-radius: var(--radius);
+}
+
+.not-assessed-title {
+  font-weight: 700;
+}
+
+.run-link {
+  align-self: flex-start;
+  font-weight: 600;
+}
+
 .rejection {
   padding-left: var(--space-3);
   border-left: 4px solid var(--color-alert);

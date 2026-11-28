@@ -32,6 +32,7 @@ export function testDetail(overrides: Partial<ApplicationDetail> = {}): Applicat
         occurredAt: '2026-11-20T12:00:00Z',
       },
     ],
+    assessment: null,
     ...overrides,
   };
 }
