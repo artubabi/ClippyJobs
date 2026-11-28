@@ -36,11 +36,11 @@ The pipeline card shows score, recommendation and the "needs human review" badge
 8. arc42 5.2.6 (detail fields) and the pipeline UI text in 5.5 (drawer). Update the [demo](../../demo.md) step that reads assessments, so it also shows the drawer.
 
 ## Acceptance Criteria
-- [ ] The drawer of an assessed application shows score, recommendation, rationale, flags and the evidence table of the latest assessment, and links to its run.
-- [ ] Card and drawer always show the same score.
-- [ ] An application without assessment shows "Not assessed yet".
-- [ ] The agent text is never rendered as HTML.
-- [ ] Applications of other purposes (`FairnessAudit`) stay `404`.
+- [x] The drawer of an assessed application shows score, recommendation, rationale, flags and the evidence table of the latest assessment, and links to its run.
+- [x] Card and drawer always show the same score.
+- [x] An application without assessment shows "Not assessed yet".
+- [x] The agent text is never rendered as HTML.
+- [x] Applications of other purposes (`FairnessAudit`) stay `404`.
 
 ## Tests
 - Integration: detail endpoint with no assessment, with one assessment, and with assessments from two runs (newest returned), `404` for an audit application, `403` for an agent token (authorisation matrix).

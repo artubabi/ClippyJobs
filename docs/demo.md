@@ -22,7 +22,7 @@ The portal accepts no uploads: candidates choose from the registered synthetic C
 ## 3. Screening and shortlist (needs the API key)
 
 1. Open the posting (or "Screening"), enter how many CVs to screen (new applications only, the panel shows the eligible count) and start the run. The run page polls until it ends.
-2. Review each assessment: score, recommendation, rationale and the evidence table (requirement, level, CV quote). Candidates with flagged CVs are marked "Needs human review".
+2. Review each assessment: score, recommendation, rationale and the evidence table (requirement, level, CV quote). Candidates with flagged CVs are marked "Needs human review". The same assessment is in the candidate's pipeline drawer under "Agent assessment", with a link back to the run; an application that was not screened yet shows "Not assessed yet".
 3. In the shortlist panel, change the proposed selection (unselect one, add another) and accept it. The decision states that nobody is rejected ([arc42 8.4.3](arc42/08-crosscutting-concepts.md#843-human-approval)). The accepted candidates are in the `Shortlisted` column of the pipeline, and the run page shows the decision note "accepted with changes" (`shortlist.decision.acceptedModified`). The audit entry of the proposal (reason `modified`) is not shown in the UI.
 
 Without a key, starting the run shows the translated error for `screening.agent_unavailable`.
