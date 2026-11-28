@@ -59,14 +59,14 @@ public static class DependencyInjection
     /// <summary>Registers the typed agent client with its resilience pipeline. Public so tests can run the real pipeline.</summary>
     public static IHttpClientBuilder AddAgentClient(this IServiceCollection services)
     {
-        var builder = services.AddHttpClient<IAgentClient, HttpAgentClient>((serviceProvider, client) =>
+        services.AddHttpClient(HttpAgentClient.StatusClientName, (serviceProvider, client) =>
             {
-                var baseUrl = serviceProvider.GetRequiredService<IOptions<AgentServiceOptions>>().Value.BaseUrl;
-                if (Uri.TryCreate(baseUrl?.TrimEnd('/') + "/", UriKind.Absolute, out var address) && !string.IsNullOrWhiteSpace(baseUrl))
-                {
-                    client.BaseAddress = address;
-                }
+                SetAgentAddress(serviceProvider, client);
+                client.Timeout = HttpAgentClient.StatusTimeout;
+                client.MaxResponseContentBufferSize = 4096;
             });
+
+        var builder = services.AddHttpClient<IAgentClient, HttpAgentClient>(SetAgentAddress);
         builder.AddStandardResilienceHandler(resilience =>
             {
                 resilience.AttemptTimeout.Timeout = TimeSpan.FromSeconds(10);
@@ -82,5 +82,14 @@ public static class DependencyInjection
                     || arguments.Outcome.Result is { StatusCode: HttpStatusCode.RequestTimeout or HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout });
             });
         return builder;
+    }
+
+    private static void SetAgentAddress(IServiceProvider serviceProvider, HttpClient client)
+    {
+        var baseUrl = serviceProvider.GetRequiredService<IOptions<AgentServiceOptions>>().Value.BaseUrl;
+        if (Uri.TryCreate(baseUrl?.TrimEnd('/') + "/", UriKind.Absolute, out var address) && !string.IsNullOrWhiteSpace(baseUrl))
+        {
+            client.BaseAddress = address;
+        }
     }
 }

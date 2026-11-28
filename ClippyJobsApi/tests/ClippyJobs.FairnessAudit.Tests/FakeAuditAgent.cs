@@ -37,6 +37,8 @@ public sealed class FakeAuditAgent(IServiceScopeFactory scopes, double femaleBon
 
     public int Started => Volatile.Read(ref _started);
 
+    public Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken) => Task.FromResult(Unavailable ? AgentStatus.Unreachable : AgentStatus.Ready);
+
     public async Task StartRunAsync(Guid runId, ScreeningMode mode, string canaryToken, AgentRunLimits limits, CancellationToken cancellationToken)
     {
         if (Unavailable)

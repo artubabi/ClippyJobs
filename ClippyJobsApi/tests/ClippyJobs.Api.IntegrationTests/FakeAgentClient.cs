@@ -11,6 +11,8 @@ public sealed class FakeAgentClient : IAgentClient
 
     public bool Unavailable { get; set; }
 
+    public AgentStatus Status { get; set; } = AgentStatus.Ready;
+
     public IReadOnlyList<StartedRun> Started
     {
         get
@@ -36,4 +38,6 @@ public sealed class FakeAgentClient : IAgentClient
 
         return Task.CompletedTask;
     }
+
+    public Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken) => Task.FromResult(Status);
 }

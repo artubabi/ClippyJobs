@@ -26,6 +26,11 @@ public class HttpAgentClientTests
         }
     }
 
+    private sealed class NoStatusClients : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => throw new NotSupportedException();
+    }
+
     private sealed class FakeCorrelation(string? id) : ICorrelationIdAccessor
     {
         public string? CorrelationId { get; } = id;
@@ -34,6 +39,7 @@ public class HttpAgentClientTests
     private static HttpAgentClient Client(StubHandler handler, string? apiKey = "service-key-service-key-service-key", string? baseUrl = "http://agent:8080/", string? correlation = "corr-1") =>
         new(
             new HttpClient(handler) { BaseAddress = baseUrl is null ? null : new Uri(baseUrl) },
+            new NoStatusClients(),
             Options.Create(new AgentServiceOptions { ApiKey = apiKey }),
             new FakeCorrelation(correlation),
             NullLogger<HttpAgentClient>.Instance);
