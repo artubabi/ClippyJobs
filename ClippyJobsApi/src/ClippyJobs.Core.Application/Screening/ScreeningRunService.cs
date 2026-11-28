@@ -13,6 +13,7 @@ public class ScreeningRunService(
     IApplicationRepository applications,
     IJobPostingRepository postings,
     IAgentClient agent,
+    DailyBudgetService dailyBudget,
     IUnitOfWork unitOfWork,
     IClock clock,
     IOptions<ScreeningOptions> options) : IStaleRunTimeouts
@@ -92,14 +93,7 @@ public class ScreeningRunService(
 
     private async Task EnsureWithinDailyBudgetAsync(CancellationToken cancellationToken)
     {
-        var dayStart = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero);
-        var usages = await runs.ListBudgetUsageSinceAsync(dayStart, cancellationToken);
-
-        // Rule: see arc42 5.2.8, step 3.
-        var committed = usages.Sum(usage => usage.Status is ScreeningRunStatus.Pending or ScreeningRunStatus.Running or ScreeningRunStatus.TimedOut
-            ? Math.Max(usage.CostUsd, usage.MaxBudgetUsd)
-            : usage.CostUsd);
-        if (committed + Options.MaxBudgetUsd > Options.DailyBudgetUsd)
+        if (!(await dailyBudget.GetTodayAsync(cancellationToken)).HasRoomForRun)
         {
             throw new ConflictException(ScreeningErrorCodes.DailyBudgetExceeded);
         }
