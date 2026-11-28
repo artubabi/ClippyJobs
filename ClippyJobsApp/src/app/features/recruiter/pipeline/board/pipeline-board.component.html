@@ -43,6 +43,7 @@
               (open)="openDetail(item)"
               (shortlist)="shortlist(item.id)"
               (move)="move(item.id, $event)"
+              (unshortlist)="askUnshortlist(item.id, $event)"
               (reject)="askReject(item.id)"
             />
           } @empty {
@@ -80,7 +81,18 @@
     (closed)="openId.set(undefined)"
     (shortlist)="shortlist(id)"
     (move)="move(id, $event)"
+    (unshortlist)="askUnshortlist(id, $event)"
     (reject)="askReject(id)"
+  />
+}
+
+@if (unshortlisting(); as request) {
+  <app-unshortlist-dialog
+    [referenceNumber]="request.item.referenceNumber"
+    [target]="request.target"
+    [busy]="busy()"
+    (confirmed)="unshortlist($event)"
+    (cancelled)="unshortlisting.set(undefined)"
   />
 }
 

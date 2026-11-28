@@ -24,8 +24,8 @@ The recruiter sees applications per posting in pipeline stages, opens the origin
    - `Application` behaviour (implements `IHasAuditReason`):
      - `MarkAssessed()` (`New → Assessed`, used by the agent's assessment flow),
      - `Shortlist(actor)` (`New`/`Assessed → Shortlisted`, recruiter only),
-     - `MoveTo(stage, actor)` for the other recruiter transitions in the arc42 8.1 diagram (`Shortlisted → Interviewed`, `Interviewed → Offer`),
-     - `Reject(actor, reason)`: recruiter only, non-empty reason, from any non-terminal stage. Stores `RejectionReason`, which is exposed as `AuditReason`.
+     - `MoveTo(stage, actor)` for the forward recruiter transitions in the arc42 8.1 diagram (`Shortlisted → Interviewed`, `Interviewed → Offer`; the step back from `Shortlisted` came later with [task 22](22-undo-shortlist.md)),
+     - `Reject(actor, reason)`: recruiter only, non-empty reason, from any non-terminal stage. Stores `RejectionReason`, which is also the `AuditReason` of the rejection ([arc42 8.11](../../arc42/08-crosscutting-concepts.md#811-auditing)).
      - terminal stages (`Offer`, `Rejected`) cannot change.
    - Transitions are defined in one table inside the entity, so the state diagram and the code match. Violations throw `FriendlyException` (`pipeline.transition_not_allowed`, `pipeline.reason_required`, `pipeline.reason_too_long`, `pipeline.changed_concurrently`, `pipeline.recruiter_only`).
    - Read ports `IPipelineReader` (list, detail and original CV of recruitment applications) and `IAuditTrailReader` (audit entries of one entity), implemented in Infrastructure.

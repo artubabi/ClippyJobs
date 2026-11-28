@@ -287,7 +287,8 @@
     "card": {
       "open": "Open application {{ reference }}",
       "assessment": "Latest assessment: score {{ score }}, {{ recommendation }}",
-      "review": "Needs human review"
+      "review": "Needs human review",
+      "assessedByAgent": "Assessed by agent"
     },
     "actions": {
       "shortlist": "Shortlist",
@@ -295,6 +296,10 @@
       "moveTo": {
         "Interviewed": "Mark as interviewed",
         "Offer": "Make an offer"
+      },
+      "unshortlist": {
+        "Assessed": "Back to assessed",
+        "New": "Back to new"
       }
     },
     "reject": {
@@ -328,7 +333,24 @@
     },
     "history": {
       "created": "Application submitted",
-      "stageChanged": "Moved from {{ from }} to {{ to }}"
+      "stageChanged": "Moved from {{ from }} to {{ to }}",
+      "unshortlisted": "Taken off the shortlist, back to {{ to }}"
+    },
+    "unshortlist": {
+      "title": {
+        "Assessed": "Move {{ reference }} back to assessed",
+        "New": "Move {{ reference }} back to new"
+      },
+      "intro": {
+        "Assessed": "The application leaves the shortlist and keeps its agent assessment. You can shortlist it again later.",
+        "New": "The application leaves the shortlist. It has no agent assessment, so the next screening run can assess it."
+      },
+      "reasonLabel": "Reason (optional)",
+      "confirm": {
+        "Assessed": "Move back to assessed",
+        "New": "Move back to new"
+      },
+      "cancel": "Cancel"
     }
   },
   "screening": {

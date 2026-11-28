@@ -304,6 +304,60 @@ describe('PipelineBoardComponent', () => {
     expect(element.querySelector('app-reject-dialog')).toBeNull();
   });
 
+  it('steps back from the shortlist without a reason', async () => {
+    await loadBoard();
+
+    await click(button(lane('Shortlisted'), 'Back to new'));
+    const dialog = element.querySelector('app-unshortlist-dialog') as HTMLElement;
+    expect(dialog.querySelector('h2')?.textContent?.trim()).toBe('Move CCCCCCCCCC back to new');
+    await click(button(dialog, 'Move back to new'));
+
+    const request = controller.expectOne('/api/applications/a-3/unshortlist');
+    expect(request.request.body).toEqual({ reason: null });
+    request.flush(null);
+    await fixture.whenStable();
+    controller
+      .expectOne('/api/job-postings/p-1/applications')
+      .flush([testItem({ id: 'a-3', referenceNumber: 'CCCCCCCCCC', stage: 'New' })]);
+    await fixture.whenStable();
+    expect(element.querySelector('app-unshortlist-dialog')).toBeNull();
+    expect(lane('New').querySelectorAll('app-application-card')).toHaveLength(1);
+  });
+
+  it('steps an assessed application back to assessed with the reason', async () => {
+    controller
+      .expectOne('/api/job-postings')
+      .flush([testSummary({ id: 'p-1', title: 'Backend', status: 'Published' })]);
+    await fixture.whenStable();
+    controller
+      .expectOne('/api/job-postings/p-1/applications')
+      .flush([testItem({ id: 'a-5', stage: 'Shortlisted', hasAssessment: true })]);
+    await fixture.whenStable();
+
+    await click(button(lane('Shortlisted'), 'Back to assessed'));
+    const dialog = element.querySelector('app-unshortlist-dialog') as HTMLElement;
+    const textarea = dialog.querySelector('textarea')!;
+    textarea.value = '  Shortlisted by mistake ';
+    textarea.dispatchEvent(new Event('input'));
+    await click(button(dialog, 'Move back to assessed'));
+
+    const request = controller.expectOne('/api/applications/a-5/unshortlist');
+    expect(request.request.body).toEqual({ reason: 'Shortlisted by mistake' });
+    request.flush(null);
+    await fixture.whenStable();
+    controller.expectOne('/api/job-postings/p-1/applications').flush([]);
+  });
+
+  it('does not step back when the dialog is cancelled', async () => {
+    await loadBoard();
+    await click(button(lane('Shortlisted'), 'Back to new'));
+
+    await click(button(element.querySelector('app-unshortlist-dialog') as HTMLElement, 'Cancel'));
+
+    expect(element.querySelector('app-unshortlist-dialog')).toBeNull();
+    controller.expectNone('/api/applications/a-3/unshortlist');
+  });
+
   it('opens the detail drawer with the original CV and closes it again', async () => {
     await loadBoard();
 

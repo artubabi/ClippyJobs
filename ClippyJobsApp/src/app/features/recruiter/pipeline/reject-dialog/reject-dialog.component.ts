@@ -10,7 +10,7 @@ import {
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { FocusTrapDirective } from '../../../../core/a11y/focus-trap.directive';
-import { REJECTION_REASON_MAX_LENGTH } from '../pipeline.models';
+import { REASON_MAX_LENGTH } from '../pipeline.models';
 
 @Component({
   selector: 'app-reject-dialog',
@@ -29,12 +29,12 @@ export class RejectDialogComponent {
   readonly confirmed = output<string>();
   readonly cancelled = output();
 
-  protected readonly maxLength = REJECTION_REASON_MAX_LENGTH;
+  protected readonly maxLength = REASON_MAX_LENGTH;
   protected readonly reason = new FormControl('', {
     nonNullable: true,
     validators: [
       (control) => (String(control.value).trim() ? null : { required: true }),
-      Validators.maxLength(REJECTION_REASON_MAX_LENGTH),
+      Validators.maxLength(REASON_MAX_LENGTH),
     ],
   });
   protected readonly submitted = signal(false);
@@ -60,6 +60,13 @@ export class RejectDialogComponent {
 
   protected onEscape(event: Event) {
     event.stopPropagation();
-    this.cancelled.emit();
+    this.cancel();
+  }
+
+  /** A request is in flight, so the dialog stays until it has answered. */
+  protected cancel() {
+    if (!this.busy()) {
+      this.cancelled.emit();
+    }
   }
 }

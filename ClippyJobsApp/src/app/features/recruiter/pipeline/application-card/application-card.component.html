@@ -31,12 +31,17 @@
       }
     </p>
   }
+  @if (item().hasAssessment) {
+    <p class="assessed">{{ 'pipeline.card.assessedByAgent' | transloco }}</p>
+  }
   <app-cv-flags [flags]="item().flags" />
   <app-application-actions
     [stage]="item().stage"
+    [hasAssessment]="item().hasAssessment"
     [busy]="busy()"
     (shortlist)="shortlist.emit()"
     (move)="move.emit($event)"
+    (unshortlist)="unshortlist.emit($event)"
     (reject)="reject.emit()"
   />
 </article>

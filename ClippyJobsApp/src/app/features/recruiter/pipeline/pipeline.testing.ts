@@ -9,6 +9,7 @@ export function testItem(overrides: Partial<PipelineItem> = {}): PipelineItem {
     submittedAt: '2026-11-20T12:00:00Z',
     flags: [],
     latestAssessment: null,
+    hasAssessment: false,
     ...overrides,
   };
 }
@@ -33,6 +34,7 @@ export function testDetail(overrides: Partial<ApplicationDetail> = {}): Applicat
       },
     ],
     assessment: null,
+    hasAssessment: false,
     ...overrides,
   };
 }

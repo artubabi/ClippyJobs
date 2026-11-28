@@ -10,7 +10,10 @@ public sealed record PipelineItem(
     PipelineStage Stage,
     DateTimeOffset SubmittedAt,
     CvFlags Flags,
-    AssessmentSummary? LatestAssessment = null);
+    AssessmentSummary? LatestAssessment = null)
+{
+    public bool HasAssessment => LatestAssessment is not null;
+}
 
 public sealed record PipelineDetail(
     Guid ApplicationId,

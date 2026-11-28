@@ -38,11 +38,11 @@ The state machine only moves forward ([`JobApplication`](../../../ClippyJobsApi/
 10. arc42 8.1 (state diagram and text), 5.2.6 (endpoint, errors, fields), the pipeline UI text in 5.5, the glossary entry for the pipeline if it lists transitions. Check [`11-candidate-pipeline.md`](11-candidate-pipeline.md) for sentences that now differ and fix them there.
 
 ## Acceptance Criteria
-- [ ] From `Shortlisted` the recruiter can go back: to `Assessed` with an agent assessment, to `New` without one.
-- [ ] No other stage can be undone, and an agent token is refused.
-- [ ] The optional reason and the actor appear in the audit history.
-- [ ] The pipeline shows whether an application has an assessment.
-- [ ] Two simultaneous changes never overwrite a final stage (`pipeline.changed_concurrently`).
+- [x] From `Shortlisted` the recruiter can go back: to `Assessed` with an agent assessment, to `New` without one.
+- [x] No other stage can be undone, and an agent token is refused.
+- [x] The optional reason and the actor appear in the audit history.
+- [x] The pipeline shows whether an application has an assessment.
+- [x] Two simultaneous changes never overwrite a final stage (`pipeline.changed_concurrently`).
 
 ## Tests
 - Domain (test-first): both targets, every other stage refused, non-recruiter refused, reason length.

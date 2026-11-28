@@ -80,6 +80,15 @@ h3 {
   }
 }
 
+.assessed {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-brand);
+  border-radius: var(--radius);
+  color: var(--color-brand);
+  font-size: var(--text-sm);
+}
+
 .stage-rejected {
   color: var(--color-alert);
 }

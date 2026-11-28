@@ -289,6 +289,124 @@ public class JobApplicationPipelineTests
         }
     }
 
+    public class Unshortlisting
+    {
+        [Theory]
+        [InlineData(true, PipelineStage.Assessed)]
+        [InlineData(false, PipelineStage.New)]
+        public void Goes_back_to_assessed_with_an_assessment_and_to_new_without(bool hasAssessment, PipelineStage expected)
+        {
+            var application = InStage(PipelineStage.Shortlisted);
+
+            application.Unshortlist(Actor.Recruiter, hasAssessment, null);
+
+            Assert.Equal(expected, application.Stage);
+        }
+
+        [Theory]
+        [InlineData(PipelineStage.New)]
+        [InlineData(PipelineStage.Assessed)]
+        [InlineData(PipelineStage.Interviewed)]
+        [InlineData(PipelineStage.Offer)]
+        [InlineData(PipelineStage.Rejected)]
+        public void Is_not_allowed_from_any_other_stage(PipelineStage stage)
+        {
+            foreach (var hasAssessment in new[] { true, false })
+            {
+                var application = InStage(stage);
+
+                AssertCode(PipelineErrorCodes.TransitionNotAllowed, () => application.Unshortlist(Actor.Recruiter, hasAssessment, "Too early"));
+                Assert.Equal(stage, application.Stage);
+            }
+        }
+
+        [Theory]
+        [InlineData(Actor.Agent)]
+        [InlineData(Actor.Candidate)]
+        [InlineData(Actor.System)]
+        public void Only_the_recruiter_may_step_back(Actor actor)
+        {
+            var application = InStage(PipelineStage.Shortlisted);
+
+            var exception = Assert.ThrowsAny<FriendlyException>(() => application.Unshortlist(actor, true, null));
+
+            Assert.Equal(PipelineErrorCodes.RecruiterOnly, exception.Code);
+            Assert.Equal(403, exception.StatusCode);
+            Assert.Equal(PipelineStage.Shortlisted, application.Stage);
+        }
+
+        [Fact]
+        public void The_reason_is_trimmed_and_audited_but_not_stored_as_a_rejection_reason()
+        {
+            var application = InStage(PipelineStage.Shortlisted);
+
+            application.Unshortlist(Actor.Recruiter, true, "  Shortlisted by mistake \n");
+
+            Assert.Equal("Shortlisted by mistake", ((IHasAuditReason)application).AuditReason);
+            Assert.Null(application.RejectionReason);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        public void The_reason_is_optional(string? reason)
+        {
+            var application = InStage(PipelineStage.Shortlisted);
+
+            application.Unshortlist(Actor.Recruiter, false, reason);
+
+            Assert.Equal(PipelineStage.New, application.Stage);
+            Assert.Null(((IHasAuditReason)application).AuditReason);
+        }
+
+        [Fact]
+        public void Limits_the_length_of_the_reason()
+        {
+            var application = InStage(PipelineStage.Shortlisted);
+
+            AssertCode(PipelineErrorCodes.ReasonTooLong, () => application.Unshortlist(Actor.Recruiter, true, new string('x', JobApplication.MaxReasonLength + 1)));
+            Assert.Equal(PipelineStage.Shortlisted, application.Stage);
+
+            application.Unshortlist(Actor.Recruiter, true, new string('x', JobApplication.MaxReasonLength));
+            Assert.Equal(PipelineStage.Assessed, application.Stage);
+        }
+
+        [Fact]
+        public void A_stepped_back_application_can_be_shortlisted_again()
+        {
+            var application = InStage(PipelineStage.Shortlisted);
+            application.Unshortlist(Actor.Recruiter, true, "Wait for the interview slots");
+
+            application.Shortlist(Actor.Recruiter);
+
+            Assert.Equal(PipelineStage.Shortlisted, application.Stage);
+            Assert.Null(((IHasAuditReason)application).AuditReason);
+        }
+
+        [Fact]
+        public void A_stepped_back_new_application_can_be_assessed_again()
+        {
+            var application = InStage(PipelineStage.Shortlisted);
+            application.Unshortlist(Actor.Recruiter, false, null);
+
+            application.MarkAssessed();
+
+            Assert.Equal(PipelineStage.Assessed, application.Stage);
+        }
+
+        [Theory]
+        [InlineData(PipelineStage.New)]
+        [InlineData(PipelineStage.Assessed)]
+        public void Moving_cannot_be_used_to_step_back(PipelineStage target)
+        {
+            var application = InStage(PipelineStage.Shortlisted);
+
+            AssertCode(PipelineErrorCodes.TransitionNotAllowed, () => application.MoveTo(target, Actor.Recruiter));
+            Assert.Equal(PipelineStage.Shortlisted, application.Stage);
+        }
+    }
+
     public class TerminalStages
     {
         [Theory]
@@ -326,6 +444,17 @@ public class JobApplicationPipelineTests
             var application = InStage(PipelineStage.Shortlisted);
 
             Assert.Null(((IHasAuditReason)application).AuditReason);
+        }
+
+        [Fact]
+        public void Belongs_to_the_rejection_only_and_not_to_later_changes()
+        {
+            var application = InStage(PipelineStage.Shortlisted);
+            application.Unshortlist(Actor.Recruiter, true, "Shortlisted by mistake");
+
+            application.Reject(Actor.Recruiter, "Not a fit");
+
+            Assert.Equal("Not a fit", ((IHasAuditReason)application).AuditReason);
         }
     }
 }

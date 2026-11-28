@@ -42,6 +42,12 @@ public static class PipelineEndpoints
             return TypedResults.NoContent();
         });
 
+        group.MapPost("/applications/{id:guid}/unshortlist", async (Guid id, UnshortlistRequest? request, PipelineService service, CancellationToken cancellationToken) =>
+        {
+            await service.UnshortlistAsync(id, request?.Reason, cancellationToken);
+            return TypedResults.NoContent();
+        });
+
         return app;
     }
 }

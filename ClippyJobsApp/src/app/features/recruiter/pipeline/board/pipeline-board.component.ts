@@ -9,8 +9,9 @@ import { JOB_POSTINGS_URL } from '../../job-postings/job-postings.urls';
 import { ApplicationCardComponent } from '../application-card/application-card.component';
 import { ApplicationDrawerComponent } from '../application-drawer/application-drawer.component';
 import { PipelineApiService } from '../pipeline-api.service';
-import { ForwardStage, PIPELINE_STAGES, PipelineItem } from '../pipeline.models';
+import { ForwardStage, PIPELINE_STAGES, PipelineItem, UnshortlistTarget } from '../pipeline.models';
 import { RejectDialogComponent } from '../reject-dialog/reject-dialog.component';
+import { UnshortlistDialogComponent } from '../unshortlist-dialog/unshortlist-dialog.component';
 
 @Component({
   selector: 'app-pipeline-board',
@@ -20,6 +21,7 @@ import { RejectDialogComponent } from '../reject-dialog/reject-dialog.component'
     ApplicationCardComponent,
     ApplicationDrawerComponent,
     RejectDialogComponent,
+    UnshortlistDialogComponent,
   ],
   templateUrl: './pipeline-board.component.html',
   styleUrl: './pipeline-board.component.scss',
@@ -43,6 +45,9 @@ export class PipelineBoardComponent {
   private readonly reload = signal(0);
   protected readonly detailVersion = signal(0);
   protected readonly rejecting = signal<PipelineItem | undefined>(undefined);
+  protected readonly unshortlisting = signal<
+    { item: PipelineItem; target: UnshortlistTarget } | undefined
+  >(undefined);
 
   protected readonly columns = computed(() => {
     const items = this.items() ?? [];
@@ -110,6 +115,20 @@ export class PipelineBoardComponent {
     const item = this.rejecting();
     if (item) {
       this.decide(this.api.reject(item.id, reason), () => this.rejecting.set(undefined));
+    }
+  }
+
+  protected askUnshortlist(id: string, target: UnshortlistTarget) {
+    const item = this.items()?.find((candidate) => candidate.id === id);
+    this.unshortlisting.set(item ? { item, target } : undefined);
+  }
+
+  protected unshortlist(reason: string | null) {
+    const request = this.unshortlisting();
+    if (request) {
+      this.decide(this.api.unshortlist(request.item.id, reason), () =>
+        this.unshortlisting.set(undefined),
+      );
     }
   }
 

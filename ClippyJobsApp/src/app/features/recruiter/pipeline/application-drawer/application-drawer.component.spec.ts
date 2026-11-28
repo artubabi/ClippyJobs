@@ -131,6 +131,60 @@ describe('ApplicationDrawerComponent', () => {
     );
   });
 
+  it('writes a step back from the shortlist in words with its reason', async () => {
+    await load(
+      testDetail({
+        stage: 'Assessed',
+        hasAssessment: true,
+        history: [
+          {
+            actor: 'Recruiter',
+            action: 'JobApplication.Stage: Shortlisted → Assessed',
+            reason: 'Shortlisted by mistake',
+            occurredAt: '2026-11-21T09:30:00Z',
+          },
+          {
+            actor: 'Recruiter',
+            action: 'JobApplication.Stage: Shortlisted → New',
+            reason: null,
+            occurredAt: '2026-11-22T09:30:00Z',
+          },
+        ],
+      }),
+    );
+
+    const rows = Array.from(element.querySelectorAll('.history li'));
+    expect(rows[0].querySelector('.what')?.textContent?.trim()).toBe(
+      'Taken off the shortlist, back to Assessed',
+    );
+    expect(rows[0].querySelector('.who')?.textContent).toContain('Recruiter');
+    expect(rows[0].querySelector('.reason')?.textContent).toContain('Shortlisted by mistake');
+    expect(rows[1].querySelector('.what')?.textContent?.trim()).toBe(
+      'Taken off the shortlist, back to New',
+    );
+    expect(rows[1].querySelector('.reason')).toBeNull();
+  });
+
+  it('marks an application the agent has assessed next to its stage', async () => {
+    await load(testDetail({ stage: 'Shortlisted', hasAssessment: true }));
+
+    expect(element.querySelector('.meta .assessed')?.textContent?.trim()).toBe('Assessed by agent');
+  });
+
+  it('offers the step back that matches the assessment', async () => {
+    await load(testDetail({ stage: 'Shortlisted', hasAssessment: true }));
+    const targets: string[] = [];
+    fixture.componentInstance.unshortlist.subscribe((target) => targets.push(target));
+
+    const back = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('app-application-actions button'),
+    ).find((button) => button.textContent?.trim() === 'Back to assessed')!;
+    back.click();
+
+    expect(targets).toEqual(['Assessed']);
+    expect(element.querySelector('.meta .assessed')).not.toBeNull();
+  });
+
   it('shows the latest assessment with its evidence and links to its run', async () => {
     await load(
       testDetail({

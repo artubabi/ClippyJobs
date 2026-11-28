@@ -1,4 +1,4 @@
-@if (showShortlist() || forward() || showReject()) {
+@if (showShortlist() || forward() || back() || showReject()) {
   <div class="actions">
     @if (showShortlist()) {
       <button type="button" class="action primary" [disabled]="busy()" (click)="shortlist.emit()">
@@ -8,6 +8,11 @@
     @if (forward(); as target) {
       <button type="button" class="action primary" [disabled]="busy()" (click)="move.emit(target)">
         {{ 'pipeline.actions.moveTo.' + target | transloco }}
+      </button>
+    }
+    @if (back(); as target) {
+      <button type="button" class="action" [disabled]="busy()" (click)="unshortlist.emit(target)">
+        {{ 'pipeline.actions.unshortlist.' + target | transloco }}
       </button>
     }
     @if (showReject()) {

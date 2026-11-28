@@ -25,8 +25,13 @@
         </div>
         <div>
           <dt>{{ 'pipeline.drawer.stage' | transloco }}</dt>
-          <dd [class]="'stage stage-' + application.stage.toLowerCase()">
-            {{ 'pipeline.stage.' + application.stage | transloco }}
+          <dd>
+            <span [class]="'stage stage-' + application.stage.toLowerCase()">
+              {{ 'pipeline.stage.' + application.stage | transloco }}
+            </span>
+            @if (application.hasAssessment) {
+              <span class="assessed">{{ 'pipeline.card.assessedByAgent' | transloco }}</span>
+            }
           </dd>
         </div>
       </dl>
@@ -42,9 +47,11 @@
 
       <app-application-actions
         [stage]="application.stage"
+        [hasAssessment]="application.hasAssessment"
         [busy]="busy()"
         (shortlist)="shortlist.emit()"
         (move)="move.emit($event)"
+        (unshortlist)="unshortlist.emit($event)"
         (reject)="reject.emit()"
       />
 
@@ -107,6 +114,11 @@
                               from: 'pipeline.stage.' + description.from | transloco,
                               to: 'pipeline.stage.' + description.to | transloco,
                             }
+                    }}
+                  } @else if (description.kind === 'unshortlisted') {
+                    {{
+                      'pipeline.history.unshortlisted'
+                        | transloco: { to: 'pipeline.stage.' + description.to | transloco }
                     }}
                   }
                 } @else {

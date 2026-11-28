@@ -65,6 +65,18 @@ describe('ApplicationCardComponent', () => {
     expect(element.querySelector('.assessment')).toBeNull();
   });
 
+  it('marks an application the agent has assessed', async () => {
+    const { element } = await render({ stage: 'Shortlisted', hasAssessment: true });
+
+    expect(element.querySelector('.assessed')?.textContent?.trim()).toBe('Assessed by agent');
+  });
+
+  it('shows no agent badge without an assessment', async () => {
+    const { element } = await render({ stage: 'Shortlisted' });
+
+    expect(element.querySelector('.assessed')).toBeNull();
+  });
+
   it('opens the detail from the CV name', async () => {
     const { fixture, element } = await render();
     const opened = vi.fn();
