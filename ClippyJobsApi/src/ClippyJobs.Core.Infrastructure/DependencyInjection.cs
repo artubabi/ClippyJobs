@@ -2,6 +2,7 @@ using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Candidates;
+using ClippyJobs.Core.Domain.Dashboard;
 using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
@@ -45,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IFairnessAuditRepository, FairnessAuditRepository>();
         services.AddScoped<IAuditRunReader, AuditRunReader>();
         services.AddScoped<IAuditTrailReader, AuditTrailReader>();
+        services.AddScoped<IDashboardReader, DashboardReader>();
 
         services.Configure<CvLimits>(configuration.GetSection("CvLimits"));
         services.AddSingleton<ICvTextExtractor, PdfCvTextExtractor>();

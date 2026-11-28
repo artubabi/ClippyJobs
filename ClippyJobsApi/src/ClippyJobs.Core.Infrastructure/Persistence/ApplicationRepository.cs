@@ -38,11 +38,7 @@ public class ApplicationRepository(ClippyJobsDbContext context) : EfRepository<J
             .Take(count)
             .ToListAsync(cancellationToken);
 
-    // Applications stay in their stage until the agent submits an assessment, so members of a run that is still going are excluded.
     private IQueryable<JobApplication> Eligible(Guid jobPostingId, ApplicationPurpose purpose, PipelineStage stage) =>
-        Set.Where(application => application.JobPostingId == jobPostingId && application.Purpose == purpose && application.Stage == stage
-            && !(from member in Context.Set<ScreeningRunApplication>()
-                 join run in Context.Set<ScreeningRun>() on member.ScreeningRunId equals run.Id
-                 where member.ApplicationId == application.Id && (run.Status == ScreeningRunStatus.Pending || run.Status == ScreeningRunStatus.Running)
-                 select member).Any());
+        Set.Where(application => application.JobPostingId == jobPostingId && application.Purpose == purpose && application.Stage == stage)
+            .NotInUnfinishedRun(Context);
 }
