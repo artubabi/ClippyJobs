@@ -21,8 +21,8 @@ builder.Services.AddHostedService<ScreeningRunTimeoutService>();
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddClippyJobsAuthentication(builder.Configuration);
-builder.Services.AddClientIpTokenBucketPolicies(builder.Configuration, new RateLimitPolicy(PublicEndpoints.SubmissionsRateLimitPolicy, 5, 1, 720));
-builder.Services.AddRouteValueTokenBucketPolicies(builder.Configuration, AgentEndpoints.RunIdRouteValue, new RateLimitPolicy(AgentEndpoints.RateLimitPolicy, 30, 2, 1));
+builder.Services.AddClientIpTokenBucketPolicies(builder.Configuration, [new RateLimitPolicy(PublicEndpoints.SubmissionsRateLimitPolicy, 5, 1, 720)]);
+builder.Services.AddRouteValueTokenBucketPolicies(builder.Configuration, AgentEndpoints.RunIdRouteValue, [new RateLimitPolicy(AgentEndpoints.RateLimitPolicy, 30, 2, 1)]);
 builder.Services.AddHealthChecks().AddDbContextCheck<ClippyJobsDbContext>();
 
 var app = builder.Build();
