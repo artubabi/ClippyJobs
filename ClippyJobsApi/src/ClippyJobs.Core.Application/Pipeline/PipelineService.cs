@@ -24,7 +24,7 @@ public class PipelineService(
         }
 
         var items = await reader.ListByPostingAsync(postingId, stage, cancellationToken);
-        return [.. items.Select(item => new PipelineItemDto(item.ApplicationId, item.ReferenceNumber, item.CvName, item.Stage, item.SubmittedAt, FlagNames(item.Flags), item.LatestAssessment))];
+        return [.. items.Select(item => new PipelineItemDto(item.ApplicationId, item.ReferenceNumber, item.CvName, item.Stage, item.SubmittedAt, FlagNames(item.Flags), item.LatestAssessment, item.HasAssessment))];
     }
 
     public async Task<ApplicationDetailDto> GetDetailAsync(Guid applicationId, CancellationToken cancellationToken)
@@ -47,7 +47,8 @@ public class PipelineService(
             detail.SanitizedText,
             detail.RejectionReason,
             [.. history.Select(entry => new AuditEntryDto(entry.Actor, entry.Action, entry.Reason, entry.OccurredAt))],
-            assessment is null ? null : AssessmentMapper.ToDto(assessment, detail.ReferenceNumber, detail.CvName, flags, requirements));
+            assessment is null ? null : AssessmentMapper.ToDto(assessment, detail.ReferenceNumber, detail.CvName, flags, requirements),
+            assessment is not null);
     }
 
     public async Task<CvFile> GetCvAsync(Guid applicationId, CancellationToken cancellationToken) =>
@@ -61,6 +62,12 @@ public class PipelineService(
 
     public Task RejectAsync(Guid applicationId, string? reason, CancellationToken cancellationToken) =>
         ChangeAsync(applicationId, application => application.Reject(actorAccessor.Current, reason ?? string.Empty), cancellationToken);
+
+    public async Task UnshortlistAsync(Guid applicationId, string? reason, CancellationToken cancellationToken)
+    {
+        var hasAssessment = await reader.HasAssessmentAsync(applicationId, cancellationToken);
+        await ChangeAsync(applicationId, application => application.Unshortlist(actorAccessor.Current, hasAssessment, reason), cancellationToken);
+    }
 
     private static string[] FlagNames(CvFlags flags) =>
         [.. Enum.GetValues<CvFlags>().Where(flag => flag != CvFlags.None && flags.HasFlag(flag)).Select(flag => flag.ToString())];

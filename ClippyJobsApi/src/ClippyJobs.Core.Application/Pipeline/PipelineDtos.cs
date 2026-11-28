@@ -12,7 +12,8 @@ public sealed record PipelineItemDto(
     PipelineStage Stage,
     DateTimeOffset SubmittedAt,
     IReadOnlyList<string> Flags,
-    AssessmentSummary? LatestAssessment);
+    AssessmentSummary? LatestAssessment,
+    bool HasAssessment);
 
 public sealed record AuditEntryDto(Actor Actor, string Action, string? Reason, DateTimeOffset OccurredAt);
 
@@ -27,8 +28,11 @@ public sealed record ApplicationDetailDto(
     string SanitizedText,
     string? RejectionReason,
     IReadOnlyList<AuditEntryDto> History,
-    AssessmentDto? Assessment);
+    AssessmentDto? Assessment,
+    bool HasAssessment);
 
 public sealed record MoveRequest(PipelineStage Stage);
 
 public sealed record RejectRequest(string? Reason);
+
+public sealed record UnshortlistRequest(string? Reason);

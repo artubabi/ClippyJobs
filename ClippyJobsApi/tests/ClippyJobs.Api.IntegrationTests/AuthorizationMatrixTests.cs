@@ -31,6 +31,7 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
         Assert.Empty(findings.Where(finding => finding.Violation is not null).Select(finding => $"{finding.Method} {finding.Pattern} {finding.Violation}"));
         Assert.Contains(findings, finding => finding.Pattern == "/agent/runs/{runId:guid}/assessments" && finding.Access == EndpointAccess.Agent);
         Assert.Contains(findings, finding => finding.Pattern == "/applications/{id:guid}/reject" && finding.Access == EndpointAccess.Recruiter);
+        Assert.Contains(findings, finding => finding.Pattern == "/applications/{id:guid}/unshortlist" && finding.Access == EndpointAccess.Recruiter);
         Assert.Contains(findings, finding => finding.Pattern == "/public/cvs" && finding.Access == EndpointAccess.Anonymous);
         Assert.Contains(findings, finding => finding.Pattern == "/health" && finding.Access == EndpointAccess.Anonymous);
     }

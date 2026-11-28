@@ -11,5 +11,8 @@ public interface IPipelineReader
     /// <summary>The assessment of the newest <c>Recruitment</c> run that assessed the application, the same one the list shows as its latest assessment.</summary>
     Task<Assessment?> GetLatestAssessmentAsync(Guid applicationId, CancellationToken cancellationToken);
 
+    /// <summary>Whether <see cref="GetLatestAssessmentAsync"/> finds an assessment, without loading it.</summary>
+    Task<bool> HasAssessmentAsync(Guid applicationId, CancellationToken cancellationToken);
+
     Task<CvFile?> GetCvAsync(Guid applicationId, CancellationToken cancellationToken);
 }

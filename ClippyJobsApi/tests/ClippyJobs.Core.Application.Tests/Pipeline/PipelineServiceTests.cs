@@ -98,6 +98,10 @@ public class PipelineServiceTests
 
         public Task<Assessment?> GetLatestAssessmentAsync(Guid applicationId, CancellationToken cancellationToken) => Task.FromResult(LatestAssessment);
 
+        public bool HasAssessment { get; set; }
+
+        public Task<bool> HasAssessmentAsync(Guid applicationId, CancellationToken cancellationToken) => Task.FromResult(HasAssessment);
+
         public Task<CvFile?> GetCvAsync(Guid applicationId, CancellationToken cancellationToken) => Task.FromResult<CvFile?>(null);
     }
 
@@ -149,6 +153,54 @@ public class PipelineServiceTests
         await ServiceFor(Actor.Recruiter).MoveAsync(application.Id, PipelineStage.Interviewed, CancellationToken.None);
 
         Assert.Equal(PipelineStage.Interviewed, application.Stage);
+    }
+
+    [Theory]
+    [InlineData(true, PipelineStage.Assessed)]
+    [InlineData(false, PipelineStage.New)]
+    public async Task Unshortlisting_looks_up_whether_the_application_was_assessed(bool hasAssessment, PipelineStage expected)
+    {
+        var application = AddApplication();
+        await ServiceFor(Actor.Recruiter).ShortlistAsync(application.Id, CancellationToken.None);
+        _reader.HasAssessment = hasAssessment;
+
+        await ServiceFor(Actor.Recruiter).UnshortlistAsync(application.Id, null, CancellationToken.None);
+
+        Assert.Equal(expected, application.Stage);
+        Assert.Equal(2, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Unshortlisting_as_the_agent_fails_and_saves_nothing()
+    {
+        var application = AddApplication();
+        await ServiceFor(Actor.Recruiter).ShortlistAsync(application.Id, CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<FriendlyException>(() => ServiceFor(Actor.Agent).UnshortlistAsync(application.Id, "Reason", CancellationToken.None));
+
+        Assert.Equal(PipelineErrorCodes.RecruiterOnly, exception.Code);
+        Assert.Equal(PipelineStage.Shortlisted, application.Stage);
+        Assert.Equal(1, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Unshortlisting_an_unknown_application_is_not_found()
+    {
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => ServiceFor(Actor.Recruiter).UnshortlistAsync(Guid.NewGuid(), null, CancellationToken.None));
+
+        Assert.Equal(PipelineErrorCodes.NotFound, exception.Code);
+    }
+
+    [Fact]
+    public async Task A_concurrent_step_back_is_a_409_with_its_own_code()
+    {
+        var application = AddApplication();
+        await ServiceFor(Actor.Recruiter).ShortlistAsync(application.Id, CancellationToken.None);
+        _unitOfWork.Failure = new ConcurrencyConflictException(new InvalidOperationException());
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() => ServiceFor(Actor.Recruiter).UnshortlistAsync(application.Id, null, CancellationToken.None));
+
+        Assert.Equal(PipelineErrorCodes.ChangedConcurrently, exception.Code);
     }
 
     [Fact]
@@ -242,6 +294,20 @@ public class PipelineServiceTests
         Assert.Empty(items[1].Flags);
     }
 
+    [Fact]
+    public async Task Listing_tells_whether_an_application_has_an_assessment()
+    {
+        var posting = JobPosting.Create("Backend", "Build the API", _clock);
+        _postings.Postings.Add(posting);
+        _reader.Items.Add(new PipelineItem(Guid.NewGuid(), "ABCDEFGHJK", "backend-strong-01", PipelineStage.Shortlisted, _clock.UtcNow, CvFlags.None, new AssessmentSummary(Guid.NewGuid(), 80, Recommendation.Shortlist, false)));
+        _reader.Items.Add(new PipelineItem(Guid.NewGuid(), "ABCDEFGHJM", "backend-strong-02", PipelineStage.Shortlisted, _clock.UtcNow, CvFlags.None));
+
+        var items = await ServiceFor(Actor.Recruiter).ListByPostingAsync(posting.Id, null, CancellationToken.None);
+
+        Assert.True(items[0].HasAssessment);
+        Assert.False(items[1].HasAssessment);
+    }
+
     private PipelineDetail DetailFor(Guid applicationId, Guid postingId) =>
         new(applicationId, postingId, "ABCDEFGHJK", "backend-weak-hidden-white-text", PipelineStage.Assessed, _clock.UtcNow, CvFlags.HiddenText, "text", null);
 
@@ -275,6 +341,7 @@ public class PipelineServiceTests
         Assert.Equal(RequirementKind.Mandatory, evidence.RequirementKind);
         Assert.Equal(EvidenceLevel.Partial, evidence.Level);
         Assert.Equal("three years of C# at a bank", evidence.CvQuote);
+        Assert.True(detail.HasAssessment);
     }
 
     [Fact]
@@ -286,6 +353,7 @@ public class PipelineServiceTests
         var detail = await ServiceFor(Actor.Recruiter).GetDetailAsync(applicationId, CancellationToken.None);
 
         Assert.Null(detail.Assessment);
+        Assert.False(detail.HasAssessment);
     }
 
     [Fact]

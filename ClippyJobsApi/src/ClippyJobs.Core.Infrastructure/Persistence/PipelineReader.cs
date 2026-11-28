@@ -56,7 +56,7 @@ public class PipelineReader(ClippyJobsDbContext context) : IPipelineReader
 
     public async Task<Assessment?> GetLatestAssessmentAsync(Guid applicationId, CancellationToken cancellationToken)
     {
-        var rows = await AssessmentRowsAsync(context.Set<Assessment>().Where(assessment => assessment.ApplicationId == applicationId), RecruitmentRuns, cancellationToken);
+        var rows = await AssessmentRowsAsync(AssessmentsOf(applicationId), RecruitmentRuns, cancellationToken);
         if (rows.Count == 0)
         {
             return null;
@@ -67,6 +67,12 @@ public class PipelineReader(ClippyJobsDbContext context) : IPipelineReader
             .Include(assessment => assessment.Evidence)
             .SingleAsync(assessment => assessment.Id == latest.AssessmentId, cancellationToken);
     }
+
+    public Task<bool> HasAssessmentAsync(Guid applicationId, CancellationToken cancellationToken) =>
+        AssessmentRows(AssessmentsOf(applicationId), RecruitmentRuns).AnyAsync(cancellationToken);
+
+    private IQueryable<Assessment> AssessmentsOf(Guid applicationId) =>
+        context.Set<Assessment>().Where(assessment => assessment.ApplicationId == applicationId);
 
     private IQueryable<ScreeningRun> RecruitmentRuns =>
         context.Set<ScreeningRun>().Where(run => run.Purpose == ApplicationPurpose.Recruitment);
@@ -87,9 +93,12 @@ public class PipelineReader(ClippyJobsDbContext context) : IPipelineReader
     }
 
     private static async Task<List<AssessmentRow>> AssessmentRowsAsync(IQueryable<Assessment> assessments, IQueryable<ScreeningRun> runs, CancellationToken cancellationToken) =>
-        await assessments.AsNoTracking()
-            .Join(runs, assessment => assessment.ScreeningRunId, run => run.Id, (assessment, run) => new AssessmentRow(assessment.Id, assessment.ApplicationId, assessment.ScreeningRunId, assessment.Score, assessment.Recommendation, assessment.RequiresHumanReview, run.CreatedAt))
-            .ToListAsync(cancellationToken);
+        await AssessmentRows(assessments, runs).ToListAsync(cancellationToken);
+
+    // Only assessments of Recruitment runs count, for the latest assessment as well as for whether one exists.
+    private static IQueryable<AssessmentRow> AssessmentRows(IQueryable<Assessment> assessments, IQueryable<ScreeningRun> runs) =>
+        assessments.AsNoTracking()
+            .Join(runs, assessment => assessment.ScreeningRunId, run => run.Id, (assessment, run) => new AssessmentRow(assessment.Id, assessment.ApplicationId, assessment.ScreeningRunId, assessment.Score, assessment.Recommendation, assessment.RequiresHumanReview, run.CreatedAt));
 
     // The card (list) and the drawer (detail) must pick the same assessment, so both go through this.
     private static AssessmentRow Latest(IEnumerable<AssessmentRow> rows) =>

@@ -32,6 +32,17 @@ public class PipelineEndpointsTests
 
     private HttpClient Recruiter() => Factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
 
+    private HttpClient Agent() => Factory.CreateAuthenticatedClient([PolicyNames.Agent]);
+
+    private async Task AssessAsync(AgentRunSeeder.Seeded seeded, Guid runId, Guid applicationId, int score, string rationale)
+    {
+        using var agent = Agent();
+        using var cv = await agent.GetAsync($"/agent/runs/{runId}/applications/{applicationId}/cv", CancellationToken.None);
+        var quote = AgentRunSeeder.QuoteFrom((await ReadAsync(cv)).GetProperty("cvText").GetString()!);
+        using var response = await agent.PostAsJsonAsync($"/agent/runs/{runId}/assessments", AgentRunSeeder.Assessment(seeded, applicationId, quote, recommendation: "Hold", score: score, rationale: rationale), CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
     private async Task EnsureCvAsync(string name)
     {
         await using var scope = Factory.Services.CreateAsyncScope();
@@ -235,20 +246,9 @@ public class PipelineEndpointsTests
     {
         private readonly AgentRunSeeder _seeder = new(factory);
 
-        private HttpClient Agent() => Factory.CreateAuthenticatedClient([PolicyNames.Agent]);
-
         private sealed class FixedClock(DateTimeOffset now) : IClock
         {
             public DateTimeOffset UtcNow => now;
-        }
-
-        private async Task AssessAsync(AgentRunSeeder.Seeded seeded, Guid runId, Guid applicationId, int score, string rationale)
-        {
-            using var agent = Agent();
-            using var cv = await agent.GetAsync($"/agent/runs/{runId}/applications/{applicationId}/cv", CancellationToken.None);
-            var quote = AgentRunSeeder.QuoteFrom((await ReadAsync(cv)).GetProperty("cvText").GetString()!);
-            using var response = await agent.PostAsJsonAsync($"/agent/runs/{runId}/assessments", AgentRunSeeder.Assessment(seeded, applicationId, quote, recommendation: "Hold", score: score, rationale: rationale), CancellationToken.None);
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         }
 
         // The seeded run is created with the real clock, so an hour later (whole seconds) is reliably newer.
@@ -537,6 +537,213 @@ public class PipelineEndpointsTests
         }
     }
 
+    public class SteppingBack(ClippyJobsApiFactory factory) : PipelineEndpointsTests(factory)
+    {
+        private readonly AgentRunSeeder _seeder = new(factory);
+
+        private async Task<JsonElement> DetailAsync(string applicationId)
+        {
+            using var client = Recruiter();
+            using var response = await client.GetAsync($"/applications/{applicationId}", CancellationToken.None);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return await ReadAsync(response);
+        }
+
+        private async Task<JsonElement> CardAsync(string postingId, string applicationId)
+        {
+            using var client = Recruiter();
+            using var response = await client.GetAsync($"/job-postings/{postingId}/applications", CancellationToken.None);
+            return (await ReadAsync(response)).EnumerateArray().Single(item => item.GetProperty("id").GetString() == applicationId);
+        }
+
+        private async Task<string> ShortlistedAsync(string postingId, string cvName = StrongCv)
+        {
+            var application = await ApplyAsync(postingId, cvName);
+            using var client = Recruiter();
+            using var response = await client.PostAsync($"/applications/{application}/shortlist", content: null, CancellationToken.None);
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            return application;
+        }
+
+        [Fact]
+        public async Task A_hand_shortlisted_application_without_assessment_goes_back_to_new_and_is_audited_without_reason()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline unshortlist new posting");
+            var application = await ShortlistedAsync(posting);
+            using var client = Recruiter();
+
+            using var content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+            using var response = await client.PostAsync($"/applications/{application}/unshortlist", content, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            var detail = await DetailAsync(application);
+            Assert.Equal("New", detail.GetProperty("stage").GetString());
+            Assert.False(detail.GetProperty("hasAssessment").GetBoolean());
+            Assert.False((await CardAsync(posting, application)).GetProperty("hasAssessment").GetBoolean());
+            var entry = Audit(application).Last();
+            Assert.Equal("Recruiter", entry.Actor);
+            // The app parses this exact string (audit-action.ts).
+            Assert.Equal("JobApplication.Stage: Shortlisted → New", entry.Action);
+            Assert.Null(entry.Reason);
+        }
+
+        [Fact]
+        public async Task An_assessed_application_goes_back_to_assessed_and_the_reason_is_audited()
+        {
+            var seeded = await _seeder.SeedAsync();
+            await AssessAsync(seeded, seeded.RunId, seeded.StrongApplicationId, 80, "Fits.");
+            var application = seeded.StrongApplicationId.ToString();
+            var posting = seeded.PostingId.ToString();
+            using var client = Recruiter();
+            (await client.PostAsync($"/applications/{application}/shortlist", content: null, CancellationToken.None)).Dispose();
+            Assert.True((await CardAsync(posting, application)).GetProperty("hasAssessment").GetBoolean());
+
+            using var response = await client.PostAsJsonAsync($"/applications/{application}/unshortlist", new { reason = "  Shortlisted by mistake " }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            var detail = await DetailAsync(application);
+            Assert.Equal("Assessed", detail.GetProperty("stage").GetString());
+            Assert.True(detail.GetProperty("hasAssessment").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, detail.GetProperty("rejectionReason").ValueKind);
+            var history = detail.GetProperty("history").EnumerateArray().Last();
+            Assert.Equal("Recruiter", history.GetProperty("actor").GetString());
+            Assert.Equal("JobApplication.Stage: Shortlisted → Assessed", history.GetProperty("action").GetString());
+            Assert.Equal("Shortlisted by mistake", history.GetProperty("reason").GetString());
+            var card = await CardAsync(posting, application);
+            Assert.Equal("Assessed", card.GetProperty("stage").GetString());
+            Assert.True(card.GetProperty("hasAssessment").GetBoolean());
+        }
+
+        [Fact]
+        public async Task The_reason_of_the_step_back_does_not_follow_later_changes()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline unshortlist reason posting");
+            var application = await ShortlistedAsync(posting);
+            using var client = Recruiter();
+            (await client.PostAsJsonAsync($"/applications/{application}/unshortlist", new { reason = "Wait for the budget" }, CancellationToken.None)).Dispose();
+
+            using var again = await client.PostAsync($"/applications/{application}/shortlist", content: null, CancellationToken.None);
+            using var rejected = await client.PostAsJsonAsync($"/applications/{application}/reject", new { reason = "Not a fit" }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, rejected.StatusCode);
+            var audit = Audit(application).Skip(1).ToList();
+            Assert.Equal([null, "Wait for the budget", null, "Not a fit"], audit.Select(entry => entry.Reason));
+            Assert.Equal("JobApplication.Stage: Shortlisted → New", audit[1].Action);
+            Assert.Equal("JobApplication.Stage: New → Shortlisted", audit[2].Action);
+            Assert.Contains("JobApplication.Stage: Shortlisted → Rejected", audit[3].Action);
+        }
+
+        [Fact]
+        public async Task A_stepped_back_new_application_is_eligible_for_screening_again()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline unshortlist eligible posting");
+            var application = await ShortlistedAsync(posting);
+            using var client = Recruiter();
+            using var before = await client.GetAsync($"/job-postings/{posting}/screening-eligible-count", CancellationToken.None);
+
+            (await client.PostAsJsonAsync($"/applications/{application}/unshortlist", new { }, CancellationToken.None)).Dispose();
+            using var after = await client.GetAsync($"/job-postings/{posting}/screening-eligible-count", CancellationToken.None);
+
+            Assert.Equal(0, (await ReadAsync(before)).GetProperty("count").GetInt32());
+            Assert.Equal(1, (await ReadAsync(after)).GetProperty("count").GetInt32());
+        }
+
+        [Theory]
+        [InlineData("New")]
+        [InlineData("Interviewed")]
+        [InlineData("Rejected")]
+        public async Task No_other_stage_can_be_stepped_back(string stage)
+        {
+            var posting = await CreatePublishedPostingAsync($"Pipeline unshortlist {stage} posting");
+            var application = await ApplyAsync(posting, StrongCv);
+            using var client = Recruiter();
+            if (stage == "Interviewed")
+            {
+                (await client.PostAsync($"/applications/{application}/shortlist", content: null, CancellationToken.None)).Dispose();
+                (await client.PostAsJsonAsync($"/applications/{application}/move", new { stage }, CancellationToken.None)).Dispose();
+            }
+            else if (stage == "Rejected")
+            {
+                (await client.PostAsJsonAsync($"/applications/{application}/reject", new { reason = "Not a fit" }, CancellationToken.None)).Dispose();
+            }
+
+            var auditBefore = Audit(application).Count;
+
+            using var response = await client.PostAsJsonAsync($"/applications/{application}/unshortlist", new { reason = "Undo" }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("pipeline.transition_not_allowed", (await ReadAsync(response)).GetProperty("code").GetString());
+            Assert.Equal(stage, (await DetailAsync(application)).GetProperty("stage").GetString());
+            Assert.Equal(auditBefore, Audit(application).Count);
+        }
+
+        [Fact]
+        public async Task Moving_to_new_or_assessed_is_not_a_way_back()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline unshortlist move posting");
+            var application = await ShortlistedAsync(posting);
+            using var client = Recruiter();
+
+            using var toNew = await client.PostAsJsonAsync($"/applications/{application}/move", new { stage = "New" }, CancellationToken.None);
+            using var toAssessed = await client.PostAsJsonAsync($"/applications/{application}/move", new { stage = "Assessed" }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.Conflict, toNew.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, toAssessed.StatusCode);
+            Assert.Equal("Shortlisted", (await DetailAsync(application)).GetProperty("stage").GetString());
+        }
+
+        [Fact]
+        public async Task An_unknown_application_is_404()
+        {
+            using var client = Recruiter();
+
+            using var response = await client.PostAsJsonAsync($"/applications/{Guid.NewGuid()}/unshortlist", new { }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.Equal("pipeline.application_not_found", (await ReadAsync(response)).GetProperty("code").GetString());
+        }
+
+        [Fact]
+        public async Task A_reason_of_1000_characters_is_accepted_and_one_more_is_422()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline unshortlist reason length posting");
+            var longest = await ShortlistedAsync(posting, StrongCv);
+            var tooLong = await ShortlistedAsync(posting, WeakCv);
+            using var client = Recruiter();
+
+            using var accepted = await client.PostAsJsonAsync($"/applications/{longest}/unshortlist", new { reason = new string('a', 1000) }, CancellationToken.None);
+            using var refused = await client.PostAsJsonAsync($"/applications/{tooLong}/unshortlist", new { reason = new string('a', 1001) }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
+            Assert.Equal(new string('a', 1000), Audit(longest).Last().Reason);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+            Assert.Equal("pipeline.reason_too_long", (await ReadAsync(refused)).GetProperty("code").GetString());
+            Assert.Equal("Shortlisted", (await DetailAsync(tooLong)).GetProperty("stage").GetString());
+        }
+
+        [Fact]
+        public async Task A_step_back_and_a_move_at_the_same_time_cannot_both_succeed()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline unshortlist race posting");
+            var application = await ShortlistedAsync(posting);
+            using var client = Recruiter();
+
+            var back = client.PostAsJsonAsync($"/applications/{application}/unshortlist", new { reason = "Undo" }, CancellationToken.None);
+            var move = client.PostAsJsonAsync($"/applications/{application}/move", new { stage = "Interviewed" }, CancellationToken.None);
+            using var backResponse = await back;
+            using var moveResponse = await move;
+
+            var statuses = new[] { backResponse.StatusCode, moveResponse.StatusCode };
+            Assert.Equal(1, statuses.Count(status => status == HttpStatusCode.NoContent));
+            var loser = backResponse.StatusCode == HttpStatusCode.NoContent ? moveResponse : backResponse;
+            Assert.Equal(HttpStatusCode.Conflict, loser.StatusCode);
+            var code = (await ReadAsync(loser)).GetProperty("code").GetString();
+            Assert.True(code is "pipeline.changed_concurrently" or "pipeline.transition_not_allowed", code);
+            Assert.Equal(1, Audit(application).Count(entry => entry.Action.Contains("JobApplication.Stage: Shortlisted →", StringComparison.Ordinal)));
+        }
+    }
+
     public class Authorisation(ClippyJobsApiFactory factory) : PipelineEndpointsTests(factory)
     {
         [Fact]
@@ -552,6 +759,21 @@ public class PipelineEndpointsTests
             Assert.Single(Audit(application));
         }
 
+        [Fact]
+        public async Task An_agent_token_cannot_step_back_and_nothing_changes()
+        {
+            var posting = await CreatePublishedPostingAsync("Pipeline agent unshortlist posting");
+            var application = await ApplyAsync(posting, StrongCv);
+            using var recruiter = Recruiter();
+            (await recruiter.PostAsync($"/applications/{application}/shortlist", content: null, CancellationToken.None)).Dispose();
+            using var agent = Agent();
+
+            using var response = await agent.PostAsJsonAsync($"/applications/{application}/unshortlist", new { reason = "Because" }, CancellationToken.None);
+
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.Equal(2, Audit(application).Count);
+        }
+
         public static TheoryData<string, string> Endpoints => new()
         {
             { "GET", "/job-postings/{posting}/applications" },
@@ -560,6 +782,7 @@ public class PipelineEndpointsTests
             { "POST", "/applications/{application}/shortlist" },
             { "POST", "/applications/{application}/move" },
             { "POST", "/applications/{application}/reject" },
+            { "POST", "/applications/{application}/unshortlist" },
         };
 
         [Theory]
