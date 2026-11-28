@@ -13,6 +13,7 @@ flowchart TB
         idp["ClippyJobs.IdentityProvider<br/>[ASP.NET Core, OpenIddict]<br/>Users, clients, roles, JWT"]
         api["ClippyJobs.Api<br/>[ASP.NET Core minimal API]<br/>Public, recruiter and agent endpoints"]
         core["ClippyJobs.Core.*<br/>[.NET libraries]<br/>Domain, Application, Infrastructure"]
+        common["ClippyJobs.Common.*<br/>[.NET libraries]<br/>Abstractions, hosting implementations"]
         audit["ClippyJobs.FairnessAudit<br/>[.NET console]<br/>Counterfactual test"]
         migr["ClippyJobs.DbMigrator<br/>[.NET console, DbUp]<br/>Schemas + seed execution"]
         synth["ClippyJobs.SyntheticData<br/>[.NET library]<br/>CV templates, dictionaries, PDF, seeder"]
@@ -32,7 +33,9 @@ flowchart TB
     migr --> synth
     synth --> core
     core --> db
+    core --> common
     idp --> db
+    idp --> common
     api --> agent
     agent --> api
     agent --> idp
@@ -43,20 +46,23 @@ flowchart TB
 |----------------|----------------|------|
 | `ClippyJobsApp` | Public part (no sign-in): careers portal with published postings and the application form (choice of a predefined CV). Recruiter panel (signed in): postings, pipeline (kanban), CVs, screening results with justifications and flags, shortlist, fairness audit reports. English and Polish UI. | Frontend |
 | `ClippyJobs.Api` | HTTP host with three endpoint groups: `/api/public/*` (anonymous, rate limited), `/api/*` (`Recruiter` policy) and `/api/agent/*` (`Agent` policy). JWT validation, policy-based authorisation, input validation, `ErrorHandlingMiddleware`. Hosts the run-timeout background service. Delegates to `Core.Application` services and contains no domain logic. | Host (core) |
-| `ClippyJobs.Core.Domain` | Entities (rich entities), value objects, domain rules, `FriendlyException`s, repository and port interfaces. | Library (core) |
+| `ClippyJobs.Core.Domain` | Entities (rich entities), value objects, domain rules, repository and port interfaces. | Library (core) |
 | `ClippyJobs.Core.Application` | Use-case services: orchestrating entity and port calls, transactions (Unit of Work), mapping to DTOs. | Library (core) |
 | `ClippyJobs.Core.Infrastructure` | `ClippyJobsDbContext` and EF Core mappings, audit interceptor, repository implementations, `HttpAgentClient`, `PdfCvTextExtractor`, `RuleBasedCvSanitizer`, `SystemClock`, DI registration. | Library (core) |
-| `ClippyJobs.IdentityProvider` | Separate host, independent of Core and of the business domain ([5.4](#54-level-2--clippyjobsidentityprovider)). Authenticates users and clients and issues JWTs with their roles. | Host (non-core) |
-| `ClippyJobs.Hosting` | Small shared library for all .NET hosts (including the IdP): Serilog setup, correlation id, `ErrorHandlingMiddleware`, forwarded headers and the per-client-IP token bucket rate limiter ([8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). No domain code and no reference to Core: hosts register their own exception mappings ([8.7](08-crosscutting-concepts.md#87-error-handling)). | Library (shared) |
+| `ClippyJobs.IdentityProvider.*` | Separate host with its own Domain, Application and Infrastructure projects, independent of Core and of the business domain ([5.4](#54-level-2--clippyjobsidentityprovider)). Authenticates users and clients and issues JWTs with their roles. | Host and libraries (non-core) |
+| `ClippyJobs.Common.Abstractions` | Contracts and base types shared by the Domain and Application layers of Core and the IdP: `Entity<T>`, `IAggregateRoot`, `IAggregateMember`, `IRepository<T>`, `IUnitOfWork`, `IClock`, `ConcurrencyConflictException`, `UniqueConstraintViolationException`, `FriendlyException` and its subclasses, `FieldErrorCollector`. No packages ([ADR-014](adr/ADR-014-common-libraries-abstractions-and-implementation.md)). | Library (shared) |
+| `ClippyJobs.Common` | Implementations for all .NET hosts (including the IdP) and Infrastructure projects: Serilog setup, correlation id, `ErrorHandlingMiddleware`, forwarded headers and the per-client-IP token bucket rate limiter ([8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Has packages, so Domain and Application never reference it. No domain code and no reference to Core: hosts register their own exception mappings ([8.7](08-crosscutting-concepts.md#87-error-handling)). | Library (shared) |
 | `ClippyJobs.FairnessAudit` | Builds counterfactual pairs, has the agent assess them, computes statistics and stores the report. | Console (non-core) |
 | `ClippyJobs.DbMigrator` | Executes the DbUp scripts for the Core schema and the `idp` schema, then (when `SEED_SYNTHETIC_DATA=true`) runs the seeder from `ClippyJobs.SyntheticData`. | Console (non-core) |
 | `ClippyJobs.SyntheticData` | CV and posting templates, protected-attribute dictionaries, rendering CVs to PDF, counterfactual variant generator and demo-data seeder ([8.10](08-crosscutting-concepts.md#810-synthetic-data)). | Library (non-core) |
 | `clippyjobs-agent` | HTTP server accepting run requests, Claude Agent SDK configuration (system prompt, tools, limits), reporting the run outcome to the API ([5.3](#53-level-2--clippyjobs-agent)). | Service (non-core) |
 
-.NET project dependencies (hosts reference only `Core.Infrastructure`, which brings `Application` and `Domain` transitively):
+.NET project dependencies (hosts reference only `Core.Infrastructure`, which brings `Application` and `Domain` transitively; the IdP host references its own `Infrastructure` and `Application`):
 
 ```mermaid
 flowchart BT
+    abstractions["Common.Abstractions"]
+    common["Common"]
     domain["Core.Domain"]
     application["Core.Application"]
     infra["Core.Infrastructure"]
@@ -64,18 +70,29 @@ flowchart BT
     audit["FairnessAudit"]
     migr["DbMigrator"]
     synth["SyntheticData"]
+    idomain["IdentityProvider.Domain"]
+    iapp["IdentityProvider.Application"]
+    iinfra["IdentityProvider.Infrastructure"]
+    ihost["IdentityProvider.Api"]
 
+    domain --> abstractions
     application --> domain
     infra --> application
+    infra --> common
     api --> infra
     synth --> application
     audit --> infra
     audit --> synth
     migr --> infra
     migr --> synth
+    idomain --> abstractions
+    iapp --> idomain
+    iinfra --> iapp
+    ihost --> iinfra
+    ihost --> common
 ```
 
-`Core.Domain` depends on nothing, including EF Core. The IdP projects do not depend on Core ([5.4](#54-level-2--clippyjobsidentityprovider)).
+`Common.Abstractions` has no package references and is the only shared project that Domain and Application layers reference. `Core.Domain` and `IdentityProvider.Domain` depend on nothing else, including EF Core. The IdP projects do not depend on Core ([5.4](#54-level-2--clippyjobsidentityprovider)).
 
 ## 5.2 Level 2 – ClippyJobs.Core
 
@@ -90,7 +107,7 @@ flowchart LR
         scr["Screening<br/>ScreeningRun, Assessment,<br/>RequirementEvidence, ShortlistProposal"]
         fair["Fairness<br/>FairnessAuditRun, CounterfactualPair,<br/>FairnessResult"]
         aud["Auditing<br/>AuditLogEntry, IHasAuditReason"]
-        ports["Ports<br/>IRepository&lt;T&gt;, IUnitOfWork,<br/>IAgentClient, IScreeningReader,<br/>ICvTextExtractor, ICvSanitizer,<br/>IClock, ICurrentActorAccessor"]
+        ports["Ports<br/>IAgentClient, IScreeningReader,<br/>ICvTextExtractor, ICvSanitizer,<br/>ICurrentActorAccessor<br/>(IRepository&lt;T&gt;, IUnitOfWork, IClock<br/>come from Common.Abstractions)"]
     end
     pipe --> jobs
     pipe --> cand
@@ -368,28 +385,29 @@ The agent has no tools to reject candidates, change pipeline stages, contact can
 
 The IdP is **domain-agnostic**: it knows only **users** (login, password hash, role names) and **clients** (client id, secret, role names). `Recruiter` and `Agent` are plain role strings provisioned from configuration. The IdP writes them into the token as `role` claims, and only the API gives them meaning through its policies ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)).
 
-It is a separate ASP.NET Core host in its own container and stores its data in the shared MS SQL database in the dedicated `idp` schema. It follows the same layering as Core:
+It is a separate ASP.NET Core host in its own container and stores its data in the shared MS SQL database in the dedicated `idp` schema. It follows the same layering as Core, built on `Common.Abstractions` instead of on Core ([ADR-014](adr/ADR-014-common-libraries-abstractions-and-implementation.md)):
 
 ```mermaid
 flowchart BT
-    idomain["IdentityProvider.Domain<br/>User, roles, IUserRepository"]
-    iapp["IdentityProvider.Application<br/>credential validation, claims"]
-    iinfra["IdentityProvider.Infrastructure<br/>IdpDbContext (schema idp),<br/>OpenIddict EF Core stores, provisioning"]
-    ihost["IdentityProvider.Api<br/>OpenIddict server endpoints"]
+    abstractions["Common.Abstractions<br/>IRepository, IUnitOfWork, Entity"]
+    idomain["IdentityProvider.Domain<br/>User, ports"]
+    iapp["IdentityProvider.Application<br/>authentication, token grants,<br/>provisioning"]
+    iinfra["IdentityProvider.Infrastructure<br/>IdpDbContext (schema idp),<br/>repositories, OpenIddict client directory"]
+    ihost["IdentityProvider.Api<br/>token endpoint, OpenIddict server"]
 
+    idomain --> abstractions
     iapp --> idomain
     iinfra --> iapp
     ihost --> iinfra
+    ihost --> iapp
 ```
 
 | Element | Responsibility |
 |---------|----------------|
-| `IdentityProvider.Api` | OpenIddict server: `/connect/token` (`password` and `client_credentials` grants), discovery, JWKS. The token request is handled by a minimal API endpoint (OpenIddict passthrough). Rate limit (`Token` policy) on the token endpoint. Console helpers: `hash <password>` prints a password hash, `generate-key` prints an RSA signing key. |
-| `IdentityProvider.Domain` | `User` (login, password hash, roles) with credential verification. `IUserRepository`. |
-| `IdentityProvider.Application` | Validates credentials and builds the claims principal (`sub`, `role` claims). |
-| `IdentityProvider.Infrastructure` | `IdpDbContext` (schema `idp`) with OpenIddict EF Core stores and `Users`/`UserRoles`. Verifies passwords with the ASP.NET Core Identity `PasswordHasher` (PBKDF2). Provisions the users, clients and roles from configuration at start-up (idempotent upsert, entries removed from the configuration are not deleted). |
-
-Domain and Application projects are added only when they carry real logic. A minimal start is Api + Infrastructure.
+| `IdentityProvider.Api` | OpenIddict server: `/connect/token` (`password` and `client_credentials` grants), discovery, JWKS. The token request is handled by a minimal API endpoint (OpenIddict passthrough) that calls the Application services only and builds the OpenIddict `ClaimsPrincipal` (claims, destinations, audience, lifetime) from a neutral `TokenGrant`, because that is protocol detail. Rate limit (`Token` policy) on the token endpoint. Console helpers: `hash <password>` prints a password hash, `generate-key` prints an RSA signing key. |
+| `IdentityProvider.Domain` | `User` (aggregate root: login, password hash, roles) with `VerifyPassword`, `ChangePasswordHash` and `ReplaceRoles`, and `UserRole`. Ports: `IUserRepository`, `IPasswordHasher`, `IClientDirectory` and the value type `Client` (client id, secret, role names). Only `Common.Abstractions` is referenced. |
+| `IdentityProvider.Application` | One small service per use case: `UserAuthenticationService` (loads the user, verifies the password), `ClientTokenService` (roles of a client), `TokenGrantFactory` (subject, role names, lifetime and audience from the token options) and `IdentityProvisioningService` (idempotent upsert of the users and clients of a `ProvisioningPlan`, entries removed from the configuration are not deleted). No EF Core and no OpenIddict. |
+| `IdentityProvider.Infrastructure` | `IdpDbContext` (schema `idp`, implements `IUnitOfWork`) with OpenIddict EF Core stores and `Users`/`UserRoles`, its own small `EfRepository<T>` and `UserRepository`. `IdentityPasswordHasher` adapts the ASP.NET Core Identity `PasswordHasher` (PBKDF2). `OpenIddictClientDirectory` keeps clients and their roles in OpenIddict applications. `ProvisioningHostedService` maps the `Idp` options to a `ProvisioningPlan` at start-up. |
 
 Access tokens are unencrypted RS256 JWTs, so OpenIddict token and authorisation storage are disabled (no row per issued token) and only an ephemeral encryption key is registered, because the server requires one for token types the IdP never issues. The signing key comes from configuration, so tokens stay valid across restarts. The `password` grant accepts anonymous clients (the SPA has no client id). For an unknown login the IdP still verifies against a dummy hash, so the response time does not reveal whether a login exists.
 

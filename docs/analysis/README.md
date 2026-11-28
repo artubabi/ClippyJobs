@@ -10,12 +10,12 @@ Tasks describe **how** to implement something. The architectural rules they foll
 
 | Area | State |
 |------|-------|
-| API | `ClippyJobsApi/src/ClippyJobs.Api/` (`GET /`, `GET /health`, `GET /me`) with JWT authentication and the `Recruiter`/`Agent` policies (task 06), plus `Core.Domain` (`FriendlyException`s, ports, `AuditLogEntry`, `Jobs`), `Core.Application` (`JobPostingService`), `Core.Infrastructure` (DbContext, repositories, audit interceptor), the shared `ClippyJobs.Hosting` library (Serilog, correlation id, error handling, task 03) and four test projects in `ClippyJobsApi/tests/` (tasks 01 and 04), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
+| API | `ClippyJobsApi/src/ClippyJobs.Api/` (`GET /`, `GET /health`, `GET /me`) with JWT authentication and the `Recruiter`/`Agent` policies (task 06), plus `Core.Domain` (ports, `AuditLogEntry`, `Jobs`), `Core.Application` (`JobPostingService`), `Core.Infrastructure` (DbContext, repositories, audit interceptor), the shared `ClippyJobs.Common` library (Serilog, correlation id, error handling, task 03) and four test projects in `ClippyJobsApi/tests/` (tasks 01 and 04), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
 | App | `ClippyJobsApp/`: Angular 22 app (standalone, SCSS, Vitest via `ng test`, Prettier) with the public and recruiter shells, English/Polish translations (Transloco), HTTP error interceptor and notifications (task 05, see [arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)). nginx config proxies `/api/` → `api:8080` with the prefix stripped |
 | CI | `.github/workflows/ci.yml`: .NET build and test, Angular lint, format, typecheck, test and build, agent lint, type check and test (task 13), gitleaks (task 02) |
 | Infrastructure | `docker-compose.yml` with `mssql`, `migrator` (DbUp, `Dockerfile.migrator`), `api` (host port 5000), `agent` (no host port, task 13) and `app` (host port 8080). Variables in `.env.example` (task 04) |
 | Database | `ClippyJobs.DbMigrator` with the audit table and the `idp` schema, `ClippyJobsDbContext`, `EfRepository<T>`, audit interceptor, `/health` (task 04). Integration tests run against Testcontainers SQL Server |
-| Identity | `ClippyJobs.IdentityProvider.Api` and `.Infrastructure` (OpenIddict, `idp` schema, password and client credentials grants, provisioning) and the `idp` compose service. Sign-in, guard and logout in the app (task 06) |
+| Identity | `ClippyJobs.IdentityProvider.Api`, `.Application`, `.Domain` and `.Infrastructure` (OpenIddict, `idp` schema, password and client credentials grants, provisioning) and the `idp` compose service. Sign-in, guard and logout in the app (task 06), layering in task 26 |
 | Job postings | `JobPosting` aggregate with requirements, recruiter endpoints under `/job-postings` ([arc42 5.2.4](../arc42/05-building-block-view.md#524-recruiter-api)), list and editor pages in the app (task 07) |
 | Synthetic data | `ClippyJobs.SyntheticData`: deterministic CV generator, 21 demo CV PDFs with prompt injection variants, posting templates, seeder with an extension point. `ClippyJobs.DbMigrator` seeds the postings when `SEED_SYNTHETIC_DATA=true` (task 08, [arc42 8.10](../arc42/08-crosscutting-concepts.md#810-synthetic-data)) |
 | CV pipeline | `Candidate`, `CvDocument`, `PdfCvTextExtractor`, `RuleBasedCvSanitizer`, `CvRegistrationService`. The migrator registers the 21 demo CVs when seeding (task 09, [arc42 8.4.1](../arc42/08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)) |
@@ -28,8 +28,9 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Fairness audit | `FairnessAuditRun`, `CounterfactualPair`, `FairnessResult` and `FairnessStatistics` in `Core.Domain`, `CounterfactualGenerator` with the diff checks in `SyntheticData`, the `ClippyJobs.FairnessAudit` console host (compose profile `audit`), report endpoints ([arc42 5.2.10](../arc42/05-building-block-view.md#5210-fairness-audit-api)), audit list and report pages in the app (task 16) |
 | Security verification | Authorisation matrix over all endpoints, injection corpus with attack-free twins, agent scope, canary and log hygiene tests, nginx security headers (CSP without inline scripts), source scans, recorded-response scenarios against the real Claude Code CLI with a fake model, SDK configuration snapshot, opt-in live model test ([arc42 8.5.3](../arc42/08-crosscutting-concepts.md#853-verification), [8.4.6](../arc42/08-crosscutting-concepts.md#846-browser-security-headers)) (task 17) |
 | Documentation | Repository [`README.md`](../../README.md) (setup, URLs, audit, tests), [`scripts/init-env.sh`](../../scripts/init-env.sh) and `.ps1` (generate the secrets of `.env`) and the [demo walkthrough](../demo.md) (task 18) |
+| Shared libraries | `ClippyJobs.Common.Abstractions` (contracts and exceptions, no packages) and `ClippyJobs.Common` (hosting implementations), used by Core and the identity provider, which has the same Domain, Application and Infrastructure layering as Core ([ADR-014](../arc42/adr/ADR-014-common-libraries-abstractions-and-implementation.md), [arc42 5.4](../arc42/05-building-block-view.md#54-level-2--clippyjobsidentityprovider)) (task 26) |
 | Code conventions | No `params` in the API code, enforced by a source scan in `SourceHygieneTests` ([arc42 2.4](../arc42/02-architecture-constraints.md#24-conventions), [8.5.3](../arc42/08-crosscutting-concepts.md#853-verification)) (task 27) |
-| Missing | Tasks 19 to 26 (improvements after the first demo): configurable settings and rate limits, re-application after rejection, assessment in the application drawer, undo shortlist, the recruiter dashboard, the browser tab icon, the header alignment and the identity provider layering. Tasks 01 to 18 and 27 are done. |
+| Missing | Tasks 19 to 25 (improvements after the first demo): configurable settings and rate limits, re-application after rejection, assessment in the application drawer, undo shortlist, the recruiter dashboard, the browser tab icon and the header alignment. Tasks 01 to 18, 26 and 27 are done. |
 
 ## Task Order
 
@@ -60,7 +61,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 23 | [Recruiter dashboard](tasks/23-recruiter-dashboard.md) | `feature/recruiter-dashboard` | 18 | API, App | To do |
 | 24 | [Browser tab icon](tasks/24-browser-tab-icon.md) | `feature/browser-tab-icon` | 18 | App | To do |
 | 25 | [Header alignment](tasks/25-header-alignment.md) | `feature/header-alignment` | 18 | App | To do |
-| 26 | [Identity provider layering and Common libraries](tasks/26-identity-provider-layering.md) | `feature/idp-layering` | 18 | IdP, API | To do |
+| 26 | [Identity provider layering and Common libraries](tasks/26-identity-provider-layering.md) | `feature/idp-layering` | 18 | IdP, API | Done |
 | 27 | [Remove `params` from the code](tasks/27-remove-params.md) | `feature/remove-params` | 18 | API | Done |
 
 ## Dependency Graph
@@ -142,15 +143,21 @@ ClippyJobsApi/
     ClippyJobs.Core.Domain/
     ClippyJobs.Core.Application/
     ClippyJobs.Core.Infrastructure/
-    ClippyJobs.Hosting/                           # shared: Serilog, correlation id, ErrorHandlingMiddleware
+    ClippyJobs.Common.Abstractions/               # shared contracts and exceptions, no packages
+    ClippyJobs.Common/                            # shared: Serilog, correlation id, ErrorHandlingMiddleware
     ClippyJobs.IdentityProvider.Api/
-    ClippyJobs.IdentityProvider.Infrastructure/   # + .Domain / .Application when needed
+    ClippyJobs.IdentityProvider.Application/
+    ClippyJobs.IdentityProvider.Domain/
+    ClippyJobs.IdentityProvider.Infrastructure/
     ClippyJobs.DbMigrator/
     ClippyJobs.SyntheticData/                     # CV generator, PDF renderer, demo catalogue, seeder
     ClippyJobs.FairnessAudit/
   tests/
     ClippyJobs.Core.Domain.Tests/
     ClippyJobs.Core.Application.Tests/
+    ClippyJobs.Common.Abstractions.Tests/
+    ClippyJobs.IdentityProvider.Domain.Tests/
+    ClippyJobs.IdentityProvider.Application.Tests/
     ClippyJobs.Api.IntegrationTests/
     ClippyJobs.IdentityProvider.Tests/
     ClippyJobs.TestSupport/                       # shared SQL Server Testcontainers fixture

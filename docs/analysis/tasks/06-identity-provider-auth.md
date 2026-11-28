@@ -19,7 +19,7 @@ A separate, domain-agnostic OpenIddict IdP issues RS256 JWTs with the role claim
 ## Recipe
 
 ### IdP (separate host, no reference to Core)
-1. Projects (arc42 5.4): `ClippyJobs.IdentityProvider.Api` (host) and `ClippyJobs.IdentityProvider.Infrastructure`. Add `.Domain`/`.Application` only if user and credential logic grows beyond a few classes. Use the shared hosting library from task 03 (Serilog, correlation id, `ErrorHandlingMiddleware`).
+1. Projects (arc42 5.4): `ClippyJobs.IdentityProvider.Api` (host) and `ClippyJobs.IdentityProvider.Infrastructure`, later cut into Domain, Application, Infrastructure and Api by [task 26](26-identity-provider-layering.md). Use the shared hosting library from task 03 (Serilog, correlation id, `ErrorHandlingMiddleware`).
 2. **No domain concepts:** the code must not contain the words `Recruiter` or `Agent`. Users and clients are generic, and roles are strings from configuration.
 3. **Data** in schema `idp`:
    - `IdpDbContext` (`HasDefaultSchema("idp")`) with `Users` (`Id`, `Login`, `PasswordHash`), `UserRoles` (`UserId`, `Role`) and the OpenIddict entities (`options.UseOpenIddict()`),
