@@ -287,7 +287,8 @@
     "card": {
       "open": "Otwórz aplikację {{ reference }}",
       "assessment": "Ostatnia ocena: wynik {{ score }}, {{ recommendation }}",
-      "review": "Wymaga oceny człowieka"
+      "review": "Wymaga oceny człowieka",
+      "assessedByAgent": "Oceniona przez agenta"
     },
     "actions": {
       "shortlist": "Dodaj do krótkiej listy",
@@ -295,6 +296,10 @@
       "moveTo": {
         "Interviewed": "Oznacz jako po rozmowie",
         "Offer": "Złóż ofertę"
+      },
+      "unshortlist": {
+        "Assessed": "Cofnij do ocenionych",
+        "New": "Cofnij do nowych"
       }
     },
     "reject": {
@@ -328,7 +333,24 @@
     },
     "history": {
       "created": "Aplikacja złożona",
-      "stageChanged": "Przeniesiono z etapu „{{ from }}” na „{{ to }}”"
+      "stageChanged": "Przeniesiono z etapu „{{ from }}” na „{{ to }}”",
+      "unshortlisted": "Usunięto z krótkiej listy, powrót na etap „{{ to }}”"
+    },
+    "unshortlist": {
+      "title": {
+        "Assessed": "Cofnij {{ reference }} do ocenionych",
+        "New": "Cofnij {{ reference }} do nowych"
+      },
+      "intro": {
+        "Assessed": "Aplikacja wypada z krótkiej listy i zachowuje ocenę agenta. Później możesz ją ponownie dodać do krótkiej listy.",
+        "New": "Aplikacja wypada z krótkiej listy. Nie ma oceny agenta, więc następny przebieg selekcji może ją ocenić."
+      },
+      "reasonLabel": "Powód (opcjonalnie)",
+      "confirm": {
+        "Assessed": "Cofnij do ocenionych",
+        "New": "Cofnij do nowych"
+      },
+      "cancel": "Anuluj"
     }
   },
   "screening": {

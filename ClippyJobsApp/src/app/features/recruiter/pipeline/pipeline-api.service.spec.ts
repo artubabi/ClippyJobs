@@ -42,6 +42,7 @@ describe('PipelineApiService', () => {
     api.shortlist('a-1').subscribe();
     api.move('a-1', 'Interviewed').subscribe();
     api.reject('a-1', 'Not a fit').subscribe();
+    api.unshortlist('a-1', null).subscribe();
 
     const shortlist = controller.expectOne('/api/applications/a-1/shortlist');
     expect(shortlist.request.method).toBe('POST');
@@ -53,5 +54,9 @@ describe('PipelineApiService', () => {
     const reject = controller.expectOne('/api/applications/a-1/reject');
     expect(reject.request.body).toEqual({ reason: 'Not a fit' });
     reject.flush(null);
+    const unshortlist = controller.expectOne('/api/applications/a-1/unshortlist');
+    expect(unshortlist.request.method).toBe('POST');
+    expect(unshortlist.request.body).toEqual({ reason: null });
+    unshortlist.flush(null);
   });
 });

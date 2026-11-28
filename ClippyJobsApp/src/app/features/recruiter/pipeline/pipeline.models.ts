@@ -11,8 +11,10 @@ export const PIPELINE_STAGES = [
 
 export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 export type ForwardStage = Extract<PipelineStage, 'Interviewed' | 'Offer'>;
+export type UnshortlistTarget = Extract<PipelineStage, 'Assessed' | 'New'>;
 
-export const REJECTION_REASON_MAX_LENGTH = 1000;
+/** The longest reason the API accepts for a rejection or a step back from the shortlist. */
+export const REASON_MAX_LENGTH = 1000;
 
 export interface AssessmentSummary {
   screeningRunId: string;
@@ -29,6 +31,7 @@ export interface PipelineItem {
   submittedAt: string;
   flags: string[];
   latestAssessment: AssessmentSummary | null;
+  hasAssessment: boolean;
 }
 
 export interface AuditEntry {
@@ -51,6 +54,7 @@ export interface ApplicationDetail {
   history: AuditEntry[];
   /** The latest assessment, the same one the card summarises as latestAssessment. */
   assessment: Assessment | null;
+  hasAssessment: boolean;
 }
 
 export function canShortlist(stage: PipelineStage) {
@@ -62,6 +66,16 @@ export function forwardStage(stage: PipelineStage): ForwardStage | undefined {
     return 'Interviewed';
   }
   return stage === 'Interviewed' ? 'Offer' : undefined;
+}
+
+export function unshortlistTarget(
+  stage: PipelineStage,
+  hasAssessment: boolean,
+): UnshortlistTarget | undefined {
+  if (stage !== 'Shortlisted') {
+    return undefined;
+  }
+  return hasAssessment ? 'Assessed' : 'New';
 }
 
 export function canReject(stage: PipelineStage) {

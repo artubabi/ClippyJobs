@@ -24,7 +24,7 @@ import { ApplicationActionsComponent } from '../application-actions/application-
 import { AuditDescription, describeAuditAction } from '../audit-action';
 import { CvFlagsComponent } from '../cv-flags/cv-flags.component';
 import { PipelineApiService } from '../pipeline-api.service';
-import { ApplicationDetail, AuditEntry, ForwardStage } from '../pipeline.models';
+import { ApplicationDetail, AuditEntry, ForwardStage, UnshortlistTarget } from '../pipeline.models';
 
 interface Entry {
   entry: AuditEntry;
@@ -60,6 +60,7 @@ export class ApplicationDrawerComponent {
   readonly closed = output();
   readonly shortlist = output();
   readonly move = output<ForwardStage>();
+  readonly unshortlist = output<UnshortlistTarget>();
   readonly reject = output();
 
   protected readonly detail = signal<ApplicationDetail | undefined>(undefined);

@@ -1,4 +1,10 @@
-import { PIPELINE_STAGES, canReject, canShortlist, forwardStage } from './pipeline.models';
+import {
+  PIPELINE_STAGES,
+  canReject,
+  canShortlist,
+  forwardStage,
+  unshortlistTarget,
+} from './pipeline.models';
 
 describe('pipeline stage rules', () => {
   it('offers shortlisting only for new and assessed applications', () => {
@@ -14,6 +20,14 @@ describe('pipeline stage rules', () => {
       ['Offer', undefined],
       ['Rejected', undefined],
     ]);
+  });
+
+  it('offers a step back only from shortlisted, to assessed or new by the assessment', () => {
+    expect(PIPELINE_STAGES.filter((stage) => unshortlistTarget(stage, true))).toEqual([
+      'Shortlisted',
+    ]);
+    expect(unshortlistTarget('Shortlisted', true)).toBe('Assessed');
+    expect(unshortlistTarget('Shortlisted', false)).toBe('New');
   });
 
   it('offers rejection from every stage that is not final', () => {

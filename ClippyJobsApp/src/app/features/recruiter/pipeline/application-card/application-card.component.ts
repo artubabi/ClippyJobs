@@ -4,7 +4,7 @@ import { formatDate } from '../../../../core/i18n/format-date';
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { ApplicationActionsComponent } from '../application-actions/application-actions.component';
 import { CvFlagsComponent } from '../cv-flags/cv-flags.component';
-import { ForwardStage, PipelineItem } from '../pipeline.models';
+import { ForwardStage, PipelineItem, UnshortlistTarget } from '../pipeline.models';
 
 @Component({
   selector: 'app-application-card',
@@ -21,6 +21,7 @@ export class ApplicationCardComponent {
   readonly open = output();
   readonly shortlist = output();
   readonly move = output<ForwardStage>();
+  readonly unshortlist = output<UnshortlistTarget>();
   readonly reject = output();
 
   protected submitted() {

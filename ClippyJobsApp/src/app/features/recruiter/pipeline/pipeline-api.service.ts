@@ -43,4 +43,8 @@ export class PipelineApiService {
   reject(id: string, reason: string) {
     return this.http.post<void>(`${APPLICATIONS_URL}/${id}/reject`, { reason });
   }
+
+  unshortlist(id: string, reason: string | null) {
+    return this.http.post<void>(`${APPLICATIONS_URL}/${id}/unshortlist`, { reason });
+  }
 }

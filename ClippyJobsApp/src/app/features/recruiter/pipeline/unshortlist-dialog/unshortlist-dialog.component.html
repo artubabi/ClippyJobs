@@ -1,0 +1,40 @@
+<div class="scrim" (click)="cancelled.emit()" aria-hidden="true"></div>
+<div
+  class="dialog"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="unshortlist-title"
+  aria-describedby="unshortlist-intro"
+>
+  <h2 id="unshortlist-title">
+    {{ 'pipeline.unshortlist.title.' + target() | transloco: { reference: referenceNumber() } }}
+  </h2>
+  <p id="unshortlist-intro">{{ 'pipeline.unshortlist.intro.' + target() | transloco }}</p>
+  <form (submit)="confirm($event)" novalidate>
+    <div class="field" [class.invalid]="tooLong()">
+      <label for="unshortlist-reason">{{ 'pipeline.unshortlist.reasonLabel' | transloco }}</label>
+      <textarea
+        #reasonField
+        id="unshortlist-reason"
+        rows="3"
+        [formControl]="reason"
+        [attr.maxlength]="maxLength"
+        [attr.aria-invalid]="tooLong() ? 'true' : null"
+        [attr.aria-describedby]="tooLong() ? 'unshortlist-reason-error' : null"
+      ></textarea>
+      @if (tooLong()) {
+        <p class="field-error" id="unshortlist-reason-error" role="alert">
+          {{ 'validation.too_long' | transloco }}
+        </p>
+      }
+    </div>
+    <div class="buttons">
+      <button type="button" class="button secondary" (click)="cancelled.emit()">
+        {{ 'pipeline.unshortlist.cancel' | transloco }}
+      </button>
+      <button type="submit" class="button" [disabled]="busy()">
+        {{ 'pipeline.unshortlist.confirm.' + target() | transloco }}
+      </button>
+    </div>
+  </form>
+</div>
