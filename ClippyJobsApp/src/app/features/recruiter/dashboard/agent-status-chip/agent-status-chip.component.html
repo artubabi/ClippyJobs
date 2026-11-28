@@ -1,0 +1,20 @@
+<p class="chip" [class]="'chip status-' + status().toLowerCase()">
+  <svg class="mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+    @switch (status()) {
+      @case ('Ready') {
+        <path d="M3 8.5 6.5 12 13 4.5" />
+      }
+      @case ('NotConfigured') {
+        <circle cx="8" cy="8" r="5.5" />
+        <path d="M8 5v3.5M8 11v.01" />
+      }
+      @default {
+        <path d="M4 4l8 8M12 4l-8 8" />
+      }
+    }
+  </svg>
+  {{ 'dashboard.agent.status.' + status() | transloco }}
+</p>
+@if (explain()) {
+  <p class="explanation">{{ 'dashboard.agent.explanation.' + status() | transloco }}</p>
+}

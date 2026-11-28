@@ -86,14 +86,16 @@ describe('routes', () => {
     await harness.navigateByUrl('/recruiter');
 
     expect(text('app-recruiter-layout nav')).toContain('Job postings');
-    expect(text('app-recruiter-layout h1')).toBe('Recruiter panel');
+    expect(text('app-recruiter-layout nav a.active')).toBe('Dashboard');
+    expect(text('app-recruiter-layout app-dashboard h1')).toBe('Dashboard');
+    TestBed.inject(HttpTestingController).expectOne('/api/dashboard');
   });
 
   it.each([
     ['/recruiter/pipeline', 'Pipeline'],
     ['/recruiter/screening', 'Screening'],
     ['/recruiter/fairness-audits', 'Fairness audits'],
-  ])('renders a placeholder page at %s', async (url, title) => {
+  ])('renders the page at %s', async (url, title) => {
     await harness.navigateByUrl(url);
 
     expect(text('app-recruiter-layout h1')).toBe(title);

@@ -6,6 +6,9 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { EMPTY, catchError, finalize, forkJoin, switchMap, tap } from 'rxjs';
 import { formatDateTime } from '../../../../core/i18n/format-date';
 import { LanguageService } from '../../../../core/i18n/language.service';
+import { AgentStatusChipComponent } from '../../dashboard/agent-status-chip/agent-status-chip.component';
+import { DashboardApiService } from '../../dashboard/dashboard-api.service';
+import { AgentStatus, canScreen } from '../../dashboard/dashboard.models';
 import { ScreeningApiService } from '../screening-api.service';
 import {
   EligibleCount,
@@ -18,12 +21,13 @@ import { screeningRunUrl } from '../screening.urls';
 
 @Component({
   selector: 'app-screening-panel',
-  imports: [ReactiveFormsModule, RouterLink, TranslocoPipe],
+  imports: [ReactiveFormsModule, RouterLink, TranslocoPipe, AgentStatusChipComponent],
   templateUrl: './screening-panel.component.html',
   styleUrl: './screening-panel.component.scss',
 })
 export class ScreeningPanelComponent {
   private readonly api = inject(ScreeningApiService);
+  private readonly dashboardApi = inject(DashboardApiService);
   private readonly router = inject(Router);
   private readonly language = inject(LanguageService);
 
@@ -34,6 +38,12 @@ export class ScreeningPanelComponent {
   protected readonly history = signal<ScreeningRunSummary[] | undefined>(undefined);
   protected readonly loadFailed = signal(false);
   protected readonly busy = signal(false);
+  /** Undefined while unknown: then Start stays enabled and a refused start is reported by the error interceptor. */
+  protected readonly agentStatus = signal<AgentStatus | undefined>(undefined);
+  protected readonly agentBlocked = computed(() => {
+    const status = this.agentStatus();
+    return status !== undefined && !canScreen(status);
+  });
   protected readonly submitted = signal(false);
   private readonly countValue = signal<number | null>(null);
   private readonly reload = signal(0);
@@ -56,7 +66,10 @@ export class ScreeningPanelComponent {
 
     toObservable(computed(() => ({ id: this.postingId(), reload: this.reload() })))
       .pipe(
-        tap(() => this.loadFailed.set(false)),
+        tap(() => {
+          this.loadFailed.set(false);
+          this.loadAgentStatus();
+        }),
         switchMap(({ id }) =>
           forkJoin([this.api.eligibleCount(id), this.api.history(id)]).pipe(
             catchError(() => {
@@ -80,10 +93,17 @@ export class ScreeningPanelComponent {
     this.reload.update((value) => value + 1);
   }
 
+  private loadAgentStatus() {
+    this.dashboardApi
+      .agentStatus()
+      .pipe(catchError(() => EMPTY))
+      .subscribe((status) => this.agentStatus.set(status));
+  }
+
   protected start(event: Event) {
     event.preventDefault();
     this.submitted.set(true);
-    if (!this.countValid() || this.busy()) {
+    if (!this.countValid() || this.busy() || this.agentBlocked()) {
       return;
     }
     this.busy.set(true);

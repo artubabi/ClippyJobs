@@ -44,9 +44,17 @@ form {
   font-weight: 600;
 }
 
-.button {
-  align-self: flex-start;
+.start {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
   margin-top: calc(var(--space-6) + var(--space-1));
+
+  app-agent-status-chip {
+    flex: 1 1 14rem;
+  }
 }
 
 .failed {

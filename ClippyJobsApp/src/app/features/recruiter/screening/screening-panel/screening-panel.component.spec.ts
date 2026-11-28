@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { translocoTesting } from '../../../../../testing/transloco-testing';
+import { AgentStatus } from '../../dashboard/dashboard.models';
+import { emptyDashboard } from '../../dashboard/dashboard.testing';
 import { testRunSummary } from '../screening.testing';
 import { ScreeningPanelComponent } from './screening-panel.component';
 
@@ -25,10 +27,25 @@ describe('ScreeningPanelComponent', () => {
 
   afterEach(() => controller.verify());
 
-  async function load(eligible = { count: 3, maxPerRun: 50 }, history = [testRunSummary()]) {
+  function flushAgent(status: AgentStatus = 'Ready') {
+    for (const request of controller.match('/api/dashboard')) {
+      request.flush(emptyDashboard({ agent: { status } }));
+    }
+  }
+
+  async function load(
+    eligible = { count: 3, maxPerRun: 50 },
+    history = [testRunSummary()],
+    agent: AgentStatus = 'Ready',
+  ) {
     controller.expectOne('/api/job-postings/p-1/screening-eligible-count').flush(eligible);
     controller.expectOne('/api/job-postings/p-1/screening-runs').flush(history);
+    flushAgent(agent);
     await fixture.whenStable();
+  }
+
+  function startButton() {
+    return element.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   }
 
   function input() {
@@ -108,8 +125,47 @@ describe('ScreeningPanelComponent', () => {
       .expectOne('/api/job-postings/p-1/screening-eligible-count')
       .flush({ count: 3, maxPerRun: 50 });
     controller.expectOne('/api/job-postings/p-1/screening-runs').flush([]);
+    flushAgent();
     await fixture.whenStable();
     expect(element.querySelector('button[type="submit"]')).not.toBeNull();
+  });
+
+  it('shows the ready agent next to Start without an explanation', async () => {
+    await load();
+
+    expect(startButton().disabled).toBe(false);
+    expect(element.querySelector('app-agent-status-chip .chip')?.textContent?.trim()).toBe(
+      'Agent ready',
+    );
+    expect(element.querySelector('app-agent-status-chip .explanation')).toBeNull();
+  });
+
+  it.each([
+    ['NotConfigured' as const, 'Agent not configured', 'ANTHROPIC_API_KEY'],
+    ['Unreachable' as const, 'Agent unreachable', 'container is not running'],
+  ])('disables Start with the reason when the agent is %s', async (status, chip, reason) => {
+    await load(undefined, undefined, status);
+
+    expect(startButton().disabled).toBe(true);
+    expect(startButton().getAttribute('aria-describedby')).toBe('screening-agent-status');
+    const explanation = element.querySelector('#screening-agent-status');
+    expect(explanation?.querySelector('.chip')?.textContent?.trim()).toBe(chip);
+    expect(explanation?.querySelector('.explanation')?.textContent).toContain(reason);
+
+    await submit();
+    controller.expectNone((request) => request.method === 'POST');
+  });
+
+  it('keeps Start enabled when the agent status cannot be read', async () => {
+    controller
+      .expectOne('/api/job-postings/p-1/screening-eligible-count')
+      .flush({ count: 3, maxPerRun: 50 });
+    controller.expectOne('/api/job-postings/p-1/screening-runs').flush([]);
+    controller.expectOne('/api/dashboard').flush({}, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(startButton().disabled).toBe(false);
+    expect(element.querySelector('app-agent-status-chip')).toBeNull();
   });
 
   it('shows a hint instead of the form when nothing is waiting', async () => {
@@ -134,6 +190,7 @@ describe('ScreeningPanelComponent', () => {
       .flush({}, { status: 500, statusText: 'Server Error' });
     // The first error cancels the parallel request
     controller.match('/api/job-postings/p-1/screening-runs');
+    flushAgent();
     await fixture.whenStable();
 
     expect(element.querySelector('.failed')).not.toBeNull();

@@ -47,10 +47,11 @@ export class RecruiterLayoutComponent {
   );
 
   protected readonly navigation = [
-    { path: 'job-postings', labelKey: 'recruiter.nav.jobPostings' },
-    { path: 'pipeline', labelKey: 'recruiter.nav.pipeline' },
-    { path: 'screening', labelKey: 'recruiter.nav.screening' },
-    { path: 'fairness-audits', labelKey: 'recruiter.nav.fairnessAudits' },
+    { path: '.', labelKey: 'recruiter.nav.dashboard', exact: true },
+    { path: 'job-postings', labelKey: 'recruiter.nav.jobPostings', exact: false },
+    { path: 'pipeline', labelKey: 'recruiter.nav.pipeline', exact: false },
+    { path: 'screening', labelKey: 'recruiter.nav.screening', exact: false },
+    { path: 'fairness-audits', labelKey: 'recruiter.nav.fairnessAudits', exact: false },
   ];
 
   protected signOut() {

@@ -1,0 +1,242 @@
+<div class="page">
+  <header class="intro">
+    <h1>{{ 'dashboard.title' | transloco }}</h1>
+    <div class="freshness" aria-live="polite">
+      @if (dashboard() && failed()) {
+        <p class="refresh-failed" role="status">
+          {{ 'dashboard.refreshFailed' | transloco: { time: time(updatedAt()!) } }}
+        </p>
+      } @else if (updatedAt(); as updated) {
+        <p class="updated">{{ 'dashboard.updated' | transloco: { time: time(updated) } }}</p>
+      }
+    </div>
+  </header>
+
+  @if (dashboard(); as board) {
+    <app-sheet class="attention">
+      <h2 id="attention-title">
+        {{ 'dashboard.attention.title' | transloco }}
+        @if (attention() > 0) {
+          <span class="tally">{{ attention() }}</span>
+        }
+      </h2>
+      @if (attention() === 0) {
+        <p class="calm">{{ 'dashboard.attention.empty' | transloco }}</p>
+      } @else {
+        <ul class="todo" aria-labelledby="attention-title">
+          @for (item of board.attention.pendingProposals; track item.proposalId) {
+            <li class="task">
+              <span class="marker">{{ item.proposedCount }}</span>
+              <div class="what">
+                <p>{{ 'dashboard.attention.proposal' | transloco }}</p>
+                <p class="where">{{ item.postingTitle }}</p>
+              </div>
+              <div class="actions">
+                <a [routerLink]="runUrl(item.runId)">{{
+                  'dashboard.attention.reviewShortlist' | transloco
+                }}</a>
+              </div>
+            </li>
+          }
+          @for (item of board.attention.stoppedRuns; track item.runId) {
+            <li class="task">
+              <span class="marker marker-word">{{
+                'screening.status.' + item.status | transloco
+              }}</span>
+              <div class="what">
+                <p>
+                  {{ 'dashboard.attention.stopped' | transloco: { date: date(item.finishedAt) } }}
+                </p>
+                <p class="where">{{ item.postingTitle }}</p>
+              </div>
+              <div class="actions">
+                <a [routerLink]="runUrl(item.runId)">{{
+                  'dashboard.attention.openRun' | transloco
+                }}</a>
+              </div>
+            </li>
+          }
+          @for (item of board.attention.awaitingScreening; track item.jobPostingId) {
+            <li class="task">
+              <span class="marker">{{ item.count }}</span>
+              <div class="what">
+                <p>{{ 'dashboard.attention.awaiting' | transloco }}</p>
+                <p class="where">{{ item.postingTitle }}</p>
+              </div>
+              <div class="actions">
+                <a [routerLink]="pipelineUrl" [queryParams]="{ posting: item.jobPostingId }">{{
+                  'dashboard.attention.openPipeline' | transloco
+                }}</a>
+                <a [routerLink]="screeningUrl" [queryParams]="{ posting: item.jobPostingId }">{{
+                  'dashboard.attention.startScreening' | transloco
+                }}</a>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </app-sheet>
+
+    <div class="columns">
+      <div class="main">
+        <app-sheet class="pipeline">
+          <h2 id="pipeline-title">{{ 'dashboard.pipeline.title' | transloco }}</h2>
+          @if (board.pipeline.length === 0) {
+            <p class="none">
+              {{ 'dashboard.pipeline.empty' | transloco }}
+              <a [routerLink]="postingsUrl">{{ 'dashboard.postings.manage' | transloco }}</a>
+            </p>
+          } @else {
+            <div class="table-scroll">
+              <table aria-labelledby="pipeline-title">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'dashboard.pipeline.posting' | transloco }}</th>
+                    @for (stage of board.pipeline[0].stages; track stage.stage) {
+                      <th scope="col" class="number">
+                        {{ 'pipeline.stage.' + stage.stage | transloco }}
+                      </th>
+                    }
+                    <th scope="col" class="number">{{ 'dashboard.pipeline.total' | transloco }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (posting of board.pipeline; track posting.jobPostingId) {
+                    <tr>
+                      <th scope="row">
+                        <a
+                          [routerLink]="pipelineUrl"
+                          [queryParams]="{ posting: posting.jobPostingId }"
+                        >
+                          {{ posting.title }}
+                        </a>
+                        <span class="posting-status">{{
+                          'jobPostings.status.' + posting.status | transloco
+                        }}</span>
+                      </th>
+                      @for (stage of posting.stages; track stage.stage) {
+                        <td class="number" [class.zero]="stage.count === 0">{{ stage.count }}</td>
+                      }
+                      <td class="number total">{{ total(posting.stages) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </app-sheet>
+
+        <app-sheet class="runs">
+          <h2 id="runs-title">{{ 'dashboard.runs.title' | transloco }}</h2>
+          @if (board.recentRuns.length === 0) {
+            <p class="none">
+              {{ 'dashboard.runs.empty' | transloco }}
+              <a [routerLink]="screeningUrl">{{ 'dashboard.runs.screeningPage' | transloco }}</a>
+            </p>
+          } @else {
+            <ul class="run-list" aria-labelledby="runs-title">
+              @for (run of board.recentRuns; track run.id) {
+                <li class="run">
+                  <a [routerLink]="runUrl(run.id)">
+                    <time [attr.datetime]="run.createdAt">{{ date(run.createdAt) }}</time>
+                  </a>
+                  <span class="run-posting">{{ run.postingTitle }}</span>
+                  <span [class]="'run-status status-' + run.status.toLowerCase()">
+                    {{ 'screening.status.' + run.status | transloco }}
+                  </span>
+                  <span class="run-progress">{{
+                    'dashboard.runs.assessed'
+                      | transloco: { done: run.assessedCount, total: run.totalCount }
+                  }}</span>
+                  <span class="run-cost">{{ usd(run.costUsd) }} USD</span>
+                </li>
+              }
+            </ul>
+          }
+        </app-sheet>
+      </div>
+
+      <app-sheet class="side">
+        <section class="block agent" aria-labelledby="agent-title">
+          <h2 id="agent-title">{{ 'dashboard.agent.title' | transloco }}</h2>
+          <app-agent-status-chip [status]="board.agent.status" />
+        </section>
+
+        <section class="block budget" aria-labelledby="budget-title">
+          <h2 id="budget-title">{{ 'dashboard.budget.title' | transloco }}</h2>
+          <div class="gauge" aria-hidden="true">
+            <span class="gauge-fill" [style.width.%]="budgetPercent(board)"></span>
+          </div>
+          <p class="budget-used">
+            {{
+              'dashboard.budget.used'
+                | transloco
+                  : { spent: usd(board.budget.spentUsd), limit: usd(board.budget.dailyLimitUsd) }
+            }}
+          </p>
+          <p class="note">
+            {{
+              (roomForRun(board) ? 'dashboard.budget.room' : 'dashboard.budget.noRoom')
+                | transloco: { run: usd(board.budget.runBudgetUsd) }
+            }}
+          </p>
+        </section>
+
+        <section class="block fairness" aria-labelledby="fairness-title">
+          <h2 id="fairness-title">{{ 'dashboard.fairness.title' | transloco }}</h2>
+          @if (board.fairness; as audit) {
+            <p>
+              <a [routerLink]="auditUrl(audit.id)">{{ audit.postingTitle }}</a>
+            </p>
+            <p class="note">
+              {{ 'dashboard.fairness.started' | transloco: { date: date(audit.createdAt) } }}
+              <span [class]="'audit-status status-' + audit.status.toLowerCase()">
+                {{ 'fairness.status.' + audit.status | transloco }}
+              </span>
+            </p>
+            @if (audit.status === 'Running' || audit.status === 'Failed') {
+              <p class="verdict verdict-none">{{ 'fairness.alarm.pending' | transloco }}</p>
+            } @else if (audit.hasAlarm) {
+              <p class="verdict verdict-alarm">{{ 'fairness.alarm.yes' | transloco }}</p>
+            } @else {
+              <p class="verdict verdict-none">{{ 'fairness.alarm.no' | transloco }}</p>
+            }
+          } @else {
+            <p class="none">{{ 'dashboard.fairness.empty' | transloco }}</p>
+          }
+          <a [routerLink]="fairnessUrl">{{ 'dashboard.fairness.all' | transloco }}</a>
+        </section>
+
+        <section class="block postings" aria-labelledby="postings-title">
+          <h2 id="postings-title">{{ 'dashboard.postings.title' | transloco }}</h2>
+          <dl class="counts">
+            <div>
+              <dt>{{ 'jobPostings.status.Published' | transloco }}</dt>
+              <dd>{{ board.postings.published }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'jobPostings.status.Draft' | transloco }}</dt>
+              <dd>{{ board.postings.draft }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'jobPostings.status.Closed' | transloco }}</dt>
+              <dd>{{ board.postings.closed }}</dd>
+            </div>
+          </dl>
+          <a [routerLink]="postingsUrl">{{ 'dashboard.postings.manage' | transloco }}</a>
+        </section>
+      </app-sheet>
+    </div>
+  } @else if (failed()) {
+    <app-sheet>
+      <div class="failed" role="alert">
+        <p>{{ 'dashboard.loadFailed' | transloco }}</p>
+        <button type="button" class="button secondary" (click)="retry()">
+          {{ 'dashboard.retry' | transloco }}
+        </button>
+      </div>
+    </app-sheet>
+  } @else {
+    <p class="loading" aria-live="polite">{{ 'dashboard.loading' | transloco }}</p>
+  }
+</div>
