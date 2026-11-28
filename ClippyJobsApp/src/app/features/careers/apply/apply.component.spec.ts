@@ -162,11 +162,6 @@ describe('ApplyComponent', () => {
 
   it.each([
     [404, 'cv.not_found', 'This CV is not available. Choose another one.'],
-    [
-      409,
-      'application.already_submitted',
-      'You have already applied for this position with this CV. Choose another CV, or wait until the earlier application is decided.',
-    ],
     [429, 'rate_limit.exceeded', 'Too many requests. Please try again later.'],
     [404, 'job_posting.not_found', 'This posting does not exist.'],
   ])('shows the translated message for %i %s next to the form', async (status, code, message) => {
@@ -182,6 +177,33 @@ describe('ApplyComponent', () => {
     expect(alertText()).toContain(message);
     expect(navigate).not.toHaveBeenCalled();
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
+  });
+
+  it('keeps the message and disables the CV when the application was already submitted', async () => {
+    await loadPage();
+    await choose('backend-strong-01');
+    await submit();
+
+    controller
+      .expectOne('/api/public/job-postings/p-1/applications')
+      .flush(
+        { code: 'application.already_submitted', correlationId: 'c-1' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    controller.expectOne('/api/public/cvs?jobPostingId=p-1').flush([
+      { cvName: 'backend-strong-01', alreadyApplied: true },
+      { cvName: 'backend-weak-01', alreadyApplied: false },
+    ]);
+    await fixture.whenStable();
+
+    expect(alertText()).toContain(
+      'You have already applied for this position with this CV. Choose another CV, or wait until the earlier application is decided.',
+    );
+    const options = Array.from(select().querySelectorAll('option')).slice(1);
+    expect(options.map((option) => option.disabled)).toEqual([true, false]);
+    expect(select().value).toBe('');
+    expect(element.querySelector<HTMLElement>('.field-error')!.hidden).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('shows the generic message with the reference for an unexpected error', async () => {
