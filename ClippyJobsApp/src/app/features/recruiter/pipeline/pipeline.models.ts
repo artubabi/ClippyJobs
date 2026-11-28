@@ -1,4 +1,4 @@
-import { Recommendation } from '../screening/screening.models';
+import { Assessment, Recommendation } from '../screening/screening.models';
 
 export const PIPELINE_STAGES = [
   'New',
@@ -49,6 +49,8 @@ export interface ApplicationDetail {
   sanitizedText: string;
   rejectionReason: string | null;
   history: AuditEntry[];
+  /** The latest assessment, the same one the card summarises as latestAssessment. */
+  assessment: Assessment | null;
 }
 
 export function canShortlist(stage: PipelineStage) {

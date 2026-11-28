@@ -91,7 +91,15 @@
   <section class="assessments" aria-labelledby="assessments-title">
     <h2 id="assessments-title">{{ 'screening.run.assessments' | transloco }}</h2>
     @for (assessment of current.assessments; track assessment.applicationId) {
-      <app-assessment-card [assessment]="assessment" [postingId]="current.jobPostingId" />
+      <app-assessment-card [assessment]="assessment">
+        <a
+          class="open"
+          [routerLink]="pipelineUrl"
+          [queryParams]="{ posting: current.jobPostingId, application: assessment.applicationId }"
+        >
+          {{ 'screening.assessment.open' | transloco: { reference: assessment.referenceNumber } }}
+        </a>
+      </app-assessment-card>
     } @empty {
       <p class="empty-note">{{ 'screening.run.noAssessments' | transloco }}</p>
     }

@@ -10,10 +10,12 @@
       <span class="score-value">{{ item.score }}</span>
       <span class="score-label">{{ 'screening.assessment.score' | transloco }}</span>
     </p>
-    <div class="who">
-      <h3 class="reference">{{ item.referenceNumber }}</h3>
-      <p class="cv">{{ item.cvName }}</p>
-    </div>
+    @if (!embedded()) {
+      <div class="who">
+        <h3 class="reference">{{ item.referenceNumber }}</h3>
+        <p class="cv">{{ item.cvName }}</p>
+      </div>
+    }
     <span [class]="'recommendation recommendation-' + item.recommendation.toLowerCase()">
       {{ 'screening.recommendation.' + item.recommendation | transloco }}
     </span>
@@ -22,7 +24,9 @@
   @if (item.requiresHumanReview) {
     <p class="review" role="note">{{ 'screening.assessment.humanReview' | transloco }}</p>
   }
-  <app-cv-flags [flags]="item.flags" [explain]="true" />
+  @if (!embedded()) {
+    <app-cv-flags [flags]="item.flags" [explain]="true" />
+  }
 
   <section class="rationale">
     <h4>{{ 'screening.assessment.rationale' | transloco }}</h4>
@@ -71,11 +75,5 @@
     </div>
   }
 
-  <a
-    class="open"
-    [routerLink]="pipelineUrl"
-    [queryParams]="{ posting: postingId(), application: item.applicationId }"
-  >
-    {{ 'screening.assessment.open' | transloco: { reference: item.referenceNumber } }}
-  </a>
+  <ng-content />
 </article>

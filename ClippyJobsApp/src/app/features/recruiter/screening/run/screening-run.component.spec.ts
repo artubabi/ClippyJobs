@@ -68,6 +68,14 @@ describe('ScreeningRunComponent', () => {
     controller.expectNone('/api/screening-runs/run-1');
   });
 
+  it('links each assessment to its application in the pipeline', async () => {
+    await answer();
+
+    const link = element.querySelector<HTMLAnchorElement>('app-assessment-card a.open')!;
+    expect(link.getAttribute('href')).toBe('/recruiter/pipeline?posting=p-1&application=a-1');
+    expect(link.textContent).toContain('K7M2Q9X4VB');
+  });
+
   it('does not poll a run that is already final', async () => {
     await answer(testRun({ status: 'Failed', error: 'The model refused' }));
 
@@ -95,6 +103,15 @@ describe('ScreeningRunComponent', () => {
 
     expect(element.querySelectorAll('app-assessment-card')).toHaveLength(2);
     expect(element.querySelector('table.evidence')).not.toBeNull();
+  });
+
+  it('explains the CV flags on each assessment, as the card is not embedded here', async () => {
+    await answer(testRun({ assessments: [testAssessment({ flags: ['HiddenText'] })] }));
+
+    expect(element.querySelector('app-assessment-card')?.classList).not.toContain('embedded');
+    expect(element.querySelector('app-assessment-card app-cv-flags .flag')?.textContent).toContain(
+      'Hidden text detected',
+    );
   });
 
   it('shows the shortlist proposal as plain text', async () => {

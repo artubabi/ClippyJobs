@@ -98,6 +98,10 @@
   }
 }
 
+.open {
+  align-self: flex-start;
+}
+
 .empty-note,
 .loading {
   color: var(--color-ink-muted);

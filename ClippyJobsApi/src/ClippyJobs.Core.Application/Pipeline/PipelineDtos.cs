@@ -1,3 +1,4 @@
+using ClippyJobs.Core.Application.Screening;
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Screening;
@@ -25,7 +26,8 @@ public sealed record ApplicationDetailDto(
     IReadOnlyList<string> Flags,
     string SanitizedText,
     string? RejectionReason,
-    IReadOnlyList<AuditEntryDto> History);
+    IReadOnlyList<AuditEntryDto> History,
+    AssessmentDto? Assessment);
 
 public sealed record MoveRequest(PipelineStage Stage);
 

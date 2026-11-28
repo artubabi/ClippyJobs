@@ -12,11 +12,14 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { EMPTY, catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs';
 import { FocusTrapDirective } from '../../../../core/a11y/focus-trap.directive';
 import { formatDateTime } from '../../../../core/i18n/format-date';
 import { LanguageService } from '../../../../core/i18n/language.service';
+import { AssessmentCardComponent } from '../../screening/assessment-card/assessment-card.component';
+import { screeningRunUrl } from '../../screening/screening.urls';
 import { ApplicationActionsComponent } from '../application-actions/application-actions.component';
 import { AuditDescription, describeAuditAction } from '../audit-action';
 import { CvFlagsComponent } from '../cv-flags/cv-flags.component';
@@ -30,7 +33,13 @@ interface Entry {
 
 @Component({
   selector: 'app-application-drawer',
-  imports: [TranslocoPipe, ApplicationActionsComponent, CvFlagsComponent],
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    ApplicationActionsComponent,
+    AssessmentCardComponent,
+    CvFlagsComponent,
+  ],
   templateUrl: './application-drawer.component.html',
   styleUrl: './application-drawer.component.scss',
   hostDirectives: [FocusTrapDirective],
@@ -42,6 +51,7 @@ export class ApplicationDrawerComponent {
   private readonly language = inject(LanguageService);
   private readonly closeButton = viewChild.required<ElementRef<HTMLButtonElement>>('close');
   private cvUrl: string | undefined;
+  protected readonly runUrl = screeningRunUrl;
 
   readonly applicationId = input.required<string>();
   readonly version = input(0);

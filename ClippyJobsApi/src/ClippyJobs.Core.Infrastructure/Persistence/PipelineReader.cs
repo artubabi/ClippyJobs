@@ -54,11 +54,26 @@ public class PipelineReader(ClippyJobsDbContext context) : IPipelineReader
         return row is null ? null : new CvFile(row.CvName.Value, row.OriginalPdf);
     }
 
+    public async Task<Assessment?> GetLatestAssessmentAsync(Guid applicationId, CancellationToken cancellationToken)
+    {
+        var rows = await AssessmentRowsAsync(context.Set<Assessment>().Where(assessment => assessment.ApplicationId == applicationId), RecruitmentRuns, cancellationToken);
+        if (rows.Count == 0)
+        {
+            return null;
+        }
+
+        var latest = Latest(rows);
+        return await context.Set<Assessment>().AsNoTracking()
+            .Include(assessment => assessment.Evidence)
+            .SingleAsync(assessment => assessment.Id == latest.AssessmentId, cancellationToken);
+    }
+
+    private IQueryable<ScreeningRun> RecruitmentRuns =>
+        context.Set<ScreeningRun>().Where(run => run.Purpose == ApplicationPurpose.Recruitment);
+
     private async Task<Dictionary<Guid, AssessmentSummary>> LatestAssessmentsAsync(Guid jobPostingId, CancellationToken cancellationToken)
     {
-        var rows = await context.Set<Assessment>().AsNoTracking()
-            .Join(context.Set<ScreeningRun>().Where(run => run.JobPostingId == jobPostingId && run.Purpose == ApplicationPurpose.Recruitment), assessment => assessment.ScreeningRunId, run => run.Id, (assessment, run) => new { assessment.ApplicationId, assessment.ScreeningRunId, assessment.Score, assessment.Recommendation, assessment.RequiresHumanReview, run.CreatedAt })
-            .ToListAsync(cancellationToken);
+        var rows = await AssessmentRowsAsync(context.Set<Assessment>(), RecruitmentRuns.Where(run => run.JobPostingId == jobPostingId), cancellationToken);
 
         return rows
             .GroupBy(row => row.ApplicationId)
@@ -66,8 +81,19 @@ public class PipelineReader(ClippyJobsDbContext context) : IPipelineReader
                 group => group.Key,
                 group =>
                 {
-                    var latest = group.OrderByDescending(row => row.CreatedAt).First();
+                    var latest = Latest(group);
                     return new AssessmentSummary(latest.ScreeningRunId, latest.Score, latest.Recommendation, latest.RequiresHumanReview);
                 });
     }
+
+    private static async Task<List<AssessmentRow>> AssessmentRowsAsync(IQueryable<Assessment> assessments, IQueryable<ScreeningRun> runs, CancellationToken cancellationToken) =>
+        await assessments.AsNoTracking()
+            .Join(runs, assessment => assessment.ScreeningRunId, run => run.Id, (assessment, run) => new AssessmentRow(assessment.Id, assessment.ApplicationId, assessment.ScreeningRunId, assessment.Score, assessment.Recommendation, assessment.RequiresHumanReview, run.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+    // The card (list) and the drawer (detail) must pick the same assessment, so both go through this.
+    private static AssessmentRow Latest(IEnumerable<AssessmentRow> rows) =>
+        rows.OrderByDescending(row => row.RunCreatedAt).ThenByDescending(row => row.ScreeningRunId).First();
+
+    private sealed record AssessmentRow(Guid AssessmentId, Guid ApplicationId, Guid ScreeningRunId, int Score, Recommendation Recommendation, bool RequiresHumanReview, DateTimeOffset RunCreatedAt);
 }

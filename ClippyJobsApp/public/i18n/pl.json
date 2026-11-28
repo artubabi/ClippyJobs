@@ -320,7 +320,11 @@
       "history": "Historia",
       "reason": "Powód:",
       "loading": "Wczytywanie aplikacji…",
-      "loadFailed": "Nie udało się wczytać aplikacji."
+      "loadFailed": "Nie udało się wczytać aplikacji.",
+      "assessment": "Ocena agenta",
+      "notAssessed": "Jeszcze nie oceniono",
+      "notAssessedHint": "Asystent selekcji nie ocenił jeszcze tej aplikacji. Selekcję uruchamia się w edytorze ogłoszenia lub na stronie Selekcja.",
+      "openRun": "Otwórz uruchomienie selekcji"
     },
     "history": {
       "created": "Aplikacja złożona",

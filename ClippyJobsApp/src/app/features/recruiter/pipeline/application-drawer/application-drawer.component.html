@@ -48,6 +48,22 @@
         (reject)="reject.emit()"
       />
 
+      <section aria-labelledby="drawer-assessment">
+        <h3 id="drawer-assessment">{{ 'pipeline.drawer.assessment' | transloco }}</h3>
+        @if (application.assessment; as assessment) {
+          <app-assessment-card [assessment]="assessment" [embedded]="true">
+            <a class="run-link" [routerLink]="runUrl(assessment.screeningRunId)">
+              {{ 'pipeline.drawer.openRun' | transloco }}
+            </a>
+          </app-assessment-card>
+        } @else {
+          <div class="not-assessed">
+            <p class="not-assessed-title">{{ 'pipeline.drawer.notAssessed' | transloco }}</p>
+            <p class="muted">{{ 'pipeline.drawer.notAssessedHint' | transloco }}</p>
+          </div>
+        }
+      </section>
+
       <section>
         <h3>{{ 'pipeline.drawer.originalCv' | transloco }}</h3>
         @if (cv(); as source) {

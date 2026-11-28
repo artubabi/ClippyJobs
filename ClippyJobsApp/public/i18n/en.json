@@ -320,7 +320,11 @@
       "history": "History",
       "reason": "Reason:",
       "loading": "Loading the application…",
-      "loadFailed": "The application could not be loaded."
+      "loadFailed": "The application could not be loaded.",
+      "assessment": "Agent assessment",
+      "notAssessed": "Not assessed yet",
+      "notAssessedHint": "The screening assistant has not assessed this application. Screening is started from the posting editor or the Screening page.",
+      "openRun": "Open screening run"
     },
     "history": {
       "created": "Application submitted",

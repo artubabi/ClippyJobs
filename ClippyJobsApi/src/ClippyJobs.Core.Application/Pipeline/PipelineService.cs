@@ -1,4 +1,5 @@
 using ClippyJobs.Common.Abstractions;
+using ClippyJobs.Core.Application.Screening;
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Candidates;
@@ -31,6 +32,9 @@ public class PipelineService(
         var detail = await reader.GetDetailAsync(applicationId, cancellationToken)
             ?? throw new NotFoundException(PipelineErrorCodes.NotFound);
         var history = await auditTrail.ListForEntityAsync(nameof(JobApplication), applicationId, cancellationToken);
+        var flags = FlagNames(detail.Flags);
+        var assessment = await reader.GetLatestAssessmentAsync(applicationId, cancellationToken);
+        var requirements = assessment is null ? [] : AssessmentMapper.RequirementsOf(await postings.GetByIdAsync(detail.JobPostingId, cancellationToken));
 
         return new ApplicationDetailDto(
             detail.ApplicationId,
@@ -39,10 +43,11 @@ public class PipelineService(
             detail.CvName,
             detail.Stage,
             detail.SubmittedAt,
-            FlagNames(detail.Flags),
+            flags,
             detail.SanitizedText,
             detail.RejectionReason,
-            [.. history.Select(entry => new AuditEntryDto(entry.Actor, entry.Action, entry.Reason, entry.OccurredAt))]);
+            [.. history.Select(entry => new AuditEntryDto(entry.Actor, entry.Action, entry.Reason, entry.OccurredAt))],
+            assessment is null ? null : AssessmentMapper.ToDto(assessment, detail.ReferenceNumber, detail.CvName, flags, requirements));
     }
 
     public async Task<CvFile> GetCvAsync(Guid applicationId, CancellationToken cancellationToken) =>
