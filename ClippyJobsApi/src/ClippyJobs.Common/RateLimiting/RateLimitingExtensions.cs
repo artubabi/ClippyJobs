@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ClippyJobs.Hosting.RateLimiting;
+namespace ClippyJobs.Common.RateLimiting;
 
 public static class RateLimitingExtensions
 {

@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
 
-namespace ClippyJobs.Hosting.Correlation;
+namespace ClippyJobs.Common.Correlation;
 
 internal sealed class CorrelationIdAccessor(IHttpContextAccessor httpContextAccessor) : ICorrelationIdAccessor
 {

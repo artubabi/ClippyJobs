@@ -1,4 +1,4 @@
-namespace ClippyJobs.Hosting.ErrorHandling;
+namespace ClippyJobs.Common.ErrorHandling;
 
 public sealed class ErrorMappingOptions
 {

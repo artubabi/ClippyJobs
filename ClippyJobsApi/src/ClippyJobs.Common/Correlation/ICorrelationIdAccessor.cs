@@ -1,4 +1,4 @@
-namespace ClippyJobs.Hosting.Correlation;
+namespace ClippyJobs.Common.Correlation;
 
 public interface ICorrelationIdAccessor
 {

@@ -4,7 +4,7 @@ using ClippyJobs.Core.Application.Screening;
 using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Infrastructure;
 using ClippyJobs.FairnessAudit;
-using ClippyJobs.Hosting;
+using ClippyJobs.Common;
 using ClippyJobs.SyntheticData;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

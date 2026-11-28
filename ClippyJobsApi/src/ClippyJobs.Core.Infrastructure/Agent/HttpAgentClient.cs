@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using ClippyJobs.Core.Domain.Screening;
-using ClippyJobs.Hosting.Correlation;
+using ClippyJobs.Common.Correlation;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Polly;

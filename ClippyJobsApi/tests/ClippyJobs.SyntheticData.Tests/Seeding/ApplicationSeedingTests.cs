@@ -1,6 +1,6 @@
 using ClippyJobs.Core.Application;
 using ClippyJobs.Core.Infrastructure;
-using ClippyJobs.Hosting;
+using ClippyJobs.Common;
 using ClippyJobs.SyntheticData.Catalogue;
 using ClippyJobs.SyntheticData.Cv;
 using ClippyJobs.SyntheticData.Pdf;

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 
-namespace ClippyJobs.Hosting.ErrorHandling;
+namespace ClippyJobs.Common.ErrorHandling;
 
 internal static class StatusCodeProblemDetails
 {

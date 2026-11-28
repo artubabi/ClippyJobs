@@ -1,4 +1,4 @@
-namespace ClippyJobs.Hosting.RateLimiting;
+namespace ClippyJobs.Common.RateLimiting;
 
 public sealed class TokenBucketSettings
 {

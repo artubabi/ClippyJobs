@@ -8,13 +8,13 @@ COPY Directory.Build.props ./
 
 COPY src/ClippyJobs.IdentityProvider.Api/ClippyJobs.IdentityProvider.Api.csproj src/ClippyJobs.IdentityProvider.Api/
 COPY src/ClippyJobs.IdentityProvider.Infrastructure/ClippyJobs.IdentityProvider.Infrastructure.csproj src/ClippyJobs.IdentityProvider.Infrastructure/
-COPY src/ClippyJobs.Hosting/ClippyJobs.Hosting.csproj src/ClippyJobs.Hosting/
+COPY src/ClippyJobs.Common/ClippyJobs.Common.csproj src/ClippyJobs.Common/
 RUN dotnet restore src/ClippyJobs.IdentityProvider.Api/ClippyJobs.IdentityProvider.Api.csproj
 
 COPY .editorconfig ./
 COPY src/ClippyJobs.IdentityProvider.Api/ src/ClippyJobs.IdentityProvider.Api/
 COPY src/ClippyJobs.IdentityProvider.Infrastructure/ src/ClippyJobs.IdentityProvider.Infrastructure/
-COPY src/ClippyJobs.Hosting/ src/ClippyJobs.Hosting/
+COPY src/ClippyJobs.Common/ src/ClippyJobs.Common/
 RUN dotnet publish src/ClippyJobs.IdentityProvider.Api/ClippyJobs.IdentityProvider.Api.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
 # ---- runtime ----

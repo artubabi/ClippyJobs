@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ClippyJobs.Hosting.Tests;
+namespace ClippyJobs.Common.Tests;
 
 public sealed class ForwardedHeadersTests
 {

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Serilog.Context;
 
-namespace ClippyJobs.Hosting.Correlation;
+namespace ClippyJobs.Common.Correlation;
 
 internal sealed class CorrelationIdMiddleware(RequestDelegate next)
 {

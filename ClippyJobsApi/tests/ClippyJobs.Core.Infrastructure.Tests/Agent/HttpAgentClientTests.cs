@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json;
 using ClippyJobs.Core.Domain.Screening;
 using ClippyJobs.Core.Infrastructure.Agent;
-using ClippyJobs.Hosting.Correlation;
+using ClippyJobs.Common.Correlation;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 

@@ -11,7 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\ClippyJobs.Hosting\ClippyJobs.Hosting.csproj" />
+    <ProjectReference Include="..\ClippyJobs.Common\ClippyJobs.Common.csproj" />
     <ProjectReference Include="..\ClippyJobs.IdentityProvider.Infrastructure\ClippyJobs.IdentityProvider.Infrastructure.csproj" />
   </ItemGroup>
 

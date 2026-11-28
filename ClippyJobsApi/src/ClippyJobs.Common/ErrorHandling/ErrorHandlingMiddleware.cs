@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace ClippyJobs.Hosting.ErrorHandling;
+namespace ClippyJobs.Common.ErrorHandling;
 
 internal sealed class ErrorHandlingMiddleware(
     RequestDelegate next,

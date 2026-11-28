@@ -3,7 +3,7 @@ using ClippyJobs.Core.Application.Candidates;
 using ClippyJobs.Core.Domain.Candidates;
 using ClippyJobs.Core.Domain.Abstractions;
 using ClippyJobs.Core.Infrastructure;
-using ClippyJobs.Hosting;
+using ClippyJobs.Common;
 using ClippyJobs.SyntheticData.Catalogue;
 using ClippyJobs.SyntheticData.Pdf;
 using ClippyJobs.SyntheticData.Seeding;

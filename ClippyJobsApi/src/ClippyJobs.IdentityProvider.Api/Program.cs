@@ -1,5 +1,5 @@
-using ClippyJobs.Hosting;
-using ClippyJobs.Hosting.RateLimiting;
+using ClippyJobs.Common;
+using ClippyJobs.Common.RateLimiting;
 using ClippyJobs.IdentityProvider.Api;
 using ClippyJobs.IdentityProvider.Infrastructure;
 

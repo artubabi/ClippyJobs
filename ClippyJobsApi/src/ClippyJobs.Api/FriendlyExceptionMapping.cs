@@ -1,5 +1,5 @@
 using ClippyJobs.Core.Domain.Exceptions;
-using ClippyJobs.Hosting.ErrorHandling;
+using ClippyJobs.Common.ErrorHandling;
 
 namespace ClippyJobs.Api;
 

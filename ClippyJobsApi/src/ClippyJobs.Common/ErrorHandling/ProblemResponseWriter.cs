@@ -1,9 +1,9 @@
 using System.Net.Mime;
-using ClippyJobs.Hosting.Correlation;
+using ClippyJobs.Common.Correlation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace ClippyJobs.Hosting.ErrorHandling;
+namespace ClippyJobs.Common.ErrorHandling;
 
 internal static class ProblemResponseWriter
 {

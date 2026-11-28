@@ -1,7 +1,7 @@
 using System.Net;
-using ClippyJobs.Hosting.RateLimiting;
+using ClippyJobs.Common.RateLimiting;
 
-namespace ClippyJobs.Hosting.Tests;
+namespace ClippyJobs.Common.Tests;
 
 public class ClientIpPartitionTests
 {

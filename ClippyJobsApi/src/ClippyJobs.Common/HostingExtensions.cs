@@ -1,6 +1,6 @@
 using System.Net;
-using ClippyJobs.Hosting.Correlation;
-using ClippyJobs.Hosting.ErrorHandling;
+using ClippyJobs.Common.Correlation;
+using ClippyJobs.Common.ErrorHandling;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 using IPNetwork = System.Net.IPNetwork;
 
-namespace ClippyJobs.Hosting;
+namespace ClippyJobs.Common;
 
 public static class HostingExtensions
 {

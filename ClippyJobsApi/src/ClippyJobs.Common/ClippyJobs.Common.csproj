@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <RootNamespace>ClippyJobs.Hosting</RootNamespace>
+    <RootNamespace>ClippyJobs.Common</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

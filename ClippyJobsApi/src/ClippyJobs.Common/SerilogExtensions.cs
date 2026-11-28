@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Serilog;
 
-namespace ClippyJobs.Hosting;
+namespace ClippyJobs.Common;
 
 public static class SerilogExtensions
 {

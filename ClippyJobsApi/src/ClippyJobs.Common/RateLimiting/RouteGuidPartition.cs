@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace ClippyJobs.Hosting.RateLimiting;
+namespace ClippyJobs.Common.RateLimiting;
 
 public static class RouteGuidPartition
 {

@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\ClippyJobs.Hosting\ClippyJobs.Hosting.csproj" />
+    <ProjectReference Include="..\..\src\ClippyJobs.Common\ClippyJobs.Common.csproj" />
   </ItemGroup>
 
   <ItemGroup>
