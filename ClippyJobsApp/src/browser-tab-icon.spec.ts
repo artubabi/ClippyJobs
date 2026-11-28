@@ -14,9 +14,15 @@ function littleEndian16(bytes: Uint8Array, offset: number): number {
   return bytes[offset] | (bytes[offset + 1] << 8);
 }
 
+function littleEndian32(bytes: Uint8Array, offset: number): number {
+  return new DataView(bytes.buffer, bytes.byteOffset).getUint32(offset, true);
+}
+
 function bigEndian32(bytes: Uint8Array, offset: number): number {
   return new DataView(bytes.buffer, bytes.byteOffset).getUint32(offset);
 }
+
+const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 describe('browser tab icon', () => {
   it('links the SVG icon, the ICO fallback and the home-screen icon from index.html', () => {
@@ -51,6 +57,17 @@ describe('browser tab icon', () => {
 
     expect(littleEndian16(favicon, 2)).toBe(1);
     expect(sizes).toEqual([16, 32, 48]);
+  });
+
+  it('stores PNG frames in favicon.ico, unlike the BMP frames of the Angular template icon', () => {
+    const count = littleEndian16(favicon, 4);
+    const frameStarts = Array.from({ length: count }, (_, i) => {
+      const offset = littleEndian32(favicon, 6 + i * 16 + 12);
+      return Array.from(favicon.subarray(offset, offset + pngSignature.length));
+    });
+
+    expect(count).toBeGreaterThan(0);
+    expect(frameStarts).toEqual(Array.from({ length: count }, () => pngSignature));
   });
 
   it('ships a 180 px apple-touch-icon.png', () => {

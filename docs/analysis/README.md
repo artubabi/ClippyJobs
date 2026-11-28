@@ -36,7 +36,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Undo shortlist | `JobApplication.Unshortlist()` back to `Assessed` or `New`, `POST /applications/{id}/unshortlist` with an optional audited reason, `hasAssessment` in the pipeline list and detail, "Back to assessed"/"Back to new" with a dialog and the "Assessed by agent" badge in the app ([arc42 8.1](../arc42/08-crosscutting-concepts.md#candidate-pipeline), [5.2.6](../arc42/05-building-block-view.md#526-pipeline-api)) (task 22) |
 | Recruiter dashboard | `GET /dashboard` (`DashboardQueryService`, `DashboardReader`), the daily budget rule extracted into `DailyBudgetService`, the agent status relay `IAgentClient.GetStatusAsync` (agent `GET /health`, 2 s, no retry) behind `AgentStatusService` and `GET /agent-status`, the dashboard page at `/recruiter` and the agent status chip on the screening panel, which rechecks every 30 s and disables Start when the agent cannot screen ([arc42 5.2.11](../arc42/05-building-block-view.md#5211-dashboard-api), [5.5](../arc42/05-building-block-view.md#dashboard-ui)) (task 23) |
 | Browser tab icon | The brand paperclip as tab, bookmark and home-screen icon, linked from `index.html` ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 24) |
-| Missing | Task 25 (improvement after the first demo): the header alignment. Tasks 01 to 24, 26 and 27 are done. |
+| Missing | Task 25 (improvement after the first demo): the header alignment. Tasks 01 to 24, 26 and 27 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
 
 ## Task Order
 

@@ -52,8 +52,8 @@ jobs:
       - name: Check the browser tab icons in the build output
         run: |
           for icon in favicon.svg favicon.ico apple-touch-icon.png; do
-            test -s "dist/clippy-jobs-app/browser/$icon"
-            grep -q "href=\"$icon\"" dist/clippy-jobs-app/browser/index.html
+            test -s "dist/clippy-jobs-app/browser/$icon" || { echo "::error::$icon missing from the build output"; exit 1; }
+            grep -q "href=\"$icon\"" dist/clippy-jobs-app/browser/index.html || { echo "::error::index.html does not link $icon"; exit 1; }
           done
 
   agent:
