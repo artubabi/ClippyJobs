@@ -364,6 +364,32 @@ public class PublicEndpointsTests
         }
 
         [Fact]
+        public async Task The_bucket_refills_at_the_configured_rate()
+        {
+            var id = await CreatePostingAsync("Apply refill posting", publish: true);
+            using var limited = Factory.WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("RateLimiting:PublicSubmissions:TokenLimit", "1");
+                builder.UseSetting("RateLimiting:PublicSubmissions:TokensPerPeriod", "1");
+                builder.UseSetting("RateLimiting:PublicSubmissions:ReplenishmentPeriodSeconds", "1");
+            });
+            using var client = limited.CreateClient();
+            using var first = await ApplyAsync(client, id, new { cvName = "no-such-cv" });
+
+            var deadline = DateTime.UtcNow.AddSeconds(15);
+            var status = HttpStatusCode.TooManyRequests;
+            while (status == HttpStatusCode.TooManyRequests && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(250);
+                using var response = await ApplyAsync(client, id, new { cvName = "no-such-cv" });
+                status = response.StatusCode;
+            }
+
+            Assert.Equal(HttpStatusCode.NotFound, first.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, status);
+        }
+
+        [Fact]
         public async Task The_rate_limited_response_is_problem_details_with_the_rate_limit_code()
         {
             var id = await CreatePostingAsync("Apply limited problem posting", publish: true);

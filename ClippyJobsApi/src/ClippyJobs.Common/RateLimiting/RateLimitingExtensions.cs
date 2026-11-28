@@ -62,6 +62,17 @@ public static class RateLimitingExtensions
             ReplenishmentPeriodSeconds = policy.ReplenishmentPeriodSeconds,
         };
         configuration.GetSection($"RateLimiting:{policy.Name}").Bind(settings);
+        RequireAtLeastOne(policy, nameof(settings.TokenLimit), settings.TokenLimit);
+        RequireAtLeastOne(policy, nameof(settings.TokensPerPeriod), settings.TokensPerPeriod);
+        RequireAtLeastOne(policy, nameof(settings.ReplenishmentPeriodSeconds), settings.ReplenishmentPeriodSeconds);
         return settings;
+    }
+
+    private static void RequireAtLeastOne(RateLimitPolicy policy, string key, int value)
+    {
+        if (value < 1)
+        {
+            throw new InvalidOperationException($"RateLimiting:{policy.Name}:{key} must be at least 1, but is {value}.");
+        }
     }
 }

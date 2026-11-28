@@ -27,6 +27,9 @@ services:
       ConnectionStrings__ClippyJobs: Server=mssql;Database=ClippyJobs;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
       IDP_DB_PASSWORD: ${IDP_DB_PASSWORD:?Set IDP_DB_PASSWORD in .env}
       SEED_SYNTHETIC_DATA: ${SEED_SYNTHETIC_DATA:-false}
+      CvLimits__MaxSizeMb: ${CV_MAX_SIZE_MB:-5}
+      CvLimits__MaxPages: ${CV_MAX_PAGES:-10}
+      CvLimits__ParseTimeoutSeconds: ${CV_PARSE_TIMEOUT_SECONDS:-10}
     networks:
       - backend
     volumes:
@@ -55,6 +58,9 @@ services:
       Idp__Clients__0__ClientId: ${AGENT_CLIENT_ID:?Set AGENT_CLIENT_ID in .env}
       Idp__Clients__0__ClientSecret: ${AGENT_CLIENT_SECRET:?Set AGENT_CLIENT_SECRET in .env}
       Idp__Clients__0__Roles__0: Agent
+      RateLimiting__Token__TokenLimit: ${RATE_LIMIT_TOKEN_BURST:-10}
+      RateLimiting__Token__TokensPerPeriod: ${RATE_LIMIT_TOKEN_REFILL:-1}
+      RateLimiting__Token__ReplenishmentPeriodSeconds: ${RATE_LIMIT_TOKEN_PERIOD_SECONDS:-30}
     networks:
       - default
       - backend
@@ -89,6 +95,12 @@ services:
       Screening__MaxBudgetUsd: ${SCREENING_MAX_BUDGET_USD:-1.00}
       Screening__RunTimeoutMinutes: ${SCREENING_RUN_TIMEOUT_MINUTES:-15}
       Screening__TimeoutCheckIntervalSeconds: ${SCREENING_TIMEOUT_CHECK_INTERVAL_SECONDS:-60}
+      RateLimiting__PublicSubmissions__TokenLimit: ${RATE_LIMIT_PUBLIC_BURST:-30}
+      RateLimiting__PublicSubmissions__TokensPerPeriod: ${RATE_LIMIT_PUBLIC_REFILL:-1}
+      RateLimiting__PublicSubmissions__ReplenishmentPeriodSeconds: ${RATE_LIMIT_PUBLIC_PERIOD_SECONDS:-10}
+      RateLimiting__AgentTools__TokenLimit: ${RATE_LIMIT_AGENT_TOOLS_BURST:-30}
+      RateLimiting__AgentTools__TokensPerPeriod: ${RATE_LIMIT_AGENT_TOOLS_REFILL:-2}
+      RateLimiting__AgentTools__ReplenishmentPeriodSeconds: ${RATE_LIMIT_AGENT_TOOLS_PERIOD_SECONDS:-1}
     networks:
       - default
       - backend
@@ -143,6 +155,12 @@ services:
       Screening__MaxBudgetUsd: ${SCREENING_MAX_BUDGET_USD:-1.00}
       FairnessAudit__BudgetUsd: ${FAIRNESS_AUDIT_BUDGET_USD:-60.00}
       FairnessAudit__MaxConcurrency: ${FAIRNESS_AUDIT_MAX_CONCURRENCY:-4}
+      FairnessAudit__PollIntervalSeconds: ${FAIRNESS_AUDIT_POLL_INTERVAL_SECONDS:-2}
+      FairnessAudit__RunWaitMinutes: ${FAIRNESS_AUDIT_RUN_WAIT_MINUTES:-20}
+      FairnessAudit__MaxConsecutiveStartFailures: ${FAIRNESS_AUDIT_MAX_CONSECUTIVE_START_FAILURES:-3}
+      CvLimits__MaxSizeMb: ${CV_MAX_SIZE_MB:-5}
+      CvLimits__MaxPages: ${CV_MAX_PAGES:-10}
+      CvLimits__ParseTimeoutSeconds: ${CV_PARSE_TIMEOUT_SECONDS:-10}
     networks:
       - backend
     volumes:
