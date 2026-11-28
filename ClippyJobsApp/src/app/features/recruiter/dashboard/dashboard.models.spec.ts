@@ -1,4 +1,4 @@
-import { budgetPercent, canScreen, hasRoomForRun } from './dashboard.models';
+import { budgetPercent, hasRoomForRun } from './dashboard.models';
 
 describe('dashboard models', () => {
   it.each([
@@ -15,11 +15,5 @@ describe('dashboard models', () => {
     [9.01, false],
   ])('fits another run after %s USD: %s', (spentUsd, expected) => {
     expect(hasRoomForRun({ spentUsd, dailyLimitUsd: 10, runBudgetUsd: 1 })).toBe(expected);
-  });
-
-  it('can screen only with a ready agent', () => {
-    expect(canScreen('Ready')).toBe(true);
-    expect(canScreen('NotConfigured')).toBe(false);
-    expect(canScreen('Unreachable')).toBe(false);
   });
 });

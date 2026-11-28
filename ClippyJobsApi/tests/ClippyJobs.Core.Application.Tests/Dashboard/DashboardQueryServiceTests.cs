@@ -95,7 +95,7 @@ public class DashboardQueryServiceTests
     public DashboardQueryServiceTests()
     {
         var options = Options.Create(new ScreeningOptions { DailyBudgetUsd = 10m, MaxBudgetUsd = 1m });
-        _service = new DashboardQueryService(_reader, new DailyBudgetService(_runs, new FakeClock(), options), _agent, new FakeClock());
+        _service = new DashboardQueryService(_reader, new DailyBudgetService(_runs, new FakeClock(), options), new AgentStatusService(_agent), new FakeClock());
     }
 
     private static PostingOverview Posting(string title, JobStatus status, int minutesAgo, int awaiting = 0, IReadOnlyDictionary<PipelineStage, int>? stages = null) =>

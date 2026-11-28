@@ -69,6 +69,18 @@
     },
     "signOut": "Sign out"
   },
+  "agentStatus": {
+    "status": {
+      "Ready": "Agent ready",
+      "NotConfigured": "Agent not configured",
+      "Unreachable": "Agent unreachable"
+    },
+    "explanation": {
+      "Ready": "The agent accepts screening runs.",
+      "NotConfigured": "Screening is unavailable: the agent has no model key or service key and refuses every run. Set ANTHROPIC_API_KEY and AGENT_SERVICE_API_KEY in .env as described in the README section “What needs an Anthropic API key”.",
+      "Unreachable": "Screening is unavailable: the agent does not answer. Its container is not running or cannot be reached."
+    }
+  },
   "dashboard": {
     "title": "Dashboard",
     "updated": "Updated at {{time}}",
@@ -100,17 +112,7 @@
       "assessed": "{{done}} of {{total}} assessed"
     },
     "agent": {
-      "title": "Screening agent",
-      "status": {
-        "Ready": "Agent ready",
-        "NotConfigured": "Agent not configured",
-        "Unreachable": "Agent unreachable"
-      },
-      "explanation": {
-        "Ready": "The agent accepts screening runs.",
-        "NotConfigured": "Screening is unavailable: the agent has no model key or service key and refuses every run. Set ANTHROPIC_API_KEY and AGENT_SERVICE_API_KEY in .env as described in the README section “What needs an Anthropic API key”.",
-        "Unreachable": "Screening is unavailable: the agent does not answer. Its container is not running or cannot be reached."
-      }
+      "title": "Screening agent"
     },
     "budget": {
       "title": "Today's budget",

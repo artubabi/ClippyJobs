@@ -69,7 +69,7 @@ flowchart LR
 | SPA (recruiter) → IdP | HTTP, form | `POST /connect/token` (`password` grant) returns a JWT with the user's roles. |
 | SPA (recruiter) → API | HTTP, JSON, `Authorization: Bearer` | Recruiter endpoints protected by the `Recruiter` policy. |
 | API → IdP | HTTP | OpenID discovery and public keys (JWKS) to verify token signatures. |
-| API → clippyjobs-agent | HTTP, JSON | Starts a run (`POST /runs`), authenticated with a shared service key, and reads the agent status from the anonymous `GET /health` for the dashboard ([5.2.3](05-building-block-view.md#523-infrastructure)). Internal network only. |
+| API → clippyjobs-agent | HTTP, JSON | Starts a run (`POST /runs`), authenticated with a shared service key, and reads the agent status from the anonymous `GET /health` for the dashboard and the screening panel ([5.2.3](05-building-block-view.md#523-infrastructure)). Internal network only. |
 | clippyjobs-agent → API | HTTP, JSON, `Authorization: Bearer` | Agent tools call narrow `/api/agent/*` endpoints protected by the `Agent` policy. |
 | clippyjobs-agent → IdP | HTTP, form | `client_credentials` grant, returns a JWT with the client's roles. |
 | clippyjobs-agent → Anthropic API | HTTPS | The only outbound Internet traffic. The API key exists only in the agent container. |

@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { AgentStatus } from '../dashboard.models';
+import { AgentStatus } from '../agent-status.models';
 
 /** The agent status in words, with its explanation unless the caller shows its own. */
 @Component({

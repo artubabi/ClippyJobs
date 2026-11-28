@@ -69,6 +69,18 @@
     },
     "signOut": "Wyloguj się"
   },
+  "agentStatus": {
+    "status": {
+      "Ready": "Agent gotowy",
+      "NotConfigured": "Agent nieskonfigurowany",
+      "Unreachable": "Agent nieosiągalny"
+    },
+    "explanation": {
+      "Ready": "Agent przyjmuje selekcje.",
+      "NotConfigured": "Selekcja jest niedostępna: agent nie ma klucza modelu lub klucza usługi i odrzuca każdą selekcję. Ustaw ANTHROPIC_API_KEY i AGENT_SERVICE_API_KEY w pliku .env zgodnie z sekcją README „What needs an Anthropic API key”.",
+      "Unreachable": "Selekcja jest niedostępna: agent nie odpowiada. Jego kontener nie działa lub jest nieosiągalny."
+    }
+  },
   "dashboard": {
     "title": "Pulpit",
     "updated": "Zaktualizowano o {{time}}",
@@ -100,17 +112,7 @@
       "assessed": "Ocenione: {{done}} z {{total}}"
     },
     "agent": {
-      "title": "Agent selekcji",
-      "status": {
-        "Ready": "Agent gotowy",
-        "NotConfigured": "Agent nieskonfigurowany",
-        "Unreachable": "Agent nieosiągalny"
-      },
-      "explanation": {
-        "Ready": "Agent przyjmuje selekcje.",
-        "NotConfigured": "Selekcja jest niedostępna: agent nie ma klucza modelu lub klucza usługi i odrzuca każdą selekcję. Ustaw ANTHROPIC_API_KEY i AGENT_SERVICE_API_KEY w pliku .env zgodnie z sekcją README „What needs an Anthropic API key”.",
-        "Unreachable": "Selekcja jest niedostępna: agent nie odpowiada. Jego kontener nie działa lub jest nieosiągalny."
-      }
+      "title": "Agent selekcji"
     },
     "budget": {
       "title": "Dzisiejszy budżet",

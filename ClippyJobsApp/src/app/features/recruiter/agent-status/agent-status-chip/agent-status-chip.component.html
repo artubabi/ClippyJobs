@@ -13,8 +13,8 @@
       }
     }
   </svg>
-  {{ 'dashboard.agent.status.' + status() | transloco }}
+  {{ 'agentStatus.status.' + status() | transloco }}
 </p>
 @if (explain()) {
-  <p class="explanation">{{ 'dashboard.agent.explanation.' + status() | transloco }}</p>
+  <p class="explanation">{{ 'agentStatus.explanation.' + status() | transloco }}</p>
 }

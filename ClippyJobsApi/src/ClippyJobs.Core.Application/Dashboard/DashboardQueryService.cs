@@ -8,7 +8,7 @@ using ClippyJobs.Core.Domain.Screening;
 namespace ClippyJobs.Core.Application.Dashboard;
 
 /// <summary>The recruiter dashboard (arc42 5.2.11): counts and short lists, no CV content and no personal data.</summary>
-public class DashboardQueryService(IDashboardReader reader, DailyBudgetService dailyBudget, IAgentClient agent, IClock clock)
+public class DashboardQueryService(IDashboardReader reader, DailyBudgetService dailyBudget, AgentStatusService agentStatus, IClock clock)
 {
     public const int AttentionListSize = 10;
     public const int RecentRunCount = 5;
@@ -17,7 +17,7 @@ public class DashboardQueryService(IDashboardReader reader, DailyBudgetService d
     public async Task<DashboardDto> GetAsync(CancellationToken cancellationToken)
     {
         // The agent call does not touch the database, so it runs alongside the queries and only its own short time-out adds up.
-        var agentStatus = agent.GetStatusAsync(cancellationToken);
+        var agent = agentStatus.GetAsync(cancellationToken);
 
         var postings = await reader.ListPostingsAsync(cancellationToken);
         var recentRuns = await reader.ListRecentRunsAsync(RecentRunCount, cancellationToken);
@@ -48,7 +48,7 @@ public class DashboardQueryService(IDashboardReader reader, DailyBudgetService d
             [.. recentRuns.Select(run => new RecentRunDto(run.RunId, run.JobPostingId, TitleOf(run.JobPostingId), run.Status, run.AssessedCount, run.TotalCount, run.CostUsd, run.CreatedAt))],
             new BudgetDto(budget.CommittedUsd, budget.DailyLimitUsd, budget.RunBudgetUsd),
             audit is null ? null : new LatestAuditDto(audit.AuditId, audit.JobPostingId, TitleOf(audit.JobPostingId), audit.Status, audit.CreatedAt, audit.FinishedAt, audit.HasAlarm),
-            new AgentStatusDto(await agentStatus));
+            await agent);
     }
 
     private static int Count(IReadOnlyList<PostingOverview> postings, JobStatus status) => postings.Count(posting => posting.Status == status);

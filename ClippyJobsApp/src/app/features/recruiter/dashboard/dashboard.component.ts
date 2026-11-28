@@ -3,28 +3,16 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import {
-  EMPTY,
-  Subject,
-  catchError,
-  distinctUntilChanged,
-  exhaustMap,
-  fromEvent,
-  interval,
-  map,
-  merge,
-  of,
-  startWith,
-  switchMap,
-} from 'rxjs';
+import { EMPTY, Subject, catchError, exhaustMap, merge } from 'rxjs';
 import { formatDateTime } from '../../../core/i18n/format-date';
 import { LanguageService } from '../../../core/i18n/language.service';
+import { visibleInterval } from '../../../core/refresh/visible-interval';
 import { SheetComponent } from '../../../shared/sheet/sheet.component';
 import { fairnessAuditUrl, FAIRNESS_URL } from '../fairness/fairness.urls';
 import { JOB_POSTINGS_URL } from '../job-postings/job-postings.urls';
 import { PIPELINE_URL } from '../pipeline/pipeline.urls';
 import { SCREENING_URL, screeningRunUrl } from '../screening/screening.urls';
-import { AgentStatusChipComponent } from './agent-status-chip/agent-status-chip.component';
+import { AgentStatusChipComponent } from '../agent-status/agent-status-chip/agent-status-chip.component';
 import { DashboardApiService } from './dashboard-api.service';
 import {
   Dashboard,
@@ -61,25 +49,8 @@ export class DashboardComponent {
   });
 
   constructor() {
-    const visible = fromEvent(this.document, 'visibilitychange').pipe(
-      startWith(null),
-      map(() => this.document.visibilityState !== 'hidden'),
-      distinctUntilChanged(),
-    );
-
     // Loads once on entry, then every 30 seconds while the tab is visible, and at once when it becomes visible again.
-    merge(
-      visible.pipe(
-        switchMap((isVisible, index) =>
-          isVisible
-            ? interval(REFRESH_INTERVAL_MS).pipe(startWith(0))
-            : index === 0
-              ? of(0)
-              : EMPTY,
-        ),
-      ),
-      this.reload,
-    )
+    merge(visibleInterval(this.document, REFRESH_INTERVAL_MS), this.reload)
       .pipe(
         exhaustMap(() =>
           this.api.get().pipe(

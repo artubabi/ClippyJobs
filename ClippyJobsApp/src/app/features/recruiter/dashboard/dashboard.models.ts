@@ -2,8 +2,7 @@ import { JobPostingStatus } from '../job-postings/job-posting.models';
 import { FairnessAuditStatus } from '../fairness/fairness.models';
 import { PipelineStage } from '../pipeline/pipeline.models';
 import { ScreeningRunStatus } from '../screening/screening.models';
-
-export type AgentStatus = 'Ready' | 'NotConfigured' | 'Unreachable';
+import { AgentStatus } from '../agent-status/agent-status.models';
 
 /** How often the dashboard reloads while the browser tab is visible. */
 export const REFRESH_INTERVAL_MS = 30_000;
@@ -69,11 +68,6 @@ export interface Dashboard {
     hasAlarm: boolean;
   } | null;
   agent: { status: AgentStatus };
-}
-
-/** Screening can only start when the agent is ready. */
-export function canScreen(status: AgentStatus) {
-  return status === 'Ready';
 }
 
 export function attentionCount(dashboard: Dashboard) {

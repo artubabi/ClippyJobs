@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { translocoTesting } from '../../../../../testing/transloco-testing';
-import { AgentStatus } from '../dashboard.models';
+import { AgentStatus } from '../agent-status.models';
 import { AgentStatusChipComponent } from './agent-status-chip.component';
 
 describe('AgentStatusChipComponent', () => {

@@ -1,14 +1,30 @@
+import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { EMPTY, catchError, finalize, forkJoin, switchMap, tap } from 'rxjs';
+import {
+  EMPTY,
+  Subject,
+  catchError,
+  exhaustMap,
+  finalize,
+  forkJoin,
+  merge,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { formatDateTime } from '../../../../core/i18n/format-date';
 import { LanguageService } from '../../../../core/i18n/language.service';
-import { AgentStatusChipComponent } from '../../dashboard/agent-status-chip/agent-status-chip.component';
-import { DashboardApiService } from '../../dashboard/dashboard-api.service';
-import { AgentStatus, canScreen } from '../../dashboard/dashboard.models';
+import { visibleInterval } from '../../../../core/refresh/visible-interval';
+import { AgentStatusApiService } from '../../agent-status/agent-status-api.service';
+import { AgentStatusChipComponent } from '../../agent-status/agent-status-chip/agent-status-chip.component';
+import {
+  AGENT_STATUS_REFRESH_MS,
+  AgentStatus,
+  canScreen,
+} from '../../agent-status/agent-status.models';
 import { ScreeningApiService } from '../screening-api.service';
 import {
   EligibleCount,
@@ -27,7 +43,9 @@ import { screeningRunUrl } from '../screening.urls';
 })
 export class ScreeningPanelComponent {
   private readonly api = inject(ScreeningApiService);
-  private readonly dashboardApi = inject(DashboardApiService);
+  private readonly agentStatusApi = inject(AgentStatusApiService);
+  private readonly document = inject(DOCUMENT);
+  private readonly recheckAgent = new Subject<void>();
   private readonly router = inject(Router);
   private readonly language = inject(LanguageService);
 
@@ -38,7 +56,7 @@ export class ScreeningPanelComponent {
   protected readonly history = signal<ScreeningRunSummary[] | undefined>(undefined);
   protected readonly loadFailed = signal(false);
   protected readonly busy = signal(false);
-  /** Undefined while unknown: then Start stays enabled and a refused start is reported by the error interceptor. */
+  /** Undefined while unknown or unreadable: then Start stays enabled and a refused start is reported by the error interceptor. */
   protected readonly agentStatus = signal<AgentStatus | undefined>(undefined);
   protected readonly agentBlocked = computed(() => {
     const status = this.agentStatus();
@@ -66,10 +84,7 @@ export class ScreeningPanelComponent {
 
     toObservable(computed(() => ({ id: this.postingId(), reload: this.reload() })))
       .pipe(
-        tap(() => {
-          this.loadFailed.set(false);
-          this.loadAgentStatus();
-        }),
+        tap(() => this.loadFailed.set(false)),
         switchMap(({ id }) =>
           forkJoin([this.api.eligibleCount(id), this.api.history(id)]).pipe(
             catchError(() => {
@@ -87,17 +102,28 @@ export class ScreeningPanelComponent {
           this.count.setValue(maxStartCount(eligible), { emitEvent: true });
         }
       });
+
+    // The agent can come back (or go away) while the panel is open: recheck on entry, every 30 seconds while the tab
+    // is visible, at once when it becomes visible again and after a retry. exhaustMap never lets two requests overlap.
+    merge(visibleInterval(this.document, AGENT_STATUS_REFRESH_MS), this.recheckAgent)
+      .pipe(
+        exhaustMap(() =>
+          this.agentStatusApi.get().pipe(
+            catchError(() => {
+              // A stale "blocked" would lock Start for nothing, the API refuses the start anyway when the agent is down.
+              this.agentStatus.set(undefined);
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((status) => this.agentStatus.set(status));
   }
 
   protected retry() {
     this.reload.update((value) => value + 1);
-  }
-
-  private loadAgentStatus() {
-    this.dashboardApi
-      .agentStatus()
-      .pipe(catchError(() => EMPTY))
-      .subscribe((status) => this.agentStatus.set(status));
+    this.recheckAgent.next();
   }
 
   protected start(event: Event) {

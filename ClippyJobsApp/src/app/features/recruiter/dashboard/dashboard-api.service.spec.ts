@@ -27,15 +27,4 @@ describe('DashboardApiService', () => {
     expect(request.request.context.get(NOTIFY_ON_ERROR)).toBe(false);
     request.flush(emptyDashboard());
   });
-
-  it('reads the agent status from the dashboard', () => {
-    let status: string | undefined;
-    service.agentStatus().subscribe((value) => (status = value));
-
-    controller
-      .expectOne('/api/dashboard')
-      .flush(emptyDashboard({ agent: { status: 'Unreachable' } }));
-
-    expect(status).toBe('Unreachable');
-  });
 });

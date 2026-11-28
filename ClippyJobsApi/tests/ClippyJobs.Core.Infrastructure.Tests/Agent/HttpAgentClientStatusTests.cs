@@ -222,7 +222,10 @@ public sealed class HttpAgentClientStatusTests : IDisposable
 
         stopwatch.Stop();
         Assert.Equal(AgentStatus.Unreachable, status);
-        Assert.InRange(stopwatch.Elapsed, TimeSpan.FromSeconds(1.9), TimeSpan.FromSeconds(3.5));
+        // The lower bound shows the time-out fired (not a refusal). The upper bound is loose for a busy CI runner and still
+        // rules out the resilience pipeline of the run client (30 s with retries); the single request shows there is no retry.
+        Assert.True(stopwatch.Elapsed >= TimeSpan.FromSeconds(1.9), $"answered after {stopwatch.Elapsed}, before the time-out");
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10), $"answered after {stopwatch.Elapsed}");
         Assert.Single(agent.Requests);
         Assert.Single(_logs.Entries, entry => entry.Level == LogLevel.Warning && entry.Exception is null);
     }

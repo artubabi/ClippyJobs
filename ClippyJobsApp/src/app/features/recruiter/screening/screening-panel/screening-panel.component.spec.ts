@@ -3,8 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { translocoTesting } from '../../../../../testing/transloco-testing';
-import { AgentStatus } from '../../dashboard/dashboard.models';
-import { emptyDashboard } from '../../dashboard/dashboard.testing';
+import { AGENT_STATUS_REFRESH_MS, AgentStatus } from '../../agent-status/agent-status.models';
 import { testRunSummary } from '../screening.testing';
 import { ScreeningPanelComponent } from './screening-panel.component';
 
@@ -28,8 +27,8 @@ describe('ScreeningPanelComponent', () => {
   afterEach(() => controller.verify());
 
   function flushAgent(status: AgentStatus = 'Ready') {
-    for (const request of controller.match('/api/dashboard')) {
-      request.flush(emptyDashboard({ agent: { status } }));
+    for (const request of controller.match('/api/agent-status')) {
+      request.flush({ status });
     }
   }
 
@@ -161,7 +160,9 @@ describe('ScreeningPanelComponent', () => {
       .expectOne('/api/job-postings/p-1/screening-eligible-count')
       .flush({ count: 3, maxPerRun: 50 });
     controller.expectOne('/api/job-postings/p-1/screening-runs').flush([]);
-    controller.expectOne('/api/dashboard').flush({}, { status: 500, statusText: 'Server Error' });
+    controller
+      .expectOne('/api/agent-status')
+      .flush({}, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 
     expect(startButton().disabled).toBe(false);
@@ -198,5 +199,120 @@ describe('ScreeningPanelComponent', () => {
     await fixture.whenStable();
     await load();
     expect(element.querySelector('form')).not.toBeNull();
+  });
+
+  describe('agent status recheck', () => {
+    function setVisibility(state: DocumentVisibilityState) {
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+
+    beforeEach(async () => {
+      // The interval starts with the component, so the panel is created again under fake timers.
+      await load();
+      fixture.destroy();
+      vi.useFakeTimers();
+      fixture = TestBed.createComponent(ScreeningPanelComponent);
+      fixture.componentRef.setInput('postingId', 'p-1');
+      element = fixture.nativeElement as HTMLElement;
+      await settle();
+    });
+
+    afterEach(() => {
+      fixture.destroy();
+      vi.useRealTimers();
+      setVisibility('visible');
+    });
+
+    // whenStable waits for timers, which do not run by themselves under fake timers
+    async function tick(ms: number) {
+      await vi.advanceTimersByTimeAsync(ms);
+      fixture.detectChanges();
+    }
+
+    function settle() {
+      return tick(0);
+    }
+
+    async function open(agent: AgentStatus = 'Ready') {
+      controller
+        .expectOne('/api/job-postings/p-1/screening-eligible-count')
+        .flush({ count: 3, maxPerRun: 50 });
+      controller.expectOne('/api/job-postings/p-1/screening-runs').flush([]);
+      controller.expectOne('/api/agent-status').flush({ status: agent });
+      await settle();
+    }
+
+    it('enables Start once a recheck finds the agent ready again', async () => {
+      await open('Unreachable');
+      expect(startButton().disabled).toBe(true);
+
+      await tick(AGENT_STATUS_REFRESH_MS - 1);
+      controller.expectNone('/api/agent-status');
+      await tick(1);
+      controller.expectOne('/api/agent-status').flush({ status: 'Ready' });
+      await settle();
+
+      expect(startButton().disabled).toBe(false);
+      expect(element.querySelector('app-agent-status-chip .chip')?.textContent?.trim()).toBe(
+        'Agent ready',
+      );
+    });
+
+    it('disables Start when a recheck finds the agent gone', async () => {
+      await open();
+
+      await tick(AGENT_STATUS_REFRESH_MS);
+      controller.expectOne('/api/agent-status').flush({ status: 'NotConfigured' });
+      await settle();
+
+      expect(startButton().disabled).toBe(true);
+    });
+
+    it('never sends a second request while one is still open', async () => {
+      await open();
+
+      await tick(AGENT_STATUS_REFRESH_MS);
+      const pending = controller.expectOne('/api/agent-status');
+      await tick(AGENT_STATUS_REFRESH_MS * 2);
+      controller.expectNone('/api/agent-status');
+      pending.flush({ status: 'Ready' });
+    });
+
+    it('pauses while the tab is hidden and rechecks at once when it is visible again', async () => {
+      await open('Unreachable');
+
+      setVisibility('hidden');
+      await tick(AGENT_STATUS_REFRESH_MS * 3);
+      controller.expectNone('/api/agent-status');
+
+      setVisibility('visible');
+      await tick(0);
+      controller.expectOne('/api/agent-status').flush({ status: 'Ready' });
+      await settle();
+      expect(startButton().disabled).toBe(false);
+    });
+
+    it('enables Start again when a recheck cannot read the status', async () => {
+      await open('Unreachable');
+
+      await tick(AGENT_STATUS_REFRESH_MS);
+      controller
+        .expectOne('/api/agent-status')
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      expect(startButton().disabled).toBe(false);
+      expect(element.querySelector('app-agent-status-chip')).toBeNull();
+    });
+
+    it('stops rechecking when the panel is destroyed', async () => {
+      await open();
+
+      fixture.destroy();
+      await vi.advanceTimersByTimeAsync(AGENT_STATUS_REFRESH_MS * 2);
+
+      controller.expectNone('/api/agent-status');
+    });
   });
 });
