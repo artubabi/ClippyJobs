@@ -61,7 +61,7 @@ public sealed class AuditHarness : IAsyncDisposable
         return posting.Id;
     }
 
-    public List<T> Query<T>(string sql, Func<SqlDataReader, T> map, params (string Name, object Value)[] parameters)
+    public List<T> Query<T>(string sql, Func<SqlDataReader, T> map, IReadOnlyList<(string Name, object Value)> parameters)
     {
         using var connection = Database.OpenConnection();
         using var command = new SqlCommand(sql, connection);

@@ -9,7 +9,7 @@ namespace ClippyJobs.Api.IntegrationTests;
 [Collection(ApiHostDefinition.Name)]
 public class JobPostingEndpointsTests(ClippyJobsApiFactory factory)
 {
-    private HttpClient Recruiter() => factory.CreateAuthenticatedClient(PolicyNames.Recruiter);
+    private HttpClient Recruiter() => factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
 
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
@@ -342,7 +342,7 @@ public class JobPostingEndpointsTests(ClippyJobsApiFactory factory)
     [MemberData(nameof(Endpoints))]
     public async Task Agent_tokens_get_403(string method, string path)
     {
-        using var client = factory.CreateAuthenticatedClient(PolicyNames.Agent);
+        using var client = factory.CreateAuthenticatedClient([PolicyNames.Agent]);
 
         using var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path), CancellationToken.None);
 

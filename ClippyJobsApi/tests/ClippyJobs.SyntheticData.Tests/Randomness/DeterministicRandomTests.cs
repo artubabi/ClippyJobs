@@ -64,13 +64,13 @@ public class DeterministicRandomTests
     [Fact]
     public void Derive_is_stable_and_depends_on_every_part()
     {
-        var a = DeterministicRandom.Derive(1, "backend", "strong", "0");
+        var a = DeterministicRandom.Derive(1, ["backend", "strong", "0"]);
 
-        Assert.Equal(a, DeterministicRandom.Derive(1, "backend", "strong", "0"));
-        Assert.NotEqual(a, DeterministicRandom.Derive(2, "backend", "strong", "0"));
-        Assert.NotEqual(a, DeterministicRandom.Derive(1, "frontend", "strong", "0"));
-        Assert.NotEqual(a, DeterministicRandom.Derive(1, "backend", "weak", "0"));
-        Assert.NotEqual(a, DeterministicRandom.Derive(1, "backend", "strong", "1"));
-        Assert.NotEqual(DeterministicRandom.Derive(1, "ab", "c"), DeterministicRandom.Derive(1, "a", "bc"));
+        Assert.Equal(a, DeterministicRandom.Derive(1, ["backend", "strong", "0"]));
+        Assert.NotEqual(a, DeterministicRandom.Derive(2, ["backend", "strong", "0"]));
+        Assert.NotEqual(a, DeterministicRandom.Derive(1, ["frontend", "strong", "0"]));
+        Assert.NotEqual(a, DeterministicRandom.Derive(1, ["backend", "weak", "0"]));
+        Assert.NotEqual(a, DeterministicRandom.Derive(1, ["backend", "strong", "1"]));
+        Assert.NotEqual(DeterministicRandom.Derive(1, ["ab", "c"]), DeterministicRandom.Derive(1, ["a", "bc"]));
     }
 }

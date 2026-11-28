@@ -10,7 +10,7 @@ namespace ClippyJobs.Hosting.Tests;
 
 public sealed class ForwardedHeadersTests
 {
-    private static async Task<string> ClientIpAsync(string peer, string? forwardedFor, params string[] trustedProxies)
+    private static async Task<string> ClientIpAsync(string peer, string? forwardedFor, IReadOnlyList<string> trustedProxies)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -40,31 +40,31 @@ public sealed class ForwardedHeadersTests
     [Fact]
     public async Task A_configured_proxy_is_trusted_and_the_forwarded_client_is_used()
     {
-        Assert.Equal("203.0.113.9", await ClientIpAsync("172.29.250.10", "203.0.113.9", "172.29.250.10"));
+        Assert.Equal("203.0.113.9", await ClientIpAsync("172.29.250.10", "203.0.113.9", ["172.29.250.10"]));
     }
 
     [Fact]
     public async Task A_peer_that_is_not_the_configured_proxy_cannot_choose_its_address()
     {
-        Assert.Equal("172.29.250.1", await ClientIpAsync("172.29.250.1", "203.0.113.9", "172.29.250.10"));
+        Assert.Equal("172.29.250.1", await ClientIpAsync("172.29.250.1", "203.0.113.9", ["172.29.250.10"]));
     }
 
     [Fact]
     public async Task With_configured_proxies_other_private_peers_are_not_trusted_either()
     {
-        Assert.Equal("10.1.2.3", await ClientIpAsync("10.1.2.3", "203.0.113.9", "172.29.250.10"));
+        Assert.Equal("10.1.2.3", await ClientIpAsync("10.1.2.3", "203.0.113.9", ["172.29.250.10"]));
     }
 
     [Fact]
     public async Task A_client_cannot_prepend_its_own_entry_when_the_proxy_appends_the_real_address()
     {
-        Assert.Equal("198.51.100.7", await ClientIpAsync("172.29.250.10", "1.2.3.4, 198.51.100.7", "172.29.250.10"));
+        Assert.Equal("198.51.100.7", await ClientIpAsync("172.29.250.10", "1.2.3.4, 198.51.100.7", ["172.29.250.10"]));
     }
 
     [Fact]
     public async Task Without_a_header_the_peer_is_the_client()
     {
-        Assert.Equal("172.29.250.10", await ClientIpAsync("172.29.250.10", null, "172.29.250.10"));
+        Assert.Equal("172.29.250.10", await ClientIpAsync("172.29.250.10", null, ["172.29.250.10"]));
     }
 
     [Theory]
@@ -74,12 +74,12 @@ public sealed class ForwardedHeadersTests
     [InlineData("127.0.0.1")]
     public async Task Without_configuration_private_peers_are_trusted_for_local_runs(string peer)
     {
-        Assert.Equal("203.0.113.9", await ClientIpAsync(peer, "203.0.113.9"));
+        Assert.Equal("203.0.113.9", await ClientIpAsync(peer, "203.0.113.9", []));
     }
 
     [Fact]
     public async Task Without_configuration_a_public_peer_is_not_trusted()
     {
-        Assert.Equal("198.51.100.20", await ClientIpAsync("198.51.100.20", "203.0.113.9"));
+        Assert.Equal("198.51.100.20", await ClientIpAsync("198.51.100.20", "203.0.113.9", []));
     }
 }

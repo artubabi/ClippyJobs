@@ -20,7 +20,7 @@ public class FairnessEndpointsTests(ClippyJobsApiFactory factory)
 
     private sealed record Seeded(Guid AuditId, Guid PostingId, string PostingTitle, Guid[] ApplicationIds);
 
-    private HttpClient Recruiter() => factory.CreateAuthenticatedClient(PolicyNames.Recruiter);
+    private HttpClient Recruiter() => factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
 
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
@@ -141,7 +141,7 @@ public class FairnessEndpointsTests(ClippyJobsApiFactory factory)
     [InlineData("/fairness-audits/00000000-0000-0000-0000-000000000001", PolicyNames.Agent)]
     public async Task Is_for_recruiters_only(string path, string? role)
     {
-        using var client = role is null ? factory.CreateClient() : factory.CreateAuthenticatedClient(role);
+        using var client = role is null ? factory.CreateClient() : factory.CreateAuthenticatedClient([role]);
 
         using var response = await client.GetAsync(path, CancellationToken.None);
 

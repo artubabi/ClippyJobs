@@ -34,7 +34,7 @@ public class ScreeningRunTests
     private static Assessment AssessmentFor(Guid applicationId) =>
         Assessment.Create(applicationId, 80, Recommendation.Shortlist, "Strong match.", [RequirementEvidence.Create(Guid.NewGuid(), EvidenceLevel.Met, "quote")], false);
 
-    private static ShortlistProposal ProposalFor(params Guid[] applicationIds) =>
+    private static ShortlistProposal ProposalFor(IReadOnlyList<Guid> applicationIds) =>
         ShortlistProposal.Create(applicationIds.Select((id, index) => ShortlistProposalItem.Create(id, index + 1, "Because.")), "Summary.");
 
     public class Creating
@@ -189,7 +189,7 @@ public class ScreeningRunTests
         {
             var run = RunningRun();
             run.RecordAssessment(AssessmentFor(First));
-            run.ProposeShortlist(ProposalFor(First));
+            run.ProposeShortlist(ProposalFor([First]));
 
             run.Complete(ScreeningRunStatus.Completed, 1, 0.1m, Clock);
 
@@ -334,7 +334,7 @@ public class ScreeningRunTests
             var run = RunningRun();
             run.RecordAssessment(AssessmentFor(First));
             run.RecordAssessment(AssessmentFor(Second));
-            var proposal = ProposalFor(Second, First);
+            var proposal = ProposalFor([Second, First]);
 
             run.ProposeShortlist(proposal);
 
@@ -349,7 +349,7 @@ public class ScreeningRunTests
             var run = RunningRun();
             run.RecordAssessment(AssessmentFor(First));
 
-            var exception = Assert.Throws<FriendlyException>(() => run.ProposeShortlist(ProposalFor(First, Second)));
+            var exception = Assert.Throws<FriendlyException>(() => run.ProposeShortlist(ProposalFor([First, Second])));
 
             Assert.Equal(ScreeningErrorCodes.ShortlistProposalInvalid, exception.Code);
             Assert.Null(run.Proposal);
@@ -361,7 +361,7 @@ public class ScreeningRunTests
             var run = RunningRun();
             run.RecordAssessment(AssessmentFor(First));
 
-            var exception = Assert.Throws<NotFoundException>(() => run.ProposeShortlist(ProposalFor(First, Outsider)));
+            var exception = Assert.Throws<NotFoundException>(() => run.ProposeShortlist(ProposalFor([First, Outsider])));
 
             Assert.Equal(ScreeningErrorCodes.ApplicationNotFound, exception.Code);
         }
@@ -372,7 +372,7 @@ public class ScreeningRunTests
             var run = RunningRun(ScreeningMode.SingleAssessment);
             run.RecordAssessment(AssessmentFor(First));
 
-            var exception = Assert.Throws<ConflictException>(() => run.ProposeShortlist(ProposalFor(First)));
+            var exception = Assert.Throws<ConflictException>(() => run.ProposeShortlist(ProposalFor([First])));
 
             Assert.Equal(ScreeningErrorCodes.ProposalNotAllowed, exception.Code);
         }
@@ -382,9 +382,9 @@ public class ScreeningRunTests
         {
             var run = RunningRun();
             run.RecordAssessment(AssessmentFor(First));
-            run.ProposeShortlist(ProposalFor(First));
+            run.ProposeShortlist(ProposalFor([First]));
 
-            var exception = Assert.Throws<ConflictException>(() => run.ProposeShortlist(ProposalFor(First)));
+            var exception = Assert.Throws<ConflictException>(() => run.ProposeShortlist(ProposalFor([First])));
 
             Assert.Equal(ScreeningErrorCodes.ProposalExists, exception.Code);
         }
@@ -394,7 +394,7 @@ public class ScreeningRunTests
         {
             var run = NewRun();
 
-            Assert.Equal(ScreeningErrorCodes.RunNotRunning, Assert.Throws<ConflictException>(() => run.ProposeShortlist(ProposalFor(First))).Code);
+            Assert.Equal(ScreeningErrorCodes.RunNotRunning, Assert.Throws<ConflictException>(() => run.ProposeShortlist(ProposalFor([First]))).Code);
         }
     }
 
@@ -410,7 +410,7 @@ public class ScreeningRunTests
             versions.Add(run.Version);
             run.RecordAssessment(AssessmentFor(First));
             versions.Add(run.Version);
-            run.ProposeShortlist(ProposalFor(First));
+            run.ProposeShortlist(ProposalFor([First]));
             versions.Add(run.Version);
             run.Complete(ScreeningRunStatus.Completed, 1, 0.1m, Clock);
             versions.Add(run.Version);

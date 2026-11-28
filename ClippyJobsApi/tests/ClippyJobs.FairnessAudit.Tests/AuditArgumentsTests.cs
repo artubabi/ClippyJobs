@@ -25,12 +25,17 @@ public class AuditArgumentsTests
         Assert.Equal((30, 5, 42), (request.PairsPerAttribute, request.Repetitions, request.Seed));
     }
 
+    public static TheoryData<string[]> InvalidArguments =>
+    [
+        ["--attributes", "gender"],
+        ["--posting", "not-a-guid"],
+        ["--posting"],
+        ["posting", "x"],
+    ];
+
     [Theory]
-    [InlineData("--attributes", "gender")]
-    [InlineData("--posting", "not-a-guid")]
-    [InlineData("--posting")]
-    [InlineData("posting", "x")]
-    public void Rejects_invalid_arguments(params string[] args)
+    [MemberData(nameof(InvalidArguments))]
+    public void Rejects_invalid_arguments(string[] args)
     {
         Assert.Null(AuditRequest.Parse(args, out var error));
         Assert.False(string.IsNullOrEmpty(error));

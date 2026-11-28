@@ -33,8 +33,8 @@ public class LogHygieneTests(ClippyJobsApiFactory factory)
         var postingId = await seeder.CreatePublishedPostingAsync();
         var applicationId = await seeder.ApplyAsync(postingId, CvName);
 
-        var recruiterToken = TestTokens.Create(PolicyNames.Recruiter);
-        var agentToken = TestTokens.Create(PolicyNames.Agent);
+        var recruiterToken = TestTokens.Create([PolicyNames.Recruiter]);
+        var agentToken = TestTokens.Create([PolicyNames.Agent]);
         using var recruiter = factory.CreateClient();
         recruiter.DefaultRequestHeaders.Authorization = new("Bearer", recruiterToken);
         using var started = await recruiter.PostAsJsonAsync($"/job-postings/{postingId}/screening-runs", new { count = 1 }, CancellationToken.None);

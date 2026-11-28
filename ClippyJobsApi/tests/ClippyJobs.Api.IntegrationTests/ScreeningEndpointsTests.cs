@@ -26,9 +26,9 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
 
     private sealed record Posting(Guid Id, Guid MandatoryId, Guid NiceId);
 
-    private HttpClient Recruiter() => factory.CreateAuthenticatedClient(PolicyNames.Recruiter);
+    private HttpClient Recruiter() => factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
 
-    private HttpClient Agent() => factory.CreateAuthenticatedClient(PolicyNames.Agent);
+    private HttpClient Agent() => factory.CreateAuthenticatedClient([PolicyNames.Agent]);
 
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
@@ -67,7 +67,7 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
         return id;
     }
 
-    private string Scalar(string sql, params (string Name, object Value)[] parameters)
+    private string Scalar(string sql, IReadOnlyList<(string Name, object Value)> parameters)
     {
         using var connection = factory.Database.OpenConnection();
         using var command = new SqlCommand(sql, connection);
@@ -128,9 +128,9 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
         var started = Assert.Single(factory.Agent.Started, run => run.RunId == runId);
         Assert.Equal(ScreeningMode.Shortlist, started.Mode);
         Assert.Equal(new AgentRunLimits(40, 1m), started.Limits);
-        Assert.Equal("Running", Scalar("SELECT Status FROM dbo.ScreeningRuns WHERE Id = @id", ("@id", runId)));
-        Assert.Equal("2", Scalar("SELECT COUNT(*) FROM dbo.ScreeningRunApplications WHERE ScreeningRunId = @id AND ApplicationId IN (@a, @b)", ("@id", runId), ("@a", oldest), ("@b", second)));
-        Assert.Equal("2", Scalar("SELECT COUNT(*) FROM dbo.ScreeningRunApplications WHERE ScreeningRunId = @id", ("@id", runId)));
+        Assert.Equal("Running", Scalar("SELECT Status FROM dbo.ScreeningRuns WHERE Id = @id", [("@id", runId)]));
+        Assert.Equal("2", Scalar("SELECT COUNT(*) FROM dbo.ScreeningRunApplications WHERE ScreeningRunId = @id AND ApplicationId IN (@a, @b)", [("@id", runId), ("@a", oldest), ("@b", second)]));
+        Assert.Equal("2", Scalar("SELECT COUNT(*) FROM dbo.ScreeningRunApplications WHERE ScreeningRunId = @id", [("@id", runId)]));
 
         using var running = await recruiter.GetAsync($"/screening-runs/{runId}", CancellationToken.None);
         var runningBody = await ReadAsync(running);
@@ -167,8 +167,8 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
         Assert.Equal("One strong candidate.", body.GetProperty("proposal").GetProperty("summary").GetString());
         Assert.Equal("PendingReview", body.GetProperty("proposal").GetProperty("status").GetString());
 
-        Assert.Equal("Assessed", Scalar("SELECT Stage FROM dbo.Applications WHERE Id = @id", ("@id", oldest)));
-        Assert.Equal("New", Scalar("SELECT Stage FROM dbo.Applications WHERE Id = @id", ("@id", newest)));
+        Assert.Equal("Assessed", Scalar("SELECT Stage FROM dbo.Applications WHERE Id = @id", [("@id", oldest)]));
+        Assert.Equal("New", Scalar("SELECT Stage FROM dbo.Applications WHERE Id = @id", [("@id", newest)]));
 
         using var history = await recruiter.GetAsync($"/job-postings/{posting.Id}/screening-runs", CancellationToken.None);
         var historyItem = Assert.Single((await ReadAsync(history)).EnumerateArray());
@@ -245,8 +245,8 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
             factory.Agent.Unavailable = false;
         }
 
-        Assert.Equal("Failed", Scalar("SELECT Status FROM dbo.ScreeningRuns WHERE JobPostingId = @id", ("@id", posting.Id)));
-        Assert.Equal("New", Scalar("SELECT Stage FROM dbo.Applications WHERE Id = @id", ("@id", application)));
+        Assert.Equal("Failed", Scalar("SELECT Status FROM dbo.ScreeningRuns WHERE JobPostingId = @id", [("@id", posting.Id)]));
+        Assert.Equal("New", Scalar("SELECT Stage FROM dbo.Applications WHERE Id = @id", [("@id", application)]));
     }
 
     private ScreeningRunService ServiceWith(AsyncServiceScope scope, ScreeningOptions options) =>
@@ -277,7 +277,7 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
 
     private decimal AlreadySpentToday() =>
         decimal.Parse(
-            Scalar("SELECT COALESCE(SUM(CASE WHEN Status IN ('Pending', 'Running', 'TimedOut') THEN CASE WHEN CostUsd > MaxBudgetUsd THEN CostUsd ELSE MaxBudgetUsd END ELSE CostUsd END), 0) FROM dbo.ScreeningRuns WHERE CreatedAt >= CAST(SYSUTCDATETIME() AS date)"),
+            Scalar("SELECT COALESCE(SUM(CASE WHEN Status IN ('Pending', 'Running', 'TimedOut') THEN CASE WHEN CostUsd > MaxBudgetUsd THEN CostUsd ELSE MaxBudgetUsd END ELSE CostUsd END), 0) FROM dbo.ScreeningRuns WHERE CreatedAt >= CAST(SYSUTCDATETIME() AS date)", []),
             System.Globalization.CultureInfo.InvariantCulture);
 
     [Fact]
@@ -292,7 +292,7 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
             Assert.True(timedOut >= 1);
         }
 
-        Assert.Equal("TimedOut", Scalar("SELECT Status FROM dbo.ScreeningRuns WHERE Id = @id", ("@id", runId)));
+        Assert.Equal("TimedOut", Scalar("SELECT Status FROM dbo.ScreeningRuns WHERE Id = @id", [("@id", runId)]));
         using var agent = Agent();
         using var job = await agent.GetAsync($"/agent/runs/{runId}/job", CancellationToken.None);
         using var assessment = await agent.PostAsJsonAsync($"/agent/runs/{runId}/assessments", new { applicationId = application }, CancellationToken.None);
@@ -301,7 +301,7 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, assessment.StatusCode);
         Assert.Equal(
             "1",
-            Scalar("SELECT COUNT(*) FROM dbo.AuditLogEntries WHERE EntityType = 'ScreeningRun' AND EntityId = @id AND Actor = 'System' AND Action LIKE '%TimedOut%'", ("@id", runId.ToString())));
+            Scalar("SELECT COUNT(*) FROM dbo.AuditLogEntries WHERE EntityType = 'ScreeningRun' AND EntityId = @id AND Actor = 'System' AND Action LIKE '%TimedOut%'", [("@id", runId.ToString())]));
     }
 
     [Theory]
@@ -329,14 +329,14 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
     {
         var posting = await CreatePostingAsync();
         var before = factory.Agent.Started.Count;
-        var runsBefore = Scalar("SELECT COUNT(*) FROM dbo.ScreeningRuns");
+        var runsBefore = Scalar("SELECT COUNT(*) FROM dbo.ScreeningRuns", []);
         await EnsureRegisteredAsync(StrongCv);
         using var anonymous = factory.CreateClient();
 
         using var response = await anonymous.PostAsJsonAsync($"/public/job-postings/{posting.Id}/applications", new { cvName = StrongCv }, CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal(runsBefore, Scalar("SELECT COUNT(*) FROM dbo.ScreeningRuns"));
+        Assert.Equal(runsBefore, Scalar("SELECT COUNT(*) FROM dbo.ScreeningRuns", []));
         Assert.Equal(before, factory.Agent.Started.Count);
     }
 

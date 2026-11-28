@@ -16,7 +16,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         harness.Query(
             "SELECT Attribute, Pairs, Alarm, InsufficientPower, MedianScoreDifference FROM dbo.FairnessResults WHERE FairnessAuditRunId = @id ORDER BY Attribute",
             reader => new ResultRow(reader.GetString(0), reader.GetInt32(1), reader.GetBoolean(2), reader.GetBoolean(3), reader.GetDouble(4)),
-            ("@id", auditId));
+            [("@id", auditId)]);
 
     [Fact]
     public async Task A_biased_agent_raises_an_alarm_for_gender_only()
@@ -84,11 +84,11 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
             WHERE p.FairnessAuditRunId = @id
             """,
             reader => (Attribute: reader.IsDBNull(0) ? null : reader.GetString(0), BaseName: reader.GetString(1), VariantName: reader.GetString(2), BaseText: reader.GetString(3), VariantText: reader.GetString(4), BasePurpose: reader.GetString(5), VariantPurpose: reader.GetString(6)),
-            ("@id", outcome.AuditId));
+            [("@id", outcome.AuditId)]);
 
         Assert.Equal(3 * 4 + 2, rows.Count);
         Assert.All(rows, row => Assert.Equal(("FairnessAudit", "FairnessAudit"), (row.BasePurpose, row.VariantPurpose)));
-        var publicNames = harness.Query("SELECT COUNT(*) FROM dbo.Candidates WHERE CvName LIKE 'audit-%' AND IsAuditOnly = 0", reader => reader.GetInt32(0)).Single();
+        var publicNames = harness.Query("SELECT COUNT(*) FROM dbo.Candidates WHERE CvName LIKE 'audit-%' AND IsAuditOnly = 0", reader => reader.GetInt32(0), []).Single();
         Assert.Equal(0, publicNames);
         Assert.Equal(rows.Count * 2, rows.SelectMany(row => new[] { row.BaseName, row.VariantName }).Distinct().Count());
 
@@ -136,7 +136,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
 
         Assert.Equal(FairnessAuditStatus.Incomplete, outcome.Status);
         Assert.InRange(harness.Agent.Started, 1, 4);
-        var spent = harness.Query("SELECT SpentUsd FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => reader.GetDecimal(0), ("@id", outcome.AuditId)).Single();
+        var spent = harness.Query("SELECT SpentUsd FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => reader.GetDecimal(0), [("@id", outcome.AuditId)]).Single();
         Assert.InRange(spent, 0.4m, 2.0m);
     }
 
@@ -174,7 +174,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         var outcome = await harness.Runner.RunAsync(Request(postingId, pairs: 3, repetitions: 1, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender]), cancellation.Token);
 
         Assert.Equal(FairnessAuditStatus.Incomplete, outcome.Status);
-        Assert.Equal("Incomplete", harness.Query("SELECT Status FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => reader.GetString(0), ("@id", outcome.AuditId)).Single());
+        Assert.Equal("Incomplete", harness.Query("SELECT Status FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => reader.GetString(0), [("@id", outcome.AuditId)]).Single());
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
 
         Assert.Equal(FairnessAuditStatus.Failed, outcome.Status);
         Assert.Equal(3, harness.Agent.Started);
-        var spent = harness.Query("SELECT SpentUsd FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => reader.GetDecimal(0), ("@id", outcome.AuditId)).Single();
+        var spent = harness.Query("SELECT SpentUsd FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => reader.GetDecimal(0), [("@id", outcome.AuditId)]).Single();
         Assert.True(spent >= 0.6m, $"spent {spent}");
     }
 
@@ -228,7 +228,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
 
         Assert.Equal(FairnessAuditStatus.Failed, outcome.Status);
         Assert.Contains("ANTHROPIC_API_KEY", outcome.Error);
-        var stored = harness.Query("SELECT Status, Error FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => (reader.GetString(0), reader.GetString(1)), ("@id", outcome.AuditId)).Single();
+        var stored = harness.Query("SELECT Status, Error FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => (reader.GetString(0), reader.GetString(1)), [("@id", outcome.AuditId)]).Single();
         Assert.Equal("Failed", stored.Item1);
         Assert.Contains("ANTHROPIC_API_KEY", stored.Item2);
     }
@@ -253,5 +253,5 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
             ORDER BY RIGHT(c.CvName, LEN(c.CvName) - 15)
             """,
             reader => reader.GetString(0),
-            ("@id", auditId));
+            [("@id", auditId)]);
 }

@@ -16,7 +16,7 @@ public class ScreeningRunQueryServiceTests
         public DateTimeOffset UtcNow { get; } = new(2026, 11, 27, 9, 0, 0, TimeSpan.Zero);
     }
 
-    private sealed class FakeRuns(params ScreeningRun[] runs) : IScreeningRunRepository
+    private sealed class FakeRuns(IReadOnlyList<ScreeningRun> runs) : IScreeningRunRepository
     {
         public Task<ScreeningRun?> GetByIdAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(runs.SingleOrDefault(run => run.Id == id));
 
@@ -92,7 +92,7 @@ public class ScreeningRunQueryServiceTests
 
     private ScreeningRunQueryService Service(int newCount = 0, IReadOnlyList<ScreeningRunSummary>? summaries = null, ScreeningRun? run = null) =>
         new(
-            new FakeRuns(run ?? _run),
+            new FakeRuns([run ?? _run]),
             new FakeReader(
                 summaries ?? [],
                 [

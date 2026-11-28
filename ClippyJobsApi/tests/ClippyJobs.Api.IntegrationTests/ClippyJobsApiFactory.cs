@@ -29,7 +29,7 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
 
     public FakeAgentClient Agent { get; } = new();
 
-    public HttpClient CreateAuthenticatedClient(params string[] roles)
+    public HttpClient CreateAuthenticatedClient(IReadOnlyList<string> roles)
     {
         var client = CreateClient();
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestTokens.Create(roles));

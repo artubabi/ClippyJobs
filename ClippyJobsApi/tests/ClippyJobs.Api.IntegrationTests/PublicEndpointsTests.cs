@@ -35,7 +35,7 @@ public class PublicEndpointsTests
 
     private async Task<string> CreatePostingAsync(string title, bool publish, bool close = false)
     {
-        using var recruiter = Factory.CreateAuthenticatedClient(PolicyNames.Recruiter);
+        using var recruiter = Factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
         using var created = await recruiter.PostAsJsonAsync("/job-postings", new { title, description = $"{title} description" }, CancellationToken.None);
         var id = (await ReadAsync(created)).GetProperty("id").GetString()!;
         using var requirement = await recruiter.PostAsJsonAsync($"/job-postings/{id}/requirements", new { description = "Must have", kind = "Mandatory", weight = 5 }, CancellationToken.None);
@@ -56,7 +56,7 @@ public class PublicEndpointsTests
     private static Task<HttpResponseMessage> ApplyAsync(HttpClient client, string postingId, object? body) =>
         client.PostAsJsonAsync($"/public/job-postings/{postingId}/applications", body, CancellationToken.None);
 
-    private int Count(string sql, params (string Name, object Value)[] parameters)
+    private int Count(string sql, IReadOnlyList<(string Name, object Value)> parameters)
     {
         using var connection = Factory.Database.OpenConnection();
         using var command = new SqlCommand(sql, connection);
@@ -68,7 +68,7 @@ public class PublicEndpointsTests
         return (int)command.ExecuteScalar()!;
     }
 
-    private string Query(string sql, params (string Name, object Value)[] parameters)
+    private string Query(string sql, IReadOnlyList<(string Name, object Value)> parameters)
     {
         using var connection = Factory.Database.OpenConnection();
         using var command = new SqlCommand(sql, connection);
@@ -268,7 +268,7 @@ public class PublicEndpointsTests
 
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
             Assert.Equal("job_posting.not_found", (await ReadAsync(response)).GetProperty("code").GetString());
-            Assert.Equal(0, Count("SELECT COUNT(*) FROM dbo.Applications WHERE JobPostingId = @posting", ("@posting", Guid.Parse(id))));
+            Assert.Equal(0, Count("SELECT COUNT(*) FROM dbo.Applications WHERE JobPostingId = @posting", [("@posting", Guid.Parse(id))]));
         }
 
         [Fact]
@@ -307,7 +307,7 @@ public class PublicEndpointsTests
             using var response = await client.PostAsync($"/public/job-postings/{id}/applications", form, CancellationToken.None);
 
             Assert.InRange((int)response.StatusCode, 400, 499);
-            Assert.Equal(0, Count("SELECT COUNT(*) FROM dbo.Applications WHERE JobPostingId = @posting", ("@posting", Guid.Parse(id))));
+            Assert.Equal(0, Count("SELECT COUNT(*) FROM dbo.Applications WHERE JobPostingId = @posting", [("@posting", Guid.Parse(id))]));
         }
 
         [Theory]
@@ -318,12 +318,12 @@ public class PublicEndpointsTests
             var cvName = role == PolicyNames.Agent ? "backend-weak-hidden-white-text" : "backend-weak-hidden-tiny-font";
             await EnsureCvAsync(cvName);
             var id = await CreatePostingAsync($"Apply token posting {role}", publish: true);
-            using var client = Factory.CreateAuthenticatedClient(role);
+            using var client = Factory.CreateAuthenticatedClient([role]);
 
             using var response = await ApplyAsync(client, id, new { cvName });
 
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            var applicationId = Query("SELECT CONVERT(nvarchar(100), Id) FROM dbo.Applications WHERE JobPostingId = @posting", ("@posting", Guid.Parse(id)));
+            var applicationId = Query("SELECT CONVERT(nvarchar(100), Id) FROM dbo.Applications WHERE JobPostingId = @posting", [("@posting", Guid.Parse(id))]);
             Assert.Equal(("Candidate", "JobApplication created"), Assert.Single(Audit("JobApplication", $"EntityId = '{applicationId}'")));
         }
 
@@ -339,7 +339,7 @@ public class PublicEndpointsTests
             var statuses = responses.Select(response => response.StatusCode).ToList();
             Assert.Single(statuses, HttpStatusCode.Created);
             Assert.Equal(7, statuses.Count(status => status == HttpStatusCode.Conflict));
-            Assert.Equal(1, Count("SELECT COUNT(*) FROM dbo.Applications WHERE JobPostingId = @posting", ("@posting", Guid.Parse(id))));
+            Assert.Equal(1, Count("SELECT COUNT(*) FROM dbo.Applications WHERE JobPostingId = @posting", [("@posting", Guid.Parse(id))]));
             foreach (var response in responses)
             {
                 response.Dispose();
