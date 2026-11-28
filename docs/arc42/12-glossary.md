@@ -16,6 +16,7 @@
 | Hidden content | `HiddenText` | Text in a PDF that is invisible to a human (background colour, microscopic, outside the page, metadata) but readable by a machine |
 | Application | `Application` | A candidate's application for a specific posting. Has a pipeline stage. |
 | Candidate pipeline | `PipelineStage` | Process stages: `New`, `Assessed`, `Shortlisted`, `Interviewed`, `Offer`, `Rejected` |
+| Step back from the shortlist | `Unshortlist` | The recruiter takes an application back out of `Shortlisted`, to `Assessed` or `New` depending on whether the agent assessed it ([8.1](08-crosscutting-concepts.md#candidate-pipeline)) |
 | Screening run | `ScreeningRun` | One agent run for a posting and a number of CVs chosen by the recruiter, with step and budget limits |
 | Assessment | `Assessment` | Score 0–100, recommendation and rationale from the agent for one application |
 | Requirement evidence | `RequirementEvidence` | Level of fulfilment of a requirement (`Met`/`Partial`/`NotMet`) with a quote from the CV |

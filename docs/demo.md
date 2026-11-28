@@ -27,10 +27,11 @@ The portal accepts no uploads: candidates choose from the registered synthetic C
 
 Without a key, starting the run shows the translated error for `screening.agent_unavailable`.
 
-## 4. Rejection and audit history
+## 4. Rejection, step back and audit history
 
 1. In the pipeline, choose "Reject" on a candidate. The dialog requires a reason.
 2. Open the candidate's drawer: the history lists the stage change with actor (`Recruiter`) and reason, and the creation of the application (actor `Candidate` for applications made in the portal, `System` for the seeded ones, [arc42 8.11](arc42/08-crosscutting-concepts.md#811-auditing)).
+3. On a card in the `Shortlisted` column, choose "Back to assessed" (the card carries "Assessed by agent") or "Back to new" (shortlisted by hand). The reason is optional. The drawer history shows "Taken off the shortlist" with the actor and the reason ([arc42 8.1](arc42/08-crosscutting-concepts.md#candidate-pipeline)).
 
 ## 5. Fairness audit (needs the API key)
 
