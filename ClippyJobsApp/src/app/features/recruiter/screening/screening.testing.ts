@@ -7,6 +7,7 @@ import {
 
 export function testAssessment(overrides: Partial<Assessment> = {}): Assessment {
   return {
+    screeningRunId: 'run-1',
     applicationId: 'a-1',
     referenceNumber: 'K7M2Q9X4VB',
     cvName: 'backend-strong-01',

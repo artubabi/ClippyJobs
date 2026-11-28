@@ -45,6 +45,7 @@ export interface Evidence {
 }
 
 export interface Assessment {
+  screeningRunId: string;
   applicationId: string;
   referenceNumber: string;
   cvName: string;

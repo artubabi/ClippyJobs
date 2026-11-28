@@ -1,5 +1,5 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import { translocoTesting } from '../../../../../testing/transloco-testing';
 import { testAssessment } from '../screening.testing';
 import { AssessmentCardComponent } from './assessment-card.component';
@@ -8,14 +8,13 @@ describe('AssessmentCardComponent', () => {
   let fixture: ComponentFixture<AssessmentCardComponent>;
   let element: HTMLElement;
 
-  async function show(overrides = {}) {
+  async function show(overrides = {}, embedded = false) {
     await TestBed.configureTestingModule({
       imports: [AssessmentCardComponent, translocoTesting()],
-      providers: [provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(AssessmentCardComponent);
     fixture.componentRef.setInput('assessment', testAssessment(overrides));
-    fixture.componentRef.setInput('postingId', 'p-1');
+    fixture.componentRef.setInput('embedded', embedded);
     element = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
   }
@@ -68,11 +67,35 @@ describe('AssessmentCardComponent', () => {
     );
   });
 
-  it('links to the application in the pipeline', async () => {
+  it('names the application unless it is embedded in a view that already does', async () => {
     await show();
+    expect(element.querySelector('.reference')?.textContent).toBe('K7M2Q9X4VB');
+    expect(element.classList).not.toContain('embedded');
 
-    const link = element.querySelector<HTMLAnchorElement>('a.open')!;
-    expect(link.getAttribute('href')).toBe('/recruiter/pipeline?posting=p-1&application=a-1');
-    expect(link.textContent).toContain('K7M2Q9X4VB');
+    fixture.componentRef.setInput('embedded', true);
+    await fixture.whenStable();
+
+    expect(element.querySelector('.reference')).toBeNull();
+    expect(element.classList).toContain('embedded');
+  });
+
+  it('shows the links its host projects below the assessment', async () => {
+    @Component({
+      imports: [AssessmentCardComponent],
+      template: `<app-assessment-card [assessment]="assessment"
+        ><a class="link" href="/x">Link</a></app-assessment-card
+      >`,
+    })
+    class HostComponent {
+      readonly assessment = testAssessment();
+    }
+    await TestBed.configureTestingModule({
+      imports: [HostComponent, translocoTesting()],
+    }).compileComponents();
+    const host = TestBed.createComponent(HostComponent);
+    await host.whenStable();
+
+    const article = (host.nativeElement as HTMLElement).querySelector('article.assessment')!;
+    expect(article.lastElementChild?.matches('a.link')).toBe(true);
   });
 });

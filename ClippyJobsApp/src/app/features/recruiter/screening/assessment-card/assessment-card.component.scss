@@ -17,6 +17,17 @@
   }
 }
 
+:host(.embedded) .assessment {
+  padding: var(--space-3) 0 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+:host(.embedded) .recommendation {
+  margin-left: auto;
+}
+
 .head {
   display: flex;
   flex-wrap: wrap;
@@ -155,8 +166,4 @@
 .quote {
   overflow-wrap: anywhere;
   font-style: italic;
-}
-
-.open {
-  align-self: flex-start;
 }

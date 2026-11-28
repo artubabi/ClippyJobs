@@ -7,6 +7,7 @@ import { formatDateTime } from '../../../../core/i18n/format-date';
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { SheetComponent } from '../../../../shared/sheet/sheet.component';
 import { jobPostingUrl } from '../../job-postings/job-postings.urls';
+import { PIPELINE_URL } from '../../pipeline/pipeline.urls';
 import { AssessmentCardComponent } from '../assessment-card/assessment-card.component';
 import { ShortlistReviewComponent } from '../shortlist-review/shortlist-review.component';
 import { ScreeningApiService } from '../screening-api.service';
@@ -33,6 +34,7 @@ import {
 export class ScreeningRunComponent {
   private readonly api = inject(ScreeningApiService);
   private readonly language = inject(LanguageService);
+  protected readonly pipelineUrl = PIPELINE_URL;
 
   readonly runId = input.required<string>();
 

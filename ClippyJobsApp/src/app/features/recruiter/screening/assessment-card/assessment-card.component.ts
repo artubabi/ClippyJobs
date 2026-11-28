@@ -1,19 +1,18 @@
 import { Component, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CvFlagsComponent } from '../../pipeline/cv-flags/cv-flags.component';
-import { PIPELINE_URL } from '../../pipeline/pipeline.urls';
 import { Assessment } from '../screening.models';
 
+/** The agent's assessment of one application. The host projects its own links below it. */
 @Component({
   selector: 'app-assessment-card',
-  imports: [RouterLink, TranslocoPipe, CvFlagsComponent],
+  imports: [TranslocoPipe, CvFlagsComponent],
   templateUrl: './assessment-card.component.html',
   styleUrl: './assessment-card.component.scss',
+  host: { '[class.embedded]': 'embedded()' },
 })
 export class AssessmentCardComponent {
-  protected readonly pipelineUrl = PIPELINE_URL;
-
   readonly assessment = input.required<Assessment>();
-  readonly postingId = input.required<string>();
+  /** Shown inside a view that already names the application and explains its flags, such as the application drawer. */
+  readonly embedded = input(false);
 }
