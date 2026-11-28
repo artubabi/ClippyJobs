@@ -1,6 +1,6 @@
 using System.Text;
 using ClippyJobs.Core.Domain.Candidates;
-using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Infrastructure.Cv;
 using ClippyJobs.SyntheticData.Catalogue;
 using ClippyJobs.SyntheticData.Pdf;

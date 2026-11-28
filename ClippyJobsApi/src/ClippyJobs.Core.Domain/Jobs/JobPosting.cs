@@ -1,5 +1,5 @@
-using ClippyJobs.Core.Domain.Abstractions;
-using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Common.Abstractions;
+using ClippyJobs.Common.Abstractions.Exceptions;
 
 namespace ClippyJobs.Core.Domain.Jobs;
 

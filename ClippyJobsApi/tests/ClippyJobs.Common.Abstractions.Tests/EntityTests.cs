@@ -1,6 +1,6 @@
-using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Common.Abstractions;
 
-namespace ClippyJobs.Core.Domain.Tests.Abstractions;
+namespace ClippyJobs.Common.Abstractions.Tests;
 
 public class EntityTests
 {

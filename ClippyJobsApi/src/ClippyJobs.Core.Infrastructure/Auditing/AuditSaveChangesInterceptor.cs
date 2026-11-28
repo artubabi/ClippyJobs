@@ -1,5 +1,5 @@
 using System.Globalization;
-using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Common.Correlation;
 using Microsoft.EntityFrameworkCore;

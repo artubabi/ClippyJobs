@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using ClippyJobs.Core.Domain.Candidates;
-using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Common.Abstractions.Exceptions;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Tokens;
 

@@ -1,5 +1,5 @@
 using ClippyJobs.TestSupport;
-using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Domain.Screening;
 using ClippyJobs.Api.Endpoints;
 using Microsoft.AspNetCore.Authentication.JwtBearer;

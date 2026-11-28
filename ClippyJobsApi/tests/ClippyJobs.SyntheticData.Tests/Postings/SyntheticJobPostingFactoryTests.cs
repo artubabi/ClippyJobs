@@ -1,4 +1,4 @@
-using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.SyntheticData.Cv;
 using ClippyJobs.SyntheticData.Dictionaries;

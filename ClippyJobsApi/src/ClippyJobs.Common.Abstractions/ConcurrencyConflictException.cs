@@ -1,4 +1,4 @@
-namespace ClippyJobs.Core.Domain.Abstractions;
+namespace ClippyJobs.Common.Abstractions;
 
 public sealed class ConcurrencyConflictException(Exception innerException, IReadOnlyCollection<object>? conflictingEntities = null)
     : Exception("The data was changed by another request.", innerException)

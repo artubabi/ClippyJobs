@@ -4,7 +4,7 @@ using System.Text.Json;
 using ClippyJobs.Api.Authentication;
 using ClippyJobs.Core.Application.Applications;
 using ClippyJobs.Core.Application.Candidates;
-using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Candidates;
 using ClippyJobs.Core.Domain.Screening;

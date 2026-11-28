@@ -1,4 +1,4 @@
-using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Common.Abstractions;
 
 namespace ClippyJobs.Core.Domain.Jobs;
 

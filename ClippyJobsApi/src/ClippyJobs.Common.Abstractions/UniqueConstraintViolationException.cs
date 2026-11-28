@@ -1,4 +1,4 @@
-namespace ClippyJobs.Core.Domain.Abstractions;
+namespace ClippyJobs.Common.Abstractions;
 
 public sealed class UniqueConstraintViolationException(string constraintName, Exception innerException)
     : Exception($"Unique constraint {constraintName} was violated.", innerException)

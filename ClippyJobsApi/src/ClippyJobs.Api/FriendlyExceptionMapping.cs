@@ -1,4 +1,4 @@
-using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Common.ErrorHandling;
 
 namespace ClippyJobs.Api;

@@ -1,4 +1,4 @@
-namespace ClippyJobs.Core.Domain.Abstractions;
+namespace ClippyJobs.Common.Abstractions;
 
 public abstract class Entity<TId> : IEquatable<Entity<TId>>
     where TId : notnull

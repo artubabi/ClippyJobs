@@ -1,4 +1,4 @@
-namespace ClippyJobs.Core.Domain.Abstractions;
+namespace ClippyJobs.Common.Abstractions;
 
 public interface IRepository<T>
     where T : class, IAggregateRoot

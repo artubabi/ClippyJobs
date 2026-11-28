@@ -1,6 +1,6 @@
-using ClippyJobs.Core.Domain.Exceptions;
+using ClippyJobs.Common.Abstractions.Exceptions;
 
-namespace ClippyJobs.Core.Domain.Tests.Exceptions;
+namespace ClippyJobs.Common.Abstractions.Tests.Exceptions;
 
 public class FriendlyExceptionTests
 {

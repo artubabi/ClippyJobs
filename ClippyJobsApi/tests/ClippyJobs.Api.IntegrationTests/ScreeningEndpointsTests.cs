@@ -5,7 +5,7 @@ using ClippyJobs.Api.Authentication;
 using ClippyJobs.Core.Application.Applications;
 using ClippyJobs.Core.Application.Candidates;
 using ClippyJobs.Core.Application.Screening;
-using ClippyJobs.Core.Domain.Abstractions;
+using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Candidates;
 using ClippyJobs.Core.Domain.Jobs;
@@ -270,7 +270,7 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
 
         // The runs that are still going reserve their full budget, so another 1.00 does not fit.
         var tight = ServiceWith(scope, new ScreeningOptions { DailyBudgetUsd = AlreadySpentToday() + 0.5m });
-        var exception = await Assert.ThrowsAsync<ClippyJobs.Core.Domain.Exceptions.ConflictException>(() => tight.StartAsync(posting.Id, 1, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<ClippyJobs.Common.Abstractions.Exceptions.ConflictException>(() => tight.StartAsync(posting.Id, 1, CancellationToken.None));
 
         Assert.Equal("screening.daily_budget_exceeded", exception.Code);
     }

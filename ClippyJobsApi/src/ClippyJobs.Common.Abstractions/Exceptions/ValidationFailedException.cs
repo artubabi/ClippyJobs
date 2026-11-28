@@ -1,4 +1,4 @@
-namespace ClippyJobs.Core.Domain.Exceptions;
+namespace ClippyJobs.Common.Abstractions.Exceptions;
 
 public class ValidationFailedException(IReadOnlyDictionary<string, string[]> errors)
     : FriendlyException(ErrorCode, 400, errors)
