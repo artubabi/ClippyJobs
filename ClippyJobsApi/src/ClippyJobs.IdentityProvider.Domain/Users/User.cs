@@ -1,32 +1,35 @@
-namespace ClippyJobs.IdentityProvider.Infrastructure.Users;
+using ClippyJobs.Common.Abstractions;
 
-public class IdpUser
+namespace ClippyJobs.IdentityProvider.Domain.Users;
+
+public class User : Entity<Guid>, IAggregateRoot
 {
-    private readonly List<IdpUserRole> _roles = [];
+    private readonly List<UserRole> _roles = [];
 
-    private IdpUser()
+    private User()
+        : base(Guid.Empty)
     {
         Login = string.Empty;
         PasswordHash = string.Empty;
     }
 
-    public IdpUser(string login, string passwordHash, IEnumerable<string> roles)
+    public User(string login, string passwordHash, IEnumerable<string> roles)
+        : base(Guid.NewGuid())
     {
-        Id = Guid.NewGuid();
         Login = login;
         PasswordHash = passwordHash;
         ReplaceRoles(roles);
     }
 
-    public Guid Id { get; private set; }
-
     public string Login { get; private set; }
 
     public string PasswordHash { get; private set; }
 
-    public IReadOnlyCollection<IdpUserRole> Roles => _roles;
+    public IReadOnlyCollection<UserRole> Roles => _roles;
 
     public IReadOnlyCollection<string> RoleNames => [.. _roles.Select(r => r.Role)];
+
+    public bool VerifyPassword(string password, IPasswordHasher passwordHasher) => passwordHasher.Verify(PasswordHash, password);
 
     public void ChangePasswordHash(string passwordHash) => PasswordHash = passwordHash;
 
@@ -36,7 +39,7 @@ public class IdpUser
         _roles.RemoveAll(existing => !wanted.Contains(existing.Role));
         foreach (var role in wanted.Where(role => _roles.All(existing => existing.Role != role)))
         {
-            _roles.Add(new IdpUserRole(Id, role));
+            _roles.Add(new UserRole(Id, role));
         }
     }
 }

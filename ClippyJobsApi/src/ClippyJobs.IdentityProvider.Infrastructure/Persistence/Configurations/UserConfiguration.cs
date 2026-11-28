@@ -1,12 +1,12 @@
-using ClippyJobs.IdentityProvider.Infrastructure.Users;
+using ClippyJobs.IdentityProvider.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace ClippyJobs.IdentityProvider.Infrastructure.Persistence.Configurations;
 
-public class IdpUserConfiguration : IEntityTypeConfiguration<IdpUser>
+public class UserConfiguration : IEntityTypeConfiguration<User>
 {
-    public void Configure(EntityTypeBuilder<IdpUser> builder)
+    public void Configure(EntityTypeBuilder<User> builder)
     {
         builder.ToTable("Users");
         builder.HasKey(u => u.Id);

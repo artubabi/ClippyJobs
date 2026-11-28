@@ -1,9 +1,8 @@
 using System.Security.Cryptography;
 using ClippyJobs.IdentityProvider.Api;
-using ClippyJobs.IdentityProvider.Infrastructure.Users;
+using ClippyJobs.IdentityProvider.Infrastructure.Security;
 using ClippyJobs.TestSupport;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 
@@ -23,7 +22,7 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
 
     public string SigningKeyPem { get; } = RSA.Create(2048).ExportPkcs8PrivateKeyPem();
 
-    public string UserPasswordHash { get; } = new PasswordHasher<IdpUser>().HashPassword(new IdpUser("x", string.Empty, []), UserPassword);
+    public string UserPasswordHash { get; } = new IdentityPasswordHasher().Hash(UserPassword);
 
     Task IAsyncLifetime.InitializeAsync() => Database.InitializeAsync();
 

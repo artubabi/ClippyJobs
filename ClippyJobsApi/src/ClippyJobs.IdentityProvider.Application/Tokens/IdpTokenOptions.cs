@@ -1,4 +1,4 @@
-namespace ClippyJobs.IdentityProvider.Infrastructure.Tokens;
+namespace ClippyJobs.IdentityProvider.Application.Tokens;
 
 public class IdpTokenOptions
 {

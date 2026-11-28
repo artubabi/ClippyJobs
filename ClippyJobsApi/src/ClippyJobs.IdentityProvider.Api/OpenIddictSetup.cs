@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using ClippyJobs.IdentityProvider.Infrastructure.Persistence;
 using ClippyJobs.IdentityProvider.Infrastructure.Provisioning;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -14,7 +13,6 @@ public static class OpenIddictSetup
     public static IServiceCollection AddIdpOpenIddict(this IServiceCollection services)
     {
         services.AddOpenIddict()
-            .AddCore(core => core.UseEntityFrameworkCore().UseDbContext<IdpDbContext>())
             .AddServer(server =>
             {
                 server.SetTokenEndpointUris(TokenEndpointPath);

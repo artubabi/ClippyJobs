@@ -4,6 +4,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace ClippyJobs.IdentityProvider.Tests;
@@ -11,6 +12,9 @@ namespace ClippyJobs.IdentityProvider.Tests;
 [Collection(IdpHostDefinition.Name)]
 public class DatabaseTests(IdpFactory factory)
 {
+    private static Task Provision(IServiceScope scope) =>
+        scope.ServiceProvider.GetServices<IHostedService>().OfType<ProvisioningHostedService>().Single().StartAsync(CancellationToken.None);
+
     private int Count(string sql)
     {
         using var connection = factory.Database.OpenConnection();
@@ -56,11 +60,10 @@ public class DatabaseTests(IdpFactory factory)
     public async Task Provisioning_twice_changes_nothing()
     {
         using var scope = factory.Services.CreateScope();
-        var provisioner = scope.ServiceProvider.GetRequiredService<IdentityProvisioner>();
         var before = (Count("SELECT COUNT(*) FROM idp.Users"), Count("SELECT COUNT(*) FROM idp.UserRoles"), Count("SELECT COUNT(*) FROM idp.OpenIddictApplications"));
 
-        await provisioner.ProvisionAsync(CancellationToken.None);
-        await provisioner.ProvisionAsync(CancellationToken.None);
+        await Provision(scope);
+        await Provision(scope);
 
         var after = (Count("SELECT COUNT(*) FROM idp.Users"), Count("SELECT COUNT(*) FROM idp.UserRoles"), Count("SELECT COUNT(*) FROM idp.OpenIddictApplications"));
         Assert.Equal(before, after);
@@ -77,7 +80,7 @@ public class DatabaseTests(IdpFactory factory)
         try
         {
             user.Roles = ["Operator", "Auditor"];
-            await scope.ServiceProvider.GetRequiredService<IdentityProvisioner>().ProvisionAsync(CancellationToken.None);
+            await Provision(scope);
 
             await using var verifyContext = new IdpDbContext(
                 new DbContextOptionsBuilder<IdpDbContext>().UseSqlServer(factory.Database.ConnectionString).Options);
@@ -87,7 +90,7 @@ public class DatabaseTests(IdpFactory factory)
         finally
         {
             user.Roles = original;
-            await scope.ServiceProvider.GetRequiredService<IdentityProvisioner>().ProvisionAsync(CancellationToken.None);
+            await Provision(scope);
         }
     }
 }

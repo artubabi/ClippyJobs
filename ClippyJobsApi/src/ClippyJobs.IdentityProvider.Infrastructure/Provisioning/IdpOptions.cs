@@ -1,3 +1,6 @@
+using ClippyJobs.IdentityProvider.Application.Provisioning;
+using ClippyJobs.IdentityProvider.Domain.Clients;
+
 namespace ClippyJobs.IdentityProvider.Infrastructure.Provisioning;
 
 public class IdpOptions
@@ -9,6 +12,10 @@ public class IdpOptions
     public List<IdpUserOptions> Users { get; set; } = [];
 
     public List<IdpClientOptions> Clients { get; set; } = [];
+
+    public ProvisioningPlan ToPlan() => new(
+        [.. Users.Select(user => new UserProvisioning(user.Login, user.PasswordHash, user.Roles))],
+        [.. Clients.Select(client => new Client(client.ClientId, client.ClientSecret, client.Roles))]);
 }
 
 public class IdpUserOptions
