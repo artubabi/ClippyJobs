@@ -364,6 +364,30 @@ public class PublicEndpointsTests
         }
 
         [Fact]
+        public async Task The_bucket_size_and_the_refill_come_from_configuration()
+        {
+            var id = await CreatePostingAsync("Apply configured limit posting", publish: true);
+            using var limited = Factory.WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("RateLimiting:PublicSubmissions:TokenLimit", "3");
+                builder.UseSetting("RateLimiting:PublicSubmissions:TokensPerPeriod", "1");
+                builder.UseSetting("RateLimiting:PublicSubmissions:ReplenishmentPeriodSeconds", "3600");
+            });
+            using var client = limited.CreateClient();
+
+            var statuses = new List<HttpStatusCode>();
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                using var response = await ApplyAsync(client, id, new { cvName = "no-such-cv" });
+                statuses.Add(response.StatusCode);
+            }
+
+            Assert.Equal(
+                [HttpStatusCode.NotFound, HttpStatusCode.NotFound, HttpStatusCode.NotFound, HttpStatusCode.TooManyRequests, HttpStatusCode.TooManyRequests],
+                statuses);
+        }
+
+        [Fact]
         public async Task The_rate_limited_response_is_problem_details_with_the_rate_limit_code()
         {
             var id = await CreatePostingAsync("Apply limited problem posting", publish: true);
