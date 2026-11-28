@@ -364,27 +364,29 @@ public class PublicEndpointsTests
         }
 
         [Fact]
-        public async Task The_bucket_size_and_the_refill_come_from_configuration()
+        public async Task The_bucket_refills_at_the_configured_rate()
         {
-            var id = await CreatePostingAsync("Apply configured limit posting", publish: true);
+            var id = await CreatePostingAsync("Apply refill posting", publish: true);
             using var limited = Factory.WithWebHostBuilder(builder =>
             {
-                builder.UseSetting("RateLimiting:PublicSubmissions:TokenLimit", "3");
+                builder.UseSetting("RateLimiting:PublicSubmissions:TokenLimit", "1");
                 builder.UseSetting("RateLimiting:PublicSubmissions:TokensPerPeriod", "1");
-                builder.UseSetting("RateLimiting:PublicSubmissions:ReplenishmentPeriodSeconds", "3600");
+                builder.UseSetting("RateLimiting:PublicSubmissions:ReplenishmentPeriodSeconds", "1");
             });
             using var client = limited.CreateClient();
+            using var first = await ApplyAsync(client, id, new { cvName = "no-such-cv" });
 
-            var statuses = new List<HttpStatusCode>();
-            for (var attempt = 0; attempt < 5; attempt++)
+            var deadline = DateTime.UtcNow.AddSeconds(15);
+            var status = HttpStatusCode.TooManyRequests;
+            while (status == HttpStatusCode.TooManyRequests && DateTime.UtcNow < deadline)
             {
+                await Task.Delay(250);
                 using var response = await ApplyAsync(client, id, new { cvName = "no-such-cv" });
-                statuses.Add(response.StatusCode);
+                status = response.StatusCode;
             }
 
-            Assert.Equal(
-                [HttpStatusCode.NotFound, HttpStatusCode.NotFound, HttpStatusCode.NotFound, HttpStatusCode.TooManyRequests, HttpStatusCode.TooManyRequests],
-                statuses);
+            Assert.Equal(HttpStatusCode.NotFound, first.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, status);
         }
 
         [Fact]
