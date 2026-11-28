@@ -10,12 +10,18 @@ namespace ClippyJobs.Core.Infrastructure.Agent;
 
 public class HttpAgentClient(
     HttpClient http,
+    IHttpClientFactory clients,
     IOptions<AgentServiceOptions> options,
     ICorrelationIdAccessor correlation,
     ILogger<HttpAgentClient> logger) : IAgentClient
 {
     public const string ServiceKeyHeader = "X-Service-Key";
     public const string CorrelationHeader = "X-Correlation-Id";
+
+    /// <summary>The named client of the health check: a short time-out and no resilience handler, so a stopped agent answers fast (arc42 5.2.3).</summary>
+    public const string StatusClientName = "AgentStatus";
+
+    public static readonly TimeSpan StatusTimeout = TimeSpan.FromSeconds(2);
 
     public async Task StartRunAsync(Guid runId, ScreeningMode mode, string canaryToken, AgentRunLimits limits, CancellationToken cancellationToken)
     {
@@ -64,6 +70,33 @@ public class HttpAgentClient(
 
             logger.LogError("The agent service refused run {RunId} with status {StatusCode}", runId, (int)response.StatusCode);
             throw new AgentUnavailableException($"The agent service answered with status {(int)response.StatusCode}.");
+        }
+    }
+
+    public async Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken)
+    {
+        using var client = clients.CreateClient(StatusClientName);
+        if (client.BaseAddress is null || string.IsNullOrWhiteSpace(options.Value.ApiKey))
+        {
+            return AgentStatus.NotConfigured;
+        }
+
+        // GET /health is anonymous on the internal network, so neither the service key nor a token is sent.
+        try
+        {
+            using var response = await client.GetAsync("health", cancellationToken);
+            var status = AgentHealth.StatusOf(response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken));
+            if (status == AgentStatus.Unreachable)
+            {
+                logger.LogWarning("The agent service health check gave an unexpected answer with status {StatusCode}", (int)response.StatusCode);
+            }
+
+            return status;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("The agent service health check failed: {Reason}", exception.GetType().Name);
+            return AgentStatus.Unreachable;
         }
     }
 }

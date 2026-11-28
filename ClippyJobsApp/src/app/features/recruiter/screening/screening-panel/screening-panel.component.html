@@ -31,9 +31,23 @@
             </p>
           }
         </div>
-        <button type="submit" class="button" [disabled]="busy()">
-          {{ (busy() ? 'screening.panel.starting' : 'screening.panel.start') | transloco }}
-        </button>
+        <div class="start">
+          <button
+            type="submit"
+            class="button"
+            [disabled]="busy() || agentBlocked()"
+            [attr.aria-describedby]="agentStatus() ? 'screening-agent-status' : null"
+          >
+            {{ (busy() ? 'screening.panel.starting' : 'screening.panel.start') | transloco }}
+          </button>
+          @if (agentStatus(); as status) {
+            <app-agent-status-chip
+              id="screening-agent-status"
+              [status]="status"
+              [explain]="agentBlocked()"
+            />
+          }
+        </div>
       </form>
     }
   } @else if (loadFailed()) {

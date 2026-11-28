@@ -23,6 +23,9 @@ public static class ScreeningEndpoints
         group.MapGet("/screening-runs/{runId:guid}", async (Guid runId, ScreeningRunQueryService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetAsync(runId, cancellationToken)));
 
+        group.MapGet("/agent-status", async (AgentStatusService service, CancellationToken cancellationToken) =>
+            TypedResults.Ok(await service.GetAsync(cancellationToken)));
+
         return app;
     }
 }

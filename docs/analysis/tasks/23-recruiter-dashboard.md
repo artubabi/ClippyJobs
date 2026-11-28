@@ -46,11 +46,11 @@ The landing page of the recruiter panel (`/recruiter`) shows the most important 
 9. 5.2 (new endpoint and the agent status relay), 5.5 (dashboard and the chip on the screening panel), 7.2 (the API calls `agent:8080/health`), 03 context if the API → agent interface list needs the new call, the task 05 line about the placeholder, the baseline table and the [demo](../../demo.md) (start the demo on the dashboard).
 
 ## Acceptance Criteria
-- [ ] `/recruiter` shows the attention list, pipeline counts, recent runs, today's budget, the latest audit result and the agent status.
-- [ ] Without `ANTHROPIC_API_KEY` the dashboard says that screening is unavailable and why, and the screening panel disables Start with the same reason.
-- [ ] A stopped agent shows `unreachable` within about two seconds and never makes the dashboard fail.
-- [ ] No personal data, key or CV content is returned by the endpoint.
-- [ ] The placeholder is gone and arc42 describes the page.
+- [x] `/recruiter` shows the attention list, pipeline counts, recent runs, today's budget, the latest audit result and the agent status.
+- [x] Without `ANTHROPIC_API_KEY` the dashboard says that screening is unavailable and why, and the screening panel disables Start with the same reason.
+- [x] A stopped agent shows `unreachable` within about two seconds and never makes the dashboard fail.
+- [x] No personal data, key or CV content is returned by the endpoint.
+- [x] The placeholder is gone and arc42 describes the page.
 
 ## Tests
 - Integration: the endpoint with empty data and with data in every block, daily budget equal to the screening rule, agent status for the three cases (fake agent that answers ready, unconfigured and refuses connections or times out), `403` for an agent token and `401` without a token.

@@ -30,7 +30,9 @@ describe('JobPostingEditorComponent', () => {
 
   afterEach(() => {
     // The screening panel of a published posting loads its own data. Its tests are elsewhere.
-    controller.match((request) => request.url.includes('/screening-'));
+    controller.match(
+      (request) => request.url.includes('/screening-') || request.url === '/api/agent-status',
+    );
     controller.verify();
   });
 

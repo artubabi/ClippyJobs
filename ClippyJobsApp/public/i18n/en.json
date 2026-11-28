@@ -61,12 +61,75 @@
     "title": "Recruiter panel",
     "nav": {
       "label": "Recruiter navigation",
+      "dashboard": "Dashboard",
       "jobPostings": "Job postings",
       "pipeline": "Pipeline",
       "screening": "Screening",
       "fairnessAudits": "Fairness audits"
     },
     "signOut": "Sign out"
+  },
+  "agentStatus": {
+    "status": {
+      "Ready": "Agent ready",
+      "NotConfigured": "Agent not configured",
+      "Unreachable": "Agent unreachable"
+    },
+    "explanation": {
+      "Ready": "The agent accepts screening runs.",
+      "NotConfigured": "Screening is unavailable: the agent has no model key or service key and refuses every run. Set ANTHROPIC_API_KEY and AGENT_SERVICE_API_KEY in .env as described in the README section “What needs an Anthropic API key”.",
+      "Unreachable": "Screening is unavailable: the agent does not answer. Its container is not running or cannot be reached."
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "updated": "Updated at {{time}}",
+    "refreshFailed": "Could not refresh. Showing the data from {{time}}, the next try follows automatically.",
+    "loadFailed": "The dashboard could not be loaded.",
+    "retry": "Try again",
+    "loading": "Loading the dashboard…",
+    "attention": {
+      "title": "Needs your attention",
+      "empty": "Nothing needs your attention right now.",
+      "proposal": "candidates proposed for the shortlist wait for your decision",
+      "stopped": "Screening run stopped on {{date}}, its assessments may be partial",
+      "awaiting": "applications wait for screening",
+      "reviewShortlist": "Review shortlist",
+      "openRun": "Open run",
+      "openPipeline": "Open pipeline",
+      "startScreening": "Start screening"
+    },
+    "pipeline": {
+      "title": "Pipeline",
+      "posting": "Posting",
+      "total": "Total",
+      "empty": "No published or closed postings yet."
+    },
+    "runs": {
+      "title": "Recent screening runs",
+      "empty": "No screening runs yet.",
+      "screeningPage": "Go to screening",
+      "assessed": "{{done}} of {{total}} assessed"
+    },
+    "agent": {
+      "title": "Screening agent"
+    },
+    "budget": {
+      "title": "Today's budget",
+      "used": "{{spent}} of {{limit}} USD used today (UTC)",
+      "room": "Enough left for another run, which reserves up to {{run}} USD.",
+      "noRoom": "Not enough left for another run, which reserves up to {{run}} USD. New runs are refused until the next UTC day."
+    },
+    "fairness": {
+      "title": "Latest fairness audit",
+      "empty": "No audit yet.",
+      "started": "Started {{date}}",
+      "all": "All audits"
+    },
+    "postings": {
+      "title": "Job postings",
+      "manage": "Manage postings"
+    }
   },
   "login": {
     "title": "Sign in",
@@ -82,10 +145,6 @@
     "title": "Page not found",
     "message": "This address doesn't lead to a page. Check the link and try again.",
     "backToCareers": "Back to open positions"
-  },
-  "placeholders": {
-    "dashboard": "Postings, candidates and screening results will come together here.",
-    "jobPostings": "Write, edit and publish job postings."
   },
   "notifications": {
     "label": "Notifications"

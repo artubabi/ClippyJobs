@@ -255,6 +255,7 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
             scope.ServiceProvider.GetRequiredService<IApplicationRepository>(),
             scope.ServiceProvider.GetRequiredService<IJobPostingRepository>(),
             factory.Agent,
+            new DailyBudgetService(scope.ServiceProvider.GetRequiredService<IScreeningRunRepository>(), scope.ServiceProvider.GetRequiredService<IClock>(), Options.Create(options)),
             scope.ServiceProvider.GetRequiredService<IUnitOfWork>(),
             scope.ServiceProvider.GetRequiredService<IClock>(),
             Options.Create(options));

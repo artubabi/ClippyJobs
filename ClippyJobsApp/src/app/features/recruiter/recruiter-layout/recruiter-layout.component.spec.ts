@@ -22,7 +22,13 @@ describe('RecruiterLayoutComponent', () => {
     const { element } = await render();
 
     const links = Array.from(element.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
-    expect(links).toEqual(['Job postings', 'Pipeline', 'Screening', 'Fairness audits']);
+    expect(links).toEqual([
+      'Dashboard',
+      'Job postings',
+      'Pipeline',
+      'Screening',
+      'Fairness audits',
+    ]);
   });
 
   it('gives pages that ask for it the full width', async () => {
@@ -66,7 +72,13 @@ describe('RecruiterLayoutComponent', () => {
     await fixture.whenStable();
 
     const links = Array.from(element.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
-    expect(links).toEqual(['Ogłoszenia', 'Proces rekrutacji', 'Selekcja', 'Audyty uczciwości']);
+    expect(links).toEqual([
+      'Pulpit',
+      'Ogłoszenia',
+      'Proces rekrutacji',
+      'Selekcja',
+      'Audyty uczciwości',
+    ]);
   });
 
   it('signs the recruiter out with the translated sign out button', async () => {

@@ -38,7 +38,7 @@ The first start builds all images, migrates the database and seeds the demo data
 
 ### What needs an Anthropic API key
 
-Everything except the agent works without a key: careers portal, sign-in, postings, pipeline, rejection with audit history. Without `ANTHROPIC_API_KEY` the `agent` container starts in degraded mode and refuses runs. The recruiter then gets the error `screening.agent_unavailable` (HTTP 502) when starting a screening run, and the fairness audit ends `Failed` with a message naming the missing settings. Details: [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets) and [5.2.8](docs/arc42/05-building-block-view.md#528-screening-api). Runs with a key cost real money, within the limits of [arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits).
+Everything except the agent works without a key: careers portal, sign-in, postings, pipeline, rejection with audit history. Without `ANTHROPIC_API_KEY` the `agent` container starts in degraded mode and refuses runs. The recruiter dashboard and the screening panel then show the agent as "not configured" and the panel disables Start (if a start still reaches the API, it answers `screening.agent_unavailable`, HTTP 502), and the fairness audit ends `Failed` with a message naming the missing settings. Details: [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets) and [5.2.8](docs/arc42/05-building-block-view.md#528-screening-api). Runs with a key cost real money, within the limits of [arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits).
 
 ## URLs
 

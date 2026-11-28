@@ -40,6 +40,7 @@ app.MapPipeline();
 app.MapScreening();
 app.MapShortlist();
 app.MapFairness();
+app.MapDashboard();
 app.MapPublicEndpoints();
 app.MapAgentEndpoints();
 

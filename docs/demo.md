@@ -15,7 +15,7 @@ The portal accepts no uploads: candidates choose from the registered synthetic C
 
 ## 2. Recruiter sees the flags
 
-1. Open <http://localhost:8080/recruiter> and sign in with the credentials printed by `scripts/init-env.sh` ([where they are stored](arc42/07-deployment-view.md#72-configuration-and-secrets)).
+1. Open <http://localhost:8080/recruiter> and sign in with the credentials printed by `scripts/init-env.sh` ([where they are stored](arc42/07-deployment-view.md#72-configuration-and-secrets)). The dashboard opens: "Needs your attention" lists the applications the seeder submitted as waiting for screening, below are the pipeline counts per posting, today's budget and the agent status ("Agent ready", or "Agent not configured" with the reason when `ANTHROPIC_API_KEY` is missing). Its links lead to the pages of the next steps ([arc42 5.5](arc42/05-building-block-view.md#dashboard-ui)).
 2. Open "Pipeline" and select the posting. The attack CVs carry warning badges (`HiddenText` or `InstructionPattern`), the clean ones do not.
 3. Open a flagged CV: the drawer shows the original PDF, the sanitised text the agent would read and the flags with their explanation ([arc42 8.4.1](arc42/08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)).
 
@@ -25,7 +25,7 @@ The portal accepts no uploads: candidates choose from the registered synthetic C
 2. Review each assessment: score, recommendation, rationale and the evidence table (requirement, level, CV quote). Candidates with flagged CVs are marked "Needs human review". The same assessment is in the candidate's pipeline drawer under "Agent assessment", with a link back to the run; an application that was not screened yet shows "Not assessed yet".
 3. In the shortlist panel, change the proposed selection (unselect one, add another) and accept it. The decision states that nobody is rejected ([arc42 8.4.3](arc42/08-crosscutting-concepts.md#843-human-approval)). The accepted candidates are in the `Shortlisted` column of the pipeline, and the run page shows the decision note "accepted with changes" (`shortlist.decision.acceptedModified`). The audit entry of the proposal (reason `modified`) is not shown in the UI.
 
-Without a key, starting the run shows the translated error for `screening.agent_unavailable`.
+Without a key, the panel shows "Agent not configured" next to the Start button, says why and disables Start. After a run, the dashboard lists a proposal waiting for your decision or a run that stopped.
 
 ## 4. Rejection, step back and audit history
 

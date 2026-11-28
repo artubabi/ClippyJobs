@@ -1,17 +1,6 @@
-import { Route, Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 import { recruiterGuard } from '../../core/auth/recruiter.guard';
 import { RecruiterLayoutComponent } from './recruiter-layout/recruiter-layout.component';
-
-function placeholderRoute(path: string, titleKey: string, descriptionKey: string): Route {
-  return {
-    path,
-    loadComponent: () =>
-      import('../../shared/placeholder-page/placeholder-page.component').then(
-        (m) => m.PlaceholderPageComponent,
-      ),
-    data: { titleKey, descriptionKey },
-  };
-}
 
 export const RECRUITER_ROUTES: Routes = [
   {
@@ -23,7 +12,13 @@ export const RECRUITER_ROUTES: Routes = [
     canMatch: [recruiterGuard],
     component: RecruiterLayoutComponent,
     children: [
-      placeholderRoute('', 'recruiter.title', 'placeholders.dashboard'),
+      {
+        path: '',
+        pathMatch: 'full',
+        data: { wide: true },
+        loadComponent: () =>
+          import('./dashboard/dashboard.component').then((m) => m.DashboardComponent),
+      },
       {
         path: 'job-postings',
         loadChildren: () =>

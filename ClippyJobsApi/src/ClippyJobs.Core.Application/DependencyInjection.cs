@@ -1,5 +1,6 @@
 using ClippyJobs.Core.Application.Applications;
 using ClippyJobs.Core.Application.Candidates;
+using ClippyJobs.Core.Application.Dashboard;
 using ClippyJobs.Core.Application.Fairness;
 using ClippyJobs.Core.Application.JobPostings;
 using ClippyJobs.Core.Application.Pipeline;
@@ -18,11 +19,14 @@ public static class DependencyInjection
         services.AddScoped<PublicJobBoardQueryService>();
         services.AddScoped<PipelineService>();
         services.AddScoped<AgentToolService>();
+        services.AddScoped<DailyBudgetService>();
+        services.AddScoped<AgentStatusService>();
         services.AddScoped<ScreeningRunService>();
         services.AddScoped<IStaleRunTimeouts>(serviceProvider => serviceProvider.GetRequiredService<ScreeningRunService>());
         services.AddScoped<ScreeningRunQueryService>();
         services.AddScoped<ShortlistReviewService>();
         services.AddScoped<FairnessAuditQueryService>();
+        services.AddScoped<DashboardQueryService>();
         return services;
     }
 }

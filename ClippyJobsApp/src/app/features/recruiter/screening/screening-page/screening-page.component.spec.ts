@@ -44,6 +44,7 @@ describe('ScreeningPageComponent', () => {
     expect(options).toEqual(['Backend (Published)', 'Frontend (Published)']);
     controller.expectOne('/api/job-postings/p-1/screening-eligible-count');
     controller.expectOne('/api/job-postings/p-1/screening-runs');
+    controller.expectOne('/api/agent-status');
   });
 
   it('preselects the posting from the query string', async () => {
@@ -52,6 +53,7 @@ describe('ScreeningPageComponent', () => {
 
     controller.expectOne('/api/job-postings/p-2/screening-eligible-count');
     controller.expectOne('/api/job-postings/p-2/screening-runs');
+    controller.expectOne('/api/agent-status');
   });
 
   it('explains when there is no posting to screen', async () => {

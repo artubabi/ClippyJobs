@@ -61,12 +61,75 @@
     "title": "Panel rekrutera",
     "nav": {
       "label": "Nawigacja rekrutera",
+      "dashboard": "Pulpit",
       "jobPostings": "Ogłoszenia",
       "pipeline": "Proces rekrutacji",
       "screening": "Selekcja",
       "fairnessAudits": "Audyty uczciwości"
     },
     "signOut": "Wyloguj się"
+  },
+  "agentStatus": {
+    "status": {
+      "Ready": "Agent gotowy",
+      "NotConfigured": "Agent nieskonfigurowany",
+      "Unreachable": "Agent nieosiągalny"
+    },
+    "explanation": {
+      "Ready": "Agent przyjmuje selekcje.",
+      "NotConfigured": "Selekcja jest niedostępna: agent nie ma klucza modelu lub klucza usługi i odrzuca każdą selekcję. Ustaw ANTHROPIC_API_KEY i AGENT_SERVICE_API_KEY w pliku .env zgodnie z sekcją README „What needs an Anthropic API key”.",
+      "Unreachable": "Selekcja jest niedostępna: agent nie odpowiada. Jego kontener nie działa lub jest nieosiągalny."
+    }
+  },
+  "dashboard": {
+    "title": "Pulpit",
+    "updated": "Zaktualizowano o {{time}}",
+    "refreshFailed": "Nie udało się odświeżyć. Widoczne są dane z {{time}}, kolejna próba nastąpi automatycznie.",
+    "loadFailed": "Nie udało się wczytać pulpitu.",
+    "retry": "Spróbuj ponownie",
+    "loading": "Wczytywanie pulpitu…",
+    "attention": {
+      "title": "Wymaga Twojej uwagi",
+      "empty": "Nic nie wymaga teraz Twojej uwagi.",
+      "proposal": "kandydatów proponowanych do krótkiej listy czeka na Twoją decyzję",
+      "stopped": "Selekcja zatrzymana {{date}}, jej oceny mogą być niepełne",
+      "awaiting": "aplikacji czeka na selekcję",
+      "reviewShortlist": "Przejrzyj krótką listę",
+      "openRun": "Otwórz selekcję",
+      "openPipeline": "Otwórz proces rekrutacji",
+      "startScreening": "Rozpocznij selekcję"
+    },
+    "pipeline": {
+      "title": "Proces rekrutacji",
+      "posting": "Ogłoszenie",
+      "total": "Razem",
+      "empty": "Brak opublikowanych lub zamkniętych ogłoszeń."
+    },
+    "runs": {
+      "title": "Ostatnie selekcje",
+      "empty": "Nie przeprowadzono jeszcze żadnej selekcji.",
+      "screeningPage": "Przejdź do selekcji",
+      "assessed": "Ocenione: {{done}} z {{total}}"
+    },
+    "agent": {
+      "title": "Agent selekcji"
+    },
+    "budget": {
+      "title": "Dzisiejszy budżet",
+      "used": "Wykorzystano dziś {{spent}} z {{limit}} USD (UTC)",
+      "room": "Wystarczy na kolejną selekcję, która rezerwuje do {{run}} USD.",
+      "noRoom": "Nie wystarczy na kolejną selekcję, która rezerwuje do {{run}} USD. Nowe selekcje są odrzucane do następnego dnia (UTC)."
+    },
+    "fairness": {
+      "title": "Ostatni audyt uczciwości",
+      "empty": "Nie ma jeszcze audytu.",
+      "started": "Rozpoczęty {{date}}",
+      "all": "Wszystkie audyty"
+    },
+    "postings": {
+      "title": "Ogłoszenia",
+      "manage": "Zarządzaj ogłoszeniami"
+    }
   },
   "login": {
     "title": "Zaloguj się",
@@ -82,10 +145,6 @@
     "title": "Nie znaleziono strony",
     "message": "Ten adres nie prowadzi do żadnej strony. Sprawdź link i spróbuj ponownie.",
     "backToCareers": "Wróć do otwartych stanowisk"
-  },
-  "placeholders": {
-    "dashboard": "Ogłoszenia, kandydaci i wyniki selekcji będą dostępne w jednym miejscu.",
-    "jobPostings": "Twórz, edytuj i publikuj ogłoszenia o pracę."
   },
   "notifications": {
     "label": "Powiadomienia"

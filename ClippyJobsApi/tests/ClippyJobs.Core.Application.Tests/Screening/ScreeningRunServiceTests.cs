@@ -121,6 +121,8 @@ public class ScreeningRunServiceTests
             Started.Add((runId, mode, canaryToken, limits));
             return Task.CompletedTask;
         }
+
+        public Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private readonly FakeClock _clock = new();
@@ -138,7 +140,7 @@ public class ScreeningRunServiceTests
         _posting = JobPosting.Create("Backend developer", "Build the API.", _clock);
         _posting.AddRequirement("C# and .NET", RequirementKind.Mandatory, 5);
         _posting.Publish(_clock);
-        _service = new ScreeningRunService(_runs, _applications, new FakePostings(_posting), _agent, _unitOfWork, _clock, Options.Create(_options));
+        _service = new ScreeningRunService(_runs, _applications, new FakePostings(_posting), _agent, new DailyBudgetService(_runs, _clock, Options.Create(_options)), _unitOfWork, _clock, Options.Create(_options));
     }
 
     private JobApplication AddApplication(string cvName, int minutesAgo, ApplicationPurpose purpose = ApplicationPurpose.Recruitment, bool assessed = false)
