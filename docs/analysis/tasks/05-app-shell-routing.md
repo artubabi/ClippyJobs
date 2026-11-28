@@ -26,7 +26,7 @@ The Angular app has two shells, a public careers area and a recruiter area. It h
 2. Routes (`app.routes.ts`):
    - `''` → redirect to `careers`,
    - `careers` → `PublicLayoutComponent` with lazy child routes (placeholder page),
-   - `recruiter` → `RecruiterLayoutComponent` with lazy child routes (placeholder dashboard and one placeholder page per navigation entry, so the side navigation has no dead links), guarded in task 06,
+   - `recruiter` → `RecruiterLayoutComponent` with lazy child routes (placeholder dashboard and one placeholder page per navigation entry, so the side navigation has no dead links; the pages and the placeholder component were replaced later, the dashboard by [task 23](23-recruiter-dashboard.md)), guarded in task 06,
    - `**` → not-found page.
 3. **Translations** with Transloco (`@jsverse/transloco`, MIT):
    - `public/i18n/en.json` and `public/i18n/pl.json`. Every visible text is a key, with no hard-coded UI strings in templates.

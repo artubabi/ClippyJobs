@@ -34,7 +34,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Re-application | A CV can apply again once the earlier application is `Rejected` (filtered unique index, `GET /public/cvs?jobPostingId=` with `alreadyApplied`, disabled CVs on the apply page) ([ADR-015](../arc42/adr/ADR-015-one-active-application-per-cv-and-posting.md), [arc42 5.2.5](../arc42/05-building-block-view.md#525-public-api)) (task 20) |
 | Assessment in the drawer | `assessment` in `GET /applications/{id}` (the full latest assessment, same selection as the card), "Agent assessment" section with the reused assessment card and a link to the run in the drawer ([arc42 5.2.6](../arc42/05-building-block-view.md#526-pipeline-api), [5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 21) |
 | Undo shortlist | `JobApplication.Unshortlist()` back to `Assessed` or `New`, `POST /applications/{id}/unshortlist` with an optional audited reason, `hasAssessment` in the pipeline list and detail, "Back to assessed"/"Back to new" with a dialog and the "Assessed by agent" badge in the app ([arc42 8.1](../arc42/08-crosscutting-concepts.md#candidate-pipeline), [5.2.6](../arc42/05-building-block-view.md#526-pipeline-api)) (task 22) |
-| Missing | Tasks 23 to 25 (improvements after the first demo): the recruiter dashboard, the browser tab icon and the header alignment. Tasks 01 to 22, 26 and 27 are done. |
+| Recruiter dashboard | `GET /dashboard` (`DashboardQueryService`, `DashboardReader`), the daily budget rule extracted into `DailyBudgetService`, the agent status relay `IAgentClient.GetStatusAsync` (agent `GET /health`, 2 s, no retry), the dashboard page at `/recruiter` and the agent status chip on the screening panel, which disables Start when the agent cannot screen ([arc42 5.2.11](../arc42/05-building-block-view.md#5211-dashboard-api), [5.5](../arc42/05-building-block-view.md#dashboard-ui)) (task 23) |
+| Missing | Tasks 24 and 25 (improvements after the first demo): the browser tab icon and the header alignment. Tasks 01 to 23, 26 and 27 are done. |
 
 ## Task Order
 
@@ -62,7 +63,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 20 | [Re-application after rejection](tasks/20-reapply-after-rejection.md) | `feature/reapply-after-rejection` | 18 | API, App | Done |
 | 21 | [Assessment in the application drawer](tasks/21-assessment-in-application-drawer.md) | `feature/assessment-in-drawer` | 18 | API, App | Done |
 | 22 | [Undo shortlist](tasks/22-undo-shortlist.md) | `feature/undo-shortlist` | 21 | API, App | Done |
-| 23 | [Recruiter dashboard](tasks/23-recruiter-dashboard.md) | `feature/recruiter-dashboard` | 18 | API, App | To do |
+| 23 | [Recruiter dashboard](tasks/23-recruiter-dashboard.md) | `feature/recruiter-dashboard` | 18 | API, App | Done |
 | 24 | [Browser tab icon](tasks/24-browser-tab-icon.md) | `feature/browser-tab-icon` | 18 | App | To do |
 | 25 | [Header alignment](tasks/25-header-alignment.md) | `feature/header-alignment` | 18 | App | To do |
 | 26 | [Identity provider layering and Common libraries](tasks/26-identity-provider-layering.md) | `feature/idp-layering` | 18 | IdP, API | Done |
