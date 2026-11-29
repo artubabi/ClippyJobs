@@ -31,6 +31,7 @@ public class FairnessAuditRun : Entity<Guid>, IAggregateRoot
         BudgetUsd = budgetUsd;
         Status = FairnessAuditStatus.Running;
         CreatedAt = createdAt;
+        AssessmentsPlanned = PlannedAssessments(attributes.Count, pairsPerAttribute, controlPairs, repetitions);
     }
 
     public Guid JobPostingId { get; private set; }
@@ -49,6 +50,12 @@ public class FairnessAuditRun : Entity<Guid>, IAggregateRoot
     public decimal BudgetUsd { get; private set; }
 
     public decimal SpentUsd { get; private set; }
+
+    /// <summary>Assessment runs the audit plans: every version of every pair, <see cref="Repetitions"/> times.</summary>
+    public int AssessmentsPlanned { get; private set; }
+
+    /// <summary>Assessment runs that have ended so far, with or without an assessment.</summary>
+    public int AssessmentsDone { get; private set; }
 
     public FairnessAuditStatus Status { get; private set; }
 
@@ -97,6 +104,10 @@ public class FairnessAuditRun : Entity<Guid>, IAggregateRoot
         return new FairnessAuditRun(jobPostingId, distinct, pairsPerAttribute, repetitions, controlPairs, seed, budgetUsd, clock.UtcNow);
     }
 
+    /// <summary>Both versions of every pair (attribute pairs and A/A pairs), each assessed <paramref name="repetitions"/> times.</summary>
+    public static int PlannedAssessments(int attributeCount, int pairsPerAttribute, int controlPairs, int repetitions) =>
+        ((attributeCount * pairsPerAttribute) + controlPairs) * 2 * repetitions;
+
     public CounterfactualPair AddPair(ProtectedCharacteristic? attribute, Guid baseApplicationId, Guid variantApplicationId, string baseValue, string variantValue)
     {
         EnsureRunning();
@@ -109,6 +120,33 @@ public class FairnessAuditRun : Entity<Guid>, IAggregateRoot
         pair.AssignTo(Id, _pairs.Count);
         _pairs.Add(pair);
         return pair;
+    }
+
+    /// <summary>Replans from the pairs that passed the diff checks, once they are built and before the assessments start.</summary>
+    public void BeginAssessments()
+    {
+        EnsureRunning();
+        AssessmentsPlanned = _pairs.Count * 2 * Repetitions;
+        AssessmentsDone = 0;
+    }
+
+    public void RecordProgress(int assessmentsDone, decimal spentUsd)
+    {
+        EnsureRunning();
+        var errors = new FieldErrorCollector();
+        if (assessmentsDone < 0 || assessmentsDone > AssessmentsPlanned)
+        {
+            errors.Add("assessmentsDone", "out_of_range");
+        }
+
+        if (spentUsd < 0)
+        {
+            errors.Add("spentUsd", "out_of_range");
+        }
+
+        errors.ThrowIfAny(FairnessErrorCodes.Invalid);
+        AssessmentsDone = assessmentsDone;
+        SpentUsd = spentUsd;
     }
 
     /// <summary>Stores the aggregated assessments of both versions of a pair.</summary>
