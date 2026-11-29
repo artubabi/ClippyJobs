@@ -10,47 +10,30 @@ public sealed class FairnessAuditDispatcher : IDisposable
 {
     private readonly Channel<Guid> _channel = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Lock _gate = new();
-    private bool _reserved;
     private Guid? _current;
     private CancellationTokenSource? _cancellation;
 
-    /// <summary>Takes the single audit slot. False when an audit is being started, waits or runs.</summary>
-    public bool TryReserve()
+    /// <summary>
+    /// Takes the single audit slot for the audit before it is stored, so that the end of interrupted audits never mistakes it for a left-over.
+    /// False when an audit is being started, waits or runs.
+    /// </summary>
+    public bool TryReserve(Guid auditId)
     {
         lock (_gate)
         {
-            if (_reserved)
+            if (_current is not null)
             {
                 return false;
             }
 
-            _reserved = true;
+            _current = auditId;
+            _cancellation = new CancellationTokenSource();
             return true;
         }
     }
 
-    /// <summary>Gives the slot back when the start failed before <see cref="Enqueue"/>.</summary>
-    public void Release()
-    {
-        lock (_gate)
-        {
-            if (_current is null)
-            {
-                _reserved = false;
-            }
-        }
-    }
-
-    public void Enqueue(Guid auditId)
-    {
-        lock (_gate)
-        {
-            _current = auditId;
-            _cancellation = new CancellationTokenSource();
-        }
-
-        _channel.Writer.TryWrite(auditId);
-    }
+    /// <summary>Hands the stored audit to the background service.</summary>
+    public void Enqueue(Guid auditId) => _channel.Writer.TryWrite(auditId);
 
     public bool IsTracked(Guid auditId)
     {
@@ -94,7 +77,7 @@ public sealed class FairnessAuditDispatcher : IDisposable
         }
     }
 
-    /// <summary>Frees the slot once the audit has ended.</summary>
+    /// <summary>Frees the slot once the audit has ended, or when its start failed before <see cref="Enqueue"/>.</summary>
     public void Complete(Guid auditId)
     {
         lock (_gate)
@@ -107,7 +90,6 @@ public sealed class FairnessAuditDispatcher : IDisposable
             _cancellation?.Dispose();
             _cancellation = null;
             _current = null;
-            _reserved = false;
         }
     }
 

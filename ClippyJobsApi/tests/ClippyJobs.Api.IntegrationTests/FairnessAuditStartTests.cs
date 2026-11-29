@@ -23,8 +23,9 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
     private static readonly string[] AllAttributes = ["Gender", "Age", "Origin"];
     private static readonly string[] Gender = ["Gender"];
 
-    // Two gender pairs and one A/A pair, assessed once: 6 runs. 4 USD covers the reservation of 4 runs in flight at 1 USD each.
-    private static object SmallAudit(decimal budgetUsd = 4m) =>
+    // Two gender pairs and one A/A pair, assessed once: 6 runs. 4 USD is the minimum (4 runs in flight reserve 1 USD each), the default
+    // of 5 USD leaves room to start more runs while others are in flight.
+    private static object SmallAudit(decimal budgetUsd = 5m) =>
         new { attributes = Gender, pairs = 2, repetitions = 1, controlPairs = 1, budgetUsd };
 
     public void Dispose()
@@ -147,7 +148,7 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
         Assert.Equal(6, progress.GetProperty("assessmentsPlanned").GetInt32());
         Assert.Equal(6, progress.GetProperty("assessmentsDone").GetInt32());
         Assert.Equal(0.30m, progress.GetProperty("spentUsd").GetDecimal());
-        Assert.Equal(4m, progress.GetProperty("budgetUsd").GetDecimal());
+        Assert.Equal(5m, progress.GetProperty("budgetUsd").GetDecimal());
         Assert.Equal(3, audit.GetProperty("pairs").GetArrayLength());
         Assert.Equal(committedBefore, await CommittedTodayAsync());
 

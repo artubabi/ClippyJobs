@@ -20,8 +20,11 @@ public sealed class FairnessAuditServiceTests : IDisposable
     {
         public int SaveCount { get; private set; }
 
+        public Action? OnSave { get; set; }
+
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
+            OnSave?.Invoke();
             SaveCount++;
             return Task.FromResult(1);
         }
@@ -145,7 +148,7 @@ public sealed class FairnessAuditServiceTests : IDisposable
         Assert.Equal(FairnessErrorCodes.InvalidRequest, exception.Code);
         Assert.Equal(["budgetUsd", "pairs"], exception.Errors.Keys.Order());
         Assert.Empty(_audits.Runs);
-        Assert.True(_dispatcher.TryReserve());
+        Assert.True(_dispatcher.TryReserve(Guid.NewGuid()));
     }
 
     [Fact]
@@ -306,6 +309,17 @@ public sealed class FairnessAuditServiceTests : IDisposable
         Assert.Equal(0, run.Pairs.Single(candidate => candidate.Id == open.Id).BaseAssessments);
         Assert.Equal(1, Assert.Single(run.Results).Pairs);
         Assert.Equal(1, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Holds_the_slot_for_the_audit_before_it_is_stored()
+    {
+        Guid? trackedWhenSaved = null;
+        _unitOfWork.OnSave = () => trackedWhenSaved = _audits.Runs.Select(run => (Guid?)run.Id).SingleOrDefault(id => id is { } value && _dispatcher.IsTracked(value));
+
+        var id = await _service.StartAsync(_posting.Id, Request(), CancellationToken.None);
+
+        Assert.Equal(id, trackedWhenSaved);
     }
 
     [Fact]

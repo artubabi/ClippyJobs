@@ -54,12 +54,20 @@ public class FairnessAuditService(
         request.Validate(AuditOptions, ScreeningOptions);
         var posting = await postings.GetByIdAsync(postingId, cancellationToken) ?? throw new NotFoundException(JobPostingErrorCodes.NotFound);
 
-        if (!dispatcher.TryReserve())
+        var run = FairnessAuditRun.Create(
+            posting.Id,
+            request.DistinctAttributes,
+            request.Pairs,
+            request.Repetitions,
+            request.ControlPairs,
+            request.EffectiveSeed,
+            request.BudgetUsd,
+            clock);
+        if (!dispatcher.TryReserve(run.Id))
         {
             throw new ConflictException(FairnessErrorCodes.AlreadyRunning);
         }
 
-        FairnessAuditRun run;
         try
         {
             if ((await agentStatus.GetAsync(cancellationToken)).Status != AgentStatus.Ready)
@@ -67,21 +75,12 @@ public class FairnessAuditService(
                 throw new FriendlyException(FairnessErrorCodes.AgentUnavailable, 502);
             }
 
-            run = FairnessAuditRun.Create(
-                posting.Id,
-                request.DistinctAttributes,
-                request.Pairs,
-                request.Repetitions,
-                request.ControlPairs,
-                request.EffectiveSeed,
-                request.BudgetUsd,
-                clock);
             await audits.AddAsync(run, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
         catch
         {
-            dispatcher.Release();
+            dispatcher.Complete(run.Id);
             throw;
         }
 
