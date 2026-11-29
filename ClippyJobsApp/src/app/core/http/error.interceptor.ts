@@ -33,8 +33,20 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
       }
 
       return throwError(
-        () => new ApiError(error.status, problem.code, correlationId, problem.errors ?? {}),
+        () =>
+          new ApiError(
+            error.status,
+            problem.code,
+            correlationId,
+            problem.errors ?? {},
+            retryAfter(error),
+          ),
       );
     }),
   );
 };
+
+function retryAfter(error: HttpErrorResponse) {
+  const seconds = Number(error.headers?.get('Retry-After'));
+  return Number.isInteger(seconds) && seconds > 0 ? seconds : undefined;
+}

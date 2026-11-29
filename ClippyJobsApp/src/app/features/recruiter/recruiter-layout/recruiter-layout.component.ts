@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   ActivatedRouteSnapshot,
@@ -13,6 +13,8 @@ import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { BrandComponent } from '../../../shared/brand/brand.component';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
+import { AssistantChatService } from '../assistant/assistant-chat.service';
+import { AssistantPanelComponent } from '../assistant/assistant-panel/assistant-panel.component';
 
 function isWide(snapshot: ActivatedRouteSnapshot): boolean {
   return (
@@ -29,6 +31,7 @@ function isWide(snapshot: ActivatedRouteSnapshot): boolean {
     TranslocoPipe,
     BrandComponent,
     LanguageSwitcherComponent,
+    AssistantPanelComponent,
   ],
   templateUrl: './recruiter-layout.component.html',
   styleUrl: './recruiter-layout.component.scss',
@@ -36,6 +39,10 @@ function isWide(snapshot: ActivatedRouteSnapshot): boolean {
 export class RecruiterLayoutComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly assistantButton =
+    viewChild.required<ElementRef<HTMLButtonElement>>('assistantButton');
+
+  protected readonly assistant = inject(AssistantChatService);
 
   protected readonly wide = toSignal(
     this.router.events.pipe(
@@ -53,6 +60,16 @@ export class RecruiterLayoutComponent {
     { path: 'screening', labelKey: 'recruiter.nav.screening', exact: false },
     { path: 'fairness-audits', labelKey: 'recruiter.nav.fairnessAudits', exact: false },
   ];
+
+  protected toggleAssistant() {
+    this.assistant.open.update((open) => !open);
+  }
+
+  /** The focus returns to the button that opened the panel. */
+  protected closeAssistant() {
+    this.assistant.open.set(false);
+    this.assistantButton().nativeElement.focus();
+  }
 
   protected signOut() {
     this.auth.logout();

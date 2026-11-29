@@ -81,6 +81,58 @@
       "Unreachable": "Selekcja jest niedostępna: agent nie odpowiada. Jego kontener nie działa lub jest nieosiągalny."
     }
   },
+  "assistant": {
+    "open": "Asystent",
+    "title": "Asystent",
+    "close": "Zamknij asystenta",
+    "notice": "Asystent tylko doradza: czyta dane, które widzisz w tym panelu, i je wyjaśnia, a każda decyzja należy do Ciebie. Rozmowa jest przechowywana tylko w tej karcie przeglądarki i znika, gdy ją zamkniesz lub się wylogujesz.",
+    "conversationLabel": "Rozmowa z asystentem",
+    "you": "Twoje pytanie:",
+    "assistantSaid": "Odpowiedź asystenta:",
+    "noAnswer": "Asystent nie znalazł odpowiedzi, zanim się zatrzymał.",
+    "typing": "Szukam odpowiedzi…",
+    "sources": "Źródła",
+    "limit": {
+      "turns": "Asystent zatrzymał się na limicie kroków dla jednego pytania, więc ta odpowiedź może być niepełna. Zadaj węższe pytanie.",
+      "budget": "Asystent zatrzymał się na limicie kosztu dla jednego pytania, więc ta odpowiedź może być niepełna. Zadaj węższe pytanie.",
+      "timeout": "Asystent zatrzymał się na limicie czasu dla jednego pytania, więc ta odpowiedź może być niepełna. Zadaj węższe pytanie."
+    },
+    "examples": {
+      "title": "Przykładowe pytania",
+      "areas": {
+        "system": "Jak działa system",
+        "overview": "Przegląd",
+        "application": "Aplikacje",
+        "runs": "Przebiegi selekcji",
+        "fairness": "Audyty uczciwości",
+        "troubleshooting": "Rozwiązywanie problemów"
+      },
+      "questions": {
+        "assessed": "Co oznacza etap „Ocenione”?",
+        "reject": "Co się dzieje, gdy odrzucam aplikację?",
+        "waiting": "Ile aplikacji czeka na selekcję?",
+        "attention": "Co wymaga dziś mojej uwagi?",
+        "score": "Które aplikacje wymagają przeglądu przez człowieka i dlaczego?",
+        "history": "Kto przeniósł aplikacje na krótką listę i dlaczego?",
+        "lastRun": "Co się stało w ostatnim przebiegu selekcji?",
+        "budget": "Ile zostało z dzisiejszego budżetu selekcji?",
+        "latestAudit": "Co wykazał ostatni audyt uczciwości?",
+        "testPower": "Co oznacza „niewystarczająca moc testu”?",
+        "startDisabled": "Dlaczego przycisk Start selekcji jest nieaktywny?",
+        "tooMany": "Skąd błąd 429?"
+      }
+    },
+    "questionLabel": "Twoje pytanie",
+    "questionHint": "Enter wysyła pytanie, Shift+Enter zaczyna nowy wiersz.",
+    "ask": "Zapytaj",
+    "newConversation": "Nowa rozmowa",
+    "agentStatusLink": "Zobacz status agenta na pulpicie",
+    "errors": {
+      "rateLimited": "Zadajesz wiele pytań w krótkim czasie. Odczekaj chwilę i zapytaj ponownie.",
+      "rateLimitedFor": "Zadajesz wiele pytań w krótkim czasie. Zapytaj ponownie za {{seconds}} s.",
+      "unexpected": "Asystent nie mógł odpowiedzieć. Spróbuj ponownie."
+    }
+  },
   "dashboard": {
     "title": "Pulpit",
     "updated": "Zaktualizowano o {{time}}",
@@ -231,6 +283,13 @@
       "already_running": "Trwa inny audyt sprawiedliwości. Uruchom nowy, gdy tamten się zakończy.",
       "agent_unavailable": "Agent nie jest gotowy, więc audytu nie można uruchomić. Sprawdź status agenta na pulpicie.",
       "not_running": "Ten audyt sprawiedliwości już nie trwa."
+    },
+    "assistant": {
+      "invalid_request": "Nie można wysłać pytania: jest puste lub za długie albo rozmowa jest za długa. Zacznij nową rozmowę.",
+      "agent_unavailable": "Asystent jest niedostępny, bo agent nie może teraz pracować.",
+      "tools_unavailable": "Asystent nie może teraz odczytać bieżących danych: serwer MCP nie odpowiada. Spróbuj później.",
+      "answer_withheld": "Odpowiedź została wstrzymana, bo zawierała poufne dane. Zapytaj innymi słowami.",
+      "timeout": "Asystent odpowiadał zbyt długo. Zadaj węższe pytanie."
     }
   },
   "jobPostings": {

@@ -1,0 +1,133 @@
+<section
+  class="panel"
+  id="assistant-panel"
+  aria-labelledby="assistant-title"
+  [class.is-empty]="chat.empty()"
+>
+  <header class="head">
+    <h2 id="assistant-title">{{ 'assistant.title' | transloco }}</h2>
+    <button
+      type="button"
+      class="close"
+      (click)="close()"
+      [attr.aria-label]="'assistant.close' | transloco"
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M4 4l8 8M12 4l-8 8" />
+      </svg>
+    </button>
+  </header>
+  <p class="notice">{{ 'assistant.notice' | transloco }}</p>
+
+  <div
+    #conversation
+    class="conversation"
+    role="log"
+    aria-live="polite"
+    [attr.aria-label]="'assistant.conversationLabel' | transloco"
+  >
+    @for (entry of chat.entries(); track entry.id) {
+      @if (entry.role === 'user') {
+        <div class="question">
+          <span class="visually-hidden">{{ 'assistant.you' | transloco }}</span>
+          <p>{{ entry.content }}</p>
+        </div>
+      } @else {
+        <div class="answer">
+          <span class="visually-hidden">{{ 'assistant.assistantSaid' | transloco }}</span>
+          @if (entry.content) {
+            <p class="answer-text">{{ entry.content }}</p>
+          } @else {
+            <p class="answer-text muted">{{ 'assistant.noAnswer' | transloco }}</p>
+          }
+          @if (entry.limit) {
+            <p class="limit">{{ 'assistant.limit.' + entry.limit | transloco }}</p>
+          }
+          @if (entry.sources.length > 0) {
+            <h3 class="sources-title">{{ 'assistant.sources' | transloco }}</h3>
+            <ul class="sources">
+              @for (source of entry.sources; track source.kind + source.target) {
+                <li [class]="source.kind">
+                  @if (source.kind === 'page') {
+                    <a [routerLink]="urlOf(source)" (click)="followed()">{{ source.label }}</a>
+                  } @else {
+                    <cite>{{ source.label }}</cite>
+                    <span class="path">{{ source.target }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  @if (chat.pending()) {
+    <p class="typing" role="status">
+      <span class="sweep">{{ 'assistant.typing' | transloco }}</span>
+    </p>
+  }
+  @if (chat.error(); as error) {
+    <p class="error" role="alert">
+      {{ error.key | transloco: error.params }}
+      @if (error.showAgentStatus) {
+        <a routerLink="/recruiter" (click)="followed()">{{
+          'assistant.agentStatusLink' | transloco
+        }}</a>
+      }
+    </p>
+  }
+
+  <details class="examples" [open]="chat.empty()">
+    <summary>{{ 'assistant.examples.title' | transloco }}</summary>
+    @for (group of examples; track group.area) {
+      <div class="example-group">
+        <h3>{{ 'assistant.examples.areas.' + group.area | transloco }}</h3>
+        <ul>
+          @for (question of group.questions; track question) {
+            <li>
+              <button
+                type="button"
+                class="example"
+                [disabled]="chat.pending()"
+                (click)="askExample(question)"
+              >
+                {{ 'assistant.examples.questions.' + question | transloco }}
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  </details>
+
+  <form class="ask" (submit)="send($event)" novalidate>
+    <label for="assistant-question">{{ 'assistant.questionLabel' | transloco }}</label>
+    <textarea
+      #questionField
+      id="assistant-question"
+      rows="3"
+      aria-describedby="assistant-question-hint"
+      [value]="draft()"
+      [attr.maxlength]="maxLength"
+      [disabled]="chat.pending()"
+      (input)="onInput($event)"
+      (keydown.enter)="onEnter($event)"
+    ></textarea>
+    <p class="hint" id="assistant-question-hint">{{ 'assistant.questionHint' | transloco }}</p>
+    <div class="buttons">
+      <button
+        type="button"
+        class="button secondary"
+        [disabled]="chat.empty() || chat.pending()"
+        (click)="chat.clear()"
+      >
+        {{ 'assistant.newConversation' | transloco }}
+      </button>
+      <button type="submit" class="button" [disabled]="chat.pending() || !draft().trim()">
+        {{ 'assistant.ask' | transloco }}
+      </button>
+    </div>
+  </form>
+</section>

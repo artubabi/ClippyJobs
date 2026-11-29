@@ -81,6 +81,58 @@
       "Unreachable": "Screening is unavailable: the agent does not answer. Its container is not running or cannot be reached."
     }
   },
+  "assistant": {
+    "open": "Assistant",
+    "title": "Assistant",
+    "close": "Close the assistant",
+    "notice": "The assistant only advises: it reads the data you can see in this panel and explains it, and every decision stays yours. The conversation is kept only in this browser tab and is gone when you close the tab or sign out.",
+    "conversationLabel": "Conversation with the assistant",
+    "you": "You asked:",
+    "assistantSaid": "The assistant answered:",
+    "noAnswer": "The assistant found no answer before it stopped.",
+    "typing": "Looking it up…",
+    "sources": "Sources",
+    "limit": {
+      "turns": "The assistant stopped at its step limit for one question, so this answer may be incomplete. Ask a narrower question.",
+      "budget": "The assistant stopped at its cost limit for one question, so this answer may be incomplete. Ask a narrower question.",
+      "timeout": "The assistant stopped at its time limit for one question, so this answer may be incomplete. Ask a narrower question."
+    },
+    "examples": {
+      "title": "Example questions",
+      "areas": {
+        "system": "How the system works",
+        "overview": "Overview",
+        "application": "Applications",
+        "runs": "Screening runs",
+        "fairness": "Fairness audits",
+        "troubleshooting": "Troubleshooting"
+      },
+      "questions": {
+        "assessed": "What does the stage Assessed mean?",
+        "reject": "What happens when I reject an application?",
+        "waiting": "How many applications wait for screening?",
+        "attention": "What needs my attention today?",
+        "score": "Which applications need a human review, and why?",
+        "history": "Who moved applications to the shortlist, and why?",
+        "lastRun": "What happened in the last screening run?",
+        "budget": "How much of today's screening budget is left?",
+        "latestAudit": "What did the latest fairness audit find?",
+        "testPower": "What does “insufficient test power” mean?",
+        "startDisabled": "Why is the Start button of screening disabled?",
+        "tooMany": "Why did I get a 429 error?"
+      }
+    },
+    "questionLabel": "Your question",
+    "questionHint": "Enter sends the question, Shift+Enter starts a new line.",
+    "ask": "Ask",
+    "newConversation": "New conversation",
+    "agentStatusLink": "See the agent status on the dashboard",
+    "errors": {
+      "rateLimited": "You have asked many questions in a short time. Wait a moment, then ask again.",
+      "rateLimitedFor": "You have asked many questions in a short time. Ask again in {{seconds}} seconds.",
+      "unexpected": "The assistant could not answer. Try again."
+    }
+  },
   "dashboard": {
     "title": "Dashboard",
     "updated": "Updated at {{time}}",
@@ -231,6 +283,13 @@
       "already_running": "Another fairness audit is running. Start a new one when it has ended.",
       "agent_unavailable": "The agent is not ready, so the audit cannot start. Check the agent status on the dashboard.",
       "not_running": "This fairness audit is not running any more."
+    },
+    "assistant": {
+      "invalid_request": "The question could not be sent: it is empty or too long, or the conversation is too long. Start a new conversation.",
+      "agent_unavailable": "The assistant is not available because the agent cannot work right now.",
+      "tools_unavailable": "The assistant cannot read the live data right now: the MCP server does not answer. Try again later.",
+      "answer_withheld": "The answer was withheld because it contained confidential data. Ask in other words.",
+      "timeout": "The assistant took too long to answer. Ask a narrower question."
     }
   },
   "jobPostings": {

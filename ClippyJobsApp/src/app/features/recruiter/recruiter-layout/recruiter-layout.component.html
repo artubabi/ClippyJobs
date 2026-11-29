@@ -2,6 +2,17 @@
   <app-brand link="/recruiter" />
   <span class="title">{{ 'recruiter.title' | transloco }}</span>
   <div class="actions">
+    <button
+      #assistantButton
+      class="assistant-toggle"
+      type="button"
+      [attr.aria-controls]="assistant.open() ? 'assistant-panel' : null"
+      [attr.aria-expanded]="assistant.open()"
+      [class.open]="assistant.open()"
+      (click)="toggleAssistant()"
+    >
+      {{ 'assistant.open' | transloco }}
+    </button>
     <app-language-switcher />
     <button class="sign-out" type="button" (click)="signOut()">
       {{ 'recruiter.signOut' | transloco }}
@@ -27,3 +38,6 @@
     <router-outlet />
   </main>
 </div>
+@if (assistant.open()) {
+  <app-assistant-panel (closed)="closeAssistant()" />
+}

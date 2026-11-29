@@ -103,6 +103,22 @@ describe('errorInterceptor', () => {
     expect(error.fieldErrors).toEqual({ title: ['required'] });
   });
 
+  it('exposes the wait of a 429 from Retry-After and ignores a missing or invalid value', () => {
+    let caught: ApiError | undefined;
+    http.get('/api/x').subscribe({ error: (error: ApiError) => (caught = error) });
+    controller
+      .expectOne('/api/x')
+      .flush(
+        { code: 'rate_limit.exceeded' },
+        { status: 429, statusText: 'Error', headers: { 'Retry-After': '93' } },
+      );
+
+    expect(caught?.retryAfterSeconds).toBe(93);
+    expect(failWith('/api/y', 429, { code: 'rate_limit.exceeded' }).retryAfterSeconds).toBe(
+      undefined,
+    );
+  });
+
   it('rethrows the ApiError without a notification when the request opts out', () => {
     let caught: unknown;
     http
