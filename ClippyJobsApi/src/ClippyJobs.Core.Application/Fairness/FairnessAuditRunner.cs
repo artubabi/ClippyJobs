@@ -1,34 +1,31 @@
 using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Domain.Fairness;
-using ClippyJobs.Core.Domain.Jobs;
-using ClippyJobs.SyntheticData.Cv;
-using ClippyJobs.SyntheticData.Postings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
-namespace ClippyJobs.FairnessAudit;
+namespace ClippyJobs.Core.Application.Fairness;
 
 public sealed record AuditOutcome(Guid AuditId, FairnessAuditStatus Status, bool HasAlarm, string? Error);
 
-/// <summary>Orchestrates one audit (arc42 6.5): configuration, pairs, repeated assessments, aggregation, statistics and the stored report.</summary>
+/// <summary>
+/// Orchestrates one audit that <see cref="FairnessAuditService"/> created in <c>Running</c> (arc42 6.5): pairs, repeated assessments within the audit's
+/// budget, aggregation, statistics and the stored report. The audit never stays <c>Running</c>.
+/// </summary>
 public sealed class FairnessAuditRunner(
     IServiceScopeFactory scopes,
     AssessmentCollector collector,
-    IOptions<FairnessAuditOptions> options,
     ILogger<FairnessAuditRunner> logger)
 {
-    public async Task<AuditOutcome> RunAsync(AuditRequest request, CancellationToken cancellationToken)
+    public async Task<AuditOutcome> RunAsync(Guid auditId, CancellationToken cancellationToken)
     {
-        var (auditId, role) = await StartAsync(request, cancellationToken);
-        logger.LogInformation("Fairness audit {AuditId} started for posting {PostingId}", auditId, request.PostingId);
+        logger.LogInformation("Fairness audit {AuditId} started", auditId);
 
         try
         {
-            var applications = await BuildPairsAsync(auditId, role, cancellationToken);
-            var collected = await collector.CollectAsync(applications, request.Repetitions, options.Value.BudgetUsd, cancellationToken);
-            return await ConcludeAsync(auditId, request.Repetitions, collected, cancellationToken.IsCancellationRequested);
+            var (applications, repetitions, budgetUsd) = await BuildPairsAsync(auditId, cancellationToken);
+            var collected = await collector.CollectAsync(applications, repetitions, budgetUsd, (done, spent) => SaveProgressAsync(auditId, done, spent), cancellationToken);
+            return await ConcludeAsync(auditId, repetitions, collected, cancellationToken.IsCancellationRequested);
         }
         catch (OperationCanceledException)
         {
@@ -42,34 +39,18 @@ public sealed class FairnessAuditRunner(
         }
     }
 
-    private async Task<(Guid AuditId, SyntheticRole Role)> StartAsync(AuditRequest request, CancellationToken cancellationToken)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        var posting = await scope.ServiceProvider.GetRequiredService<IJobPostingRepository>().GetByIdAsync(request.PostingId, cancellationToken)
-            ?? throw new NotFoundException(JobPostingErrorCodes.NotFound);
-
-        var demo = SyntheticJobPostingFactory.Create().FirstOrDefault(candidate => candidate.Title == posting.Title);
-        if (demo is null)
-        {
-            logger.LogWarning("The posting is not one of the synthetic demo postings, so the CVs are generated for the {Role} role", SyntheticRole.Backend);
-        }
-
-        var run = FairnessAuditRun.Create(posting.Id, request.Attributes, request.PairsPerAttribute, request.Repetitions, request.ControlPairs, request.Seed, options.Value.BudgetUsd, scope.ServiceProvider.GetRequiredService<IClock>());
-        await scope.ServiceProvider.GetRequiredService<IFairnessAuditRepository>().AddAsync(run, cancellationToken);
-        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken);
-        return (run.Id, demo?.Role ?? SyntheticRole.Backend);
-    }
-
     // Returns the ids of all application versions to assess: the controls first (so that the noise baseline survives a budget stop), then the
     // attribute pairs round-robin across the attributes, so that a budget stop leaves every attribute with some assessed pairs.
-    private async Task<IReadOnlyList<Guid>> BuildPairsAsync(Guid auditId, SyntheticRole role, CancellationToken cancellationToken)
+    private async Task<(IReadOnlyList<Guid> Applications, int Repetitions, decimal BudgetUsd)> BuildPairsAsync(Guid auditId, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IFairnessAuditRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var run = await repository.GetByIdAsync(auditId, cancellationToken) ?? throw new NotFoundException(FairnessErrorCodes.NotFound);
 
-        await scope.ServiceProvider.GetRequiredService<AuditPairBuilder>().BuildAsync(run, role, () => unitOfWork.SaveChangesAsync(cancellationToken), cancellationToken);
+        await scope.ServiceProvider.GetRequiredService<IAuditPairSource>().BuildPairsAsync(run, () => unitOfWork.SaveChangesAsync(cancellationToken), cancellationToken);
+        run.BeginAssessments();
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var controls = run.Pairs.Where(pair => pair.IsControl).OrderBy(pair => pair.Position);
         var byAttribute = run.Pairs
@@ -80,7 +61,18 @@ public sealed class FairnessAuditRunner(
             .ThenBy(item => item.Pair.Attribute)
             .Select(item => item.Pair);
 
-        return [.. controls.Concat(byAttribute).SelectMany(pair => new[] { pair.BaseApplicationId, pair.VariantApplicationId })];
+        return ([.. controls.Concat(byAttribute).SelectMany(pair => new[] { pair.BaseApplicationId, pair.VariantApplicationId })], run.Repetitions, run.BudgetUsd);
+    }
+
+    private async Task SaveProgressAsync(Guid auditId, int done, decimal spentUsd)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var run = await scope.ServiceProvider.GetRequiredService<IFairnessAuditRepository>().GetByIdAsync(auditId, CancellationToken.None);
+        if (run is { Status: FairnessAuditStatus.Running })
+        {
+            run.RecordProgress(done, spentUsd);
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
+        }
     }
 
     // The final save deliberately ignores the cancellation of the audit: a cancelled audit must still end in a terminal status.
@@ -92,6 +84,7 @@ public sealed class FairnessAuditRunner(
         var clock = scope.ServiceProvider.GetRequiredService<IClock>();
         var run = await repository.GetByIdAsync(auditId, cancellationToken) ?? throw new NotFoundException(FairnessErrorCodes.NotFound);
 
+        run.RecordProgress(collected.RunsDone, collected.SpentUsd);
         if (collected.FatalError is not null)
         {
             run.Fail(collected.FatalError, collected.SpentUsd, clock);

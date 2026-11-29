@@ -10,4 +10,7 @@ public class FairnessAuditRepository(ClippyJobsDbContext context) : EfRepository
 
     public async Task<IReadOnlyList<FairnessAuditRun>> ListAsync(CancellationToken cancellationToken) =>
         await Set.Include("_results").AsNoTracking().OrderByDescending(run => run.CreatedAt).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<FairnessAuditRun>> ListRunningAsync(CancellationToken cancellationToken) =>
+        await Set.Include("_pairs").Include("_results").AsSplitQuery().Where(run => run.Status == FairnessAuditStatus.Running).ToListAsync(cancellationToken);
 }

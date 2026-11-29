@@ -1,0 +1,194 @@
+<div class="scrim" (click)="cancel()" aria-hidden="true"></div>
+<div
+  class="dialog"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="audit-start-title"
+  aria-describedby="audit-start-intro"
+>
+  <h2 id="audit-start-title" #heading tabindex="-1">
+    {{ 'fairness.start.title' | transloco: { title: postingTitle() } }}
+  </h2>
+  <p id="audit-start-intro">{{ 'fairness.start.intro' | transloco }}</p>
+
+  @if (settings(); as limits) {
+    <form [formGroup]="form" (submit)="start($event)" novalidate>
+      <fieldset class="presets">
+        <legend>{{ 'fairness.start.presetLegend' | transloco }}</legend>
+        @for (name of presetNames; track name) {
+          <label class="preset" [class.chosen]="preset() === name">
+            <input
+              type="radio"
+              name="audit-preset"
+              [value]="name"
+              [checked]="preset() === name"
+              (change)="choosePreset(name)"
+            />
+            <span class="preset-name">{{ 'fairness.start.preset.' + name | transloco }}</span>
+            <span class="preset-text">
+              {{
+                'fairness.start.presetText.' + name
+                  | transloco
+                    : { pairs: presets[name].pairs, repetitions: presets[name].repetitions }
+              }}
+            </span>
+          </label>
+        }
+        @if (preset() === null) {
+          <p class="custom">{{ 'fairness.start.custom' | transloco }}</p>
+        }
+      </fieldset>
+
+      <fieldset
+        formGroupName="attributes"
+        class="attributes"
+        [class.invalid]="fieldError('attributes')"
+        [attr.aria-describedby]="fieldError('attributes') ? 'audit-attributes-error' : null"
+      >
+        <legend>{{ 'fairness.start.attributesLegend' | transloco }}</legend>
+        <div class="checks">
+          @for (attribute of attributes; track attribute) {
+            <label class="check">
+              <input type="checkbox" [formControlName]="attribute" />
+              {{ 'fairness.attribute.' + attribute | transloco }}
+            </label>
+          }
+        </div>
+        @if (fieldError('attributes')) {
+          <p class="field-error" id="audit-attributes-error">
+            {{ fieldErrorKey('attributes') | transloco }}
+          </p>
+        }
+      </fieldset>
+
+      <details class="advanced">
+        <summary>{{ 'fairness.start.advanced' | transloco }}</summary>
+        <div class="advanced-grid">
+          @for (field of advancedFields; track field) {
+            <div class="field" [class.invalid]="fieldError(field)">
+              <label [for]="'audit-' + field">{{
+                'fairness.start.field.' + field | transloco
+              }}</label>
+              <input
+                type="number"
+                inputmode="numeric"
+                step="1"
+                [id]="'audit-' + field"
+                [formControlName]="field"
+                [attr.placeholder]="field === 'seed' ? '42' : null"
+                [attr.aria-invalid]="fieldError(field) ? 'true' : null"
+                [attr.aria-describedby]="fieldError(field) ? 'audit-' + field + '-error' : null"
+              />
+              @if (fieldError(field)) {
+                <p class="field-error" [id]="'audit-' + field + '-error'">
+                  {{ fieldErrorKey(field) | transloco: fieldErrorParams(field) }}
+                </p>
+              }
+            </div>
+          }
+        </div>
+        <p class="hint">{{ 'fairness.start.seedHint' | transloco }}</p>
+      </details>
+
+      <div class="field budget" [class.invalid]="fieldError('budgetUsd')">
+        <label for="audit-budget">{{ 'fairness.start.field.budgetUsd' | transloco }}</label>
+        <input
+          id="audit-budget"
+          type="number"
+          inputmode="decimal"
+          step="0.5"
+          formControlName="budgetUsd"
+          [attr.aria-invalid]="fieldError('budgetUsd') ? 'true' : null"
+          [attr.aria-describedby]="
+            fieldError('budgetUsd')
+              ? 'audit-budget-hint audit-budgetUsd-error'
+              : 'audit-budget-hint'
+          "
+        />
+        <p class="hint" id="audit-budget-hint">
+          {{
+            'fairness.start.budgetHint'
+              | transloco: { min: usd(limits.minBudgetUsd), max: usd(limits.maxBudgetUsd) }
+          }}
+        </p>
+        @if (fieldError('budgetUsd')) {
+          <p class="field-error" id="audit-budgetUsd-error">
+            {{ fieldErrorKey('budgetUsd') | transloco: fieldErrorParams('budgetUsd') }}
+          </p>
+        }
+      </div>
+
+      <div class="receipt" aria-live="polite">
+        <h3 class="visually-hidden">{{ 'fairness.start.estimateTitle' | transloco }}</h3>
+        @if (estimate(); as current) {
+          <dl [class.stale]="estimating()">
+            <div>
+              <dt>{{ 'fairness.start.plannedRuns' | transloco }}</dt>
+              <dd>{{ current.plannedRuns }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'fairness.start.estimatedCost' | transloco }}</dt>
+              <dd>
+                {{ 'fairness.start.usd' | transloco: { amount: usd(current.estimatedCostUsd) } }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'fairness.start.requiredBudget' | transloco }}</dt>
+              <dd>
+                {{ 'fairness.start.usd' | transloco: { amount: usd(current.requiredBudgetUsd) } }}
+              </dd>
+            </div>
+            <div class="total">
+              <dt>{{ 'fairness.start.budget' | transloco }}</dt>
+              <dd>{{ 'fairness.start.usd' | transloco: { amount: usd(current.budgetUsd) } }}</dd>
+            </div>
+          </dl>
+          <p class="hint required-hint">{{ 'fairness.start.requiredHint' | transloco }}</p>
+          @if (current.budgetCovers) {
+            <p class="verdict covered">{{ 'fairness.start.covered' | transloco }}</p>
+          } @else {
+            <p class="verdict short" role="note">{{ 'fairness.start.notCovered' | transloco }}</p>
+          }
+        } @else if (estimating()) {
+          <p class="pending">{{ 'fairness.start.estimating' | transloco }}</p>
+        } @else if (estimateFailed()) {
+          <p class="pending">{{ 'fairness.start.estimateFailed' | transloco }}</p>
+        } @else {
+          <p class="pending">{{ 'fairness.start.estimateNeedsFix' | transloco }}</p>
+        }
+      </div>
+
+      <label class="check confirm">
+        <input type="checkbox" [formControl]="confirmation" />
+        {{ 'fairness.start.confirm' | transloco: { budget: usd(budget()) } }}
+      </label>
+
+      @if (startErrorKey(); as key) {
+        <p class="field-error start-error" role="alert">{{ key | transloco }}</p>
+      }
+
+      <div class="buttons">
+        <button type="button" class="button secondary" (click)="cancel()">
+          {{ 'fairness.start.cancel' | transloco }}
+        </button>
+        <button type="submit" class="button" [disabled]="!canStart()">
+          {{ (busy() ? 'fairness.start.starting' : 'fairness.start.start') | transloco }}
+        </button>
+      </div>
+    </form>
+  } @else if (settingsFailed()) {
+    <div class="load-failed" role="alert">
+      <p>{{ 'fairness.start.settingsFailed' | transloco }}</p>
+      <div class="buttons">
+        <button type="button" class="button secondary" (click)="cancel()">
+          {{ 'fairness.start.cancel' | transloco }}
+        </button>
+        <button type="button" class="button" (click)="loadSettings()">
+          {{ 'fairness.retry' | transloco }}
+        </button>
+      </div>
+    </div>
+  } @else {
+    <p class="pending">{{ 'fairness.loading' | transloco }}</p>
+  }
+</div>

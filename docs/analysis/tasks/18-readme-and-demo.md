@@ -22,7 +22,7 @@ A new team member can run the whole system from scratch following the README, an
    - prerequisites (Docker, .NET SDK from `global.json`, Node LTS, Python + uv for local development),
    - setup from scratch: copy `.env.example` to `.env`, generate a user login and password with the `Recruiter` role and the password hash (IdP helper), the agent client secret, the RS256 key, set the Anthropic API key, `docker compose up --build`,
    - URLs: careers portal, recruiter panel, API health, IdP discovery,
-   - running the fairness audit (`docker compose --profile audit run fairness-audit ...`),
+   - running the fairness audit (`docker compose --profile audit run fairness-audit ...`; since [task 28](28-fairness-audits-in-web-app.md) the audit is started from the recruiter panel and the README describes that),
    - running tests locally (.NET, Angular, agent),
    - links to `docs/arc42` and `docs/analysis` (do not repeat their content).
 2. **Helper script** `scripts/init-env.sh` (and `.ps1`): generates the user credentials, the password hash, the client secret and the RSA key into `.env` without overwriting existing values.

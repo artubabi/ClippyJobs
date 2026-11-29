@@ -21,3 +21,4 @@ Key decisions are recorded as short ADRs (Status / Context / Decision / Conseque
 | [ADR-013](adr/ADR-013-audit-trail-ef-core-interceptor.md) | Audit trail through an EF Core `SaveChanges` interceptor | Accepted |
 | [ADR-014](adr/ADR-014-common-libraries-abstractions-and-implementation.md) | Shared libraries in the abstractions + implementation style | Accepted |
 | [ADR-015](adr/ADR-015-one-active-application-per-cv-and-posting.md) | One active application per CV and posting | Accepted |
+| [ADR-016](adr/ADR-016-fairness-audit-runs-in-the-api.md) | The fairness audit runs in the API process | Accepted |

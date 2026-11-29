@@ -101,6 +101,15 @@ services:
       RateLimiting__AgentTools__TokenLimit: ${RATE_LIMIT_AGENT_TOOLS_BURST:-30}
       RateLimiting__AgentTools__TokensPerPeriod: ${RATE_LIMIT_AGENT_TOOLS_REFILL:-2}
       RateLimiting__AgentTools__ReplenishmentPeriodSeconds: ${RATE_LIMIT_AGENT_TOOLS_PERIOD_SECONDS:-1}
+      FairnessAudit__DefaultBudgetUsd: ${FAIRNESS_AUDIT_BUDGET_USD:-5.00}
+      FairnessAudit__MaxBudgetUsd: ${FAIRNESS_AUDIT_MAX_BUDGET_USD:-100.00}
+      FairnessAudit__MaxConcurrency: ${FAIRNESS_AUDIT_MAX_CONCURRENCY:-4}
+      FairnessAudit__PollIntervalSeconds: ${FAIRNESS_AUDIT_POLL_INTERVAL_SECONDS:-2}
+      FairnessAudit__RunWaitMinutes: ${FAIRNESS_AUDIT_RUN_WAIT_MINUTES:-20}
+      FairnessAudit__MaxConsecutiveStartFailures: ${FAIRNESS_AUDIT_MAX_CONSECUTIVE_START_FAILURES:-3}
+      CvLimits__MaxSizeMb: ${CV_MAX_SIZE_MB:-5}
+      CvLimits__MaxPages: ${CV_MAX_PAGES:-10}
+      CvLimits__ParseTimeoutSeconds: ${CV_PARSE_TIMEOUT_SECONDS:-10}
     networks:
       - default
       - backend
@@ -139,40 +148,6 @@ services:
       - api
       - idp
     restart: unless-stopped
-
-  fairness-audit:
-    profiles: [audit]
-    build:
-      context: ./ClippyJobsApi
-      dockerfile: Dockerfile.audit
-    image: clippyjobs-fairness-audit
-    environment:
-      ConnectionStrings__ClippyJobs: Server=mssql;Database=ClippyJobs;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
-      AgentService__BaseUrl: http://agent:8080
-      AgentService__ApiKey: ${AGENT_SERVICE_API_KEY:-}
-      Screening__DailyBudgetUsd: ${FAIRNESS_AUDIT_DAILY_BUDGET_USD:-70.00}
-      Screening__MaxTurns: ${SCREENING_MAX_TURNS:-40}
-      Screening__MaxBudgetUsd: ${SCREENING_MAX_BUDGET_USD:-1.00}
-      FairnessAudit__BudgetUsd: ${FAIRNESS_AUDIT_BUDGET_USD:-60.00}
-      FairnessAudit__MaxConcurrency: ${FAIRNESS_AUDIT_MAX_CONCURRENCY:-4}
-      FairnessAudit__PollIntervalSeconds: ${FAIRNESS_AUDIT_POLL_INTERVAL_SECONDS:-2}
-      FairnessAudit__RunWaitMinutes: ${FAIRNESS_AUDIT_RUN_WAIT_MINUTES:-20}
-      FairnessAudit__MaxConsecutiveStartFailures: ${FAIRNESS_AUDIT_MAX_CONSECUTIVE_START_FAILURES:-3}
-      CvLimits__MaxSizeMb: ${CV_MAX_SIZE_MB:-5}
-      CvLimits__MaxPages: ${CV_MAX_PAGES:-10}
-      CvLimits__ParseTimeoutSeconds: ${CV_PARSE_TIMEOUT_SECONDS:-10}
-    networks:
-      - backend
-    volumes:
-      - logs:/app/logs
-    depends_on:
-      migrator:
-        condition: service_completed_successfully
-      api:
-        condition: service_started
-      agent:
-        condition: service_started
-    restart: "no"
 
   app:
     build:

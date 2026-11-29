@@ -38,7 +38,7 @@ The first start builds all images, migrates the database and seeds the demo data
 
 ### What needs an Anthropic API key
 
-Everything except the agent works without a key: careers portal, sign-in, postings, pipeline, rejection with audit history. Without `ANTHROPIC_API_KEY` the `agent` container starts in degraded mode and refuses runs. The recruiter dashboard and the screening panel then show the agent as "not configured" and the panel disables Start (if a start still reaches the API, it answers `screening.agent_unavailable`, HTTP 502), and the fairness audit ends `Failed` with a message naming the missing settings. Details: [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets) and [5.2.8](docs/arc42/05-building-block-view.md#528-screening-api). Runs with a key cost real money, within the limits of [arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits).
+Everything except the agent works without a key: careers portal, sign-in, postings, pipeline, rejection with audit history. Without `ANTHROPIC_API_KEY` the `agent` container starts in degraded mode and refuses runs. The recruiter dashboard and the screening panel then show the agent as "not configured" and the panel disables Start (if a start still reaches the API, it answers `screening.agent_unavailable`, HTTP 502), and a fairness audit is refused at the start (`fairness_audit.agent_unavailable`, HTTP 502). Details: [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets) and [5.2.8](docs/arc42/05-building-block-view.md#528-screening-api). Runs with a key cost real money, within the limits of [arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits).
 
 ## URLs
 
@@ -57,14 +57,7 @@ Ports and the role of each container: [arc42 7.1](docs/arc42/07-deployment-view.
 
 ## Fairness audit
 
-The audit is a console host in the compose profile `audit`, so `docker compose up` does not start it. It needs the agent with a key and costs real money (defaults and budget: [arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). The posting id is the last part of the URL of the posting in the recruiter panel.
-
-```bash
-docker compose --profile audit run --rm fairness-audit --posting <posting-id>
-# a small, cheaper run: add --pairs 30 --repetitions 2 --control-pairs 3
-```
-
-All options: [arc42 7.1](docs/arc42/07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment) and [5.6](docs/arc42/05-building-block-view.md#56-level-2--clippyjobsfairnessaudit). A run with fewer than 30 pairs per attribute is reported as *Insufficient test power* ([arc42 8.8](docs/arc42/08-crosscutting-concepts.md#88-fairness-audit-concept)), so keep `--pairs` at 30 or more for a meaningful verdict. The report appears under "Fairness audits" in the recruiter panel.
+In the recruiter panel, choose "Fairness audit" on a posting in "Job postings". The dialog shows the planned assessments and the estimated cost, and the audit starts only after you have set its budget and confirmed the cost. It needs the agent with a key and costs real money (budget rule, defaults and the size of the presets: [arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). The report page shows the progress, offers Cancel and shows the result when the audit has ended. The preset "Quick" is for trying the feature: it has too few pairs for a verdict ([arc42 8.8](docs/arc42/08-crosscutting-concepts.md#88-fairness-audit-concept)). How the dialog and the audit work: [arc42 5.5](docs/arc42/05-building-block-view.md#55-level-2--clippyjobsapp) and [5.6](docs/arc42/05-building-block-view.md#56-level-2--fairness-audit-execution).
 
 ## Running the tests
 

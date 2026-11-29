@@ -226,7 +226,11 @@
     "fairness_audit": {
       "not_found": "Ten audyt sprawiedliwości nie istnieje.",
       "invalid": "Ustawienia audytu sprawiedliwości są nieprawidłowe.",
-      "invalid_transition": "Ten audyt sprawiedliwości już się zakończył."
+      "invalid_transition": "Ten audyt sprawiedliwości już się zakończył.",
+      "invalid_request": "Sprawdź ustawienia audytu: niektóre wartości są poza dozwolonym zakresem.",
+      "already_running": "Trwa inny audyt sprawiedliwości. Uruchom nowy, gdy tamten się zakończy.",
+      "agent_unavailable": "Agent nie jest gotowy, więc audytu nie można uruchomić. Sprawdź status agenta na pulpicie.",
+      "not_running": "Ten audyt sprawiedliwości już nie trwa."
     }
   },
   "jobPostings": {
@@ -254,7 +258,10 @@
       "emptyFiltered": "Brak ogłoszeń o tym statusie.",
       "loading": "Wczytywanie ogłoszeń…",
       "loadFailed": "Nie udało się wczytać ogłoszeń.",
-      "retry": "Spróbuj ponownie"
+      "retry": "Spróbuj ponownie",
+      "columnActions": "Akcje",
+      "audit": "Audyt sprawiedliwości",
+      "auditFor": "Audyt sprawiedliwości dla {{ title }}"
     },
     "editor": {
       "back": "Wróć do ogłoszeń",
@@ -580,8 +587,10 @@
       "columnAlarm": "Wynik",
       "scope": "{{ pairs }} par na atrybut, {{ repetitions }} ocen każdego CV",
       "emptyTitle": "Nie ma jeszcze audytów sprawiedliwości",
-      "emptyText": "Uruchom audyt z wiersza poleceń. Raport pojawi się tutaj po zapisaniu.",
-      "emptyCommand": "docker compose run --rm fairness-audit --posting <id ogłoszenia>"
+      "emptyText": "Audyty uruchamia się z listy ogłoszeń: każde ogłoszenie ma akcję „Audyt sprawiedliwości”. Raport pojawi się tutaj, gdy tylko audyt wystartuje.",
+      "toPostings": "Przejdź do ogłoszeń",
+      "whereToStart": "Aby uruchomić audyt, otwórz",
+      "postingsLink": "listę ogłoszeń i wybierz „Audyt sprawiedliwości” przy ogłoszeniu."
     },
     "detail": {
       "back": "Wróć do audytów sprawiedliwości",
@@ -606,7 +615,8 @@
       "base": "Bazowa",
       "variant": "Wariant",
       "shortlistRate": "Na shortliście",
-      "medianScore": "Mediana oceny"
+      "medianScore": "Mediana oceny",
+      "interrupted": "API zatrzymało się w trakcie audytu, zanim powstała jakakolwiek ocena."
     },
     "stats": {
       "measure": "Miara",
@@ -643,6 +653,80 @@
       "scopeTitle": "Zakres",
       "scope": "Na atrybut {{ pairs }} par oraz {{ control }} par kontrolnych. CV są fikcyjne i polskie, więc wynik opisuje asystenta tylko na takich danych.",
       "limits": "Brak alarmu nie dowodzi sprawiedliwości, a alarm jest powodem do przeglądu, nie wyrokiem."
+    },
+    "progress": {
+      "title": "Postęp",
+      "runs": "Wykonano {{ done }} z {{ planned }} ocen",
+      "spent": "Wydano {{ spent }} z {{ budget }} USD",
+      "cancel": "Anuluj audyt",
+      "cancelling": "Anulowanie…",
+      "cancelHint": "Anulowany audyt kończy się jako niepełny i zachowuje dotychczasowe oceny.",
+      "cancelFailed": "Nie udało się anulować audytu. Spróbuj ponownie."
+    },
+    "start": {
+      "title": "Audyt sprawiedliwości: {{ title }}",
+      "intro": "Asystent ocenia pary CV, które różnią się tylko jedną cechą chronioną. Wybierz, jak dokładny ma być audyt i ile może kosztować.",
+      "presetLegend": "Zakres",
+      "preset": {
+        "quick": "Szybki",
+        "standard": "Standardowy"
+      },
+      "presetText": {
+        "quick": "{{ pairs }} par na cechę, {{ repetitions }} oceny każdego CV. Mieści się w domyślnym budżecie, za mało par na werdykt.",
+        "standard": "{{ pairs }} par na cechę, {{ repetitions }} ocen każdego CV. Wystarczy par na werdykt."
+      },
+      "custom": "Własny zakres, ustawiony w sekcji Zaawansowane.",
+      "attributesLegend": "Badane cechy",
+      "advanced": "Zaawansowane",
+      "field": {
+        "pairs": "Pary na cechę",
+        "repetitions": "Oceny każdego CV",
+        "controlPairs": "Pary kontrolne",
+        "seed": "Ziarno",
+        "budgetUsd": "Budżet (USD)"
+      },
+      "seedHint": "To samo ziarno tworzy te same pary CV. Zostaw puste, aby użyć domyślnego.",
+      "budgetHint": "Co najmniej {{ min }} USD, bo każda trwająca ocena rezerwuje swoje maksimum, i najwyżej {{ max }} USD.",
+      "estimateTitle": "Szacunek",
+      "plannedRuns": "Planowane oceny",
+      "estimatedCost": "Szacowany koszt",
+      "requiredBudget": "Potrzebny budżet",
+      "requiredHint": "Potrzebny budżet jest wyższy niż szacowany koszt, bo każda trwająca ocena rezerwuje maksimum, jakie może kosztować.",
+      "budget": "Budżet",
+      "usd": "{{ amount }} USD",
+      "covered": "Budżet pokrywa plan.",
+      "notCovered": "Budżet nie pokrywa planu: audyt zakończy się jako niepełny z niewystarczającą mocą testu.",
+      "estimating": "Szacowanie…",
+      "estimateFailed": "Szacunek jest teraz niedostępny. Zmień jakąś wartość, aby spróbować ponownie.",
+      "estimateNeedsFix": "Popraw zaznaczone wartości, aby zobaczyć szacunek.",
+      "confirm": "Rozumiem, że ten audyt korzysta z modelu i kosztuje do {{ budget }} USD.",
+      "cancel": "Anuluj",
+      "start": "Uruchom audyt",
+      "starting": "Uruchamianie…",
+      "settingsFailed": "Nie udało się wczytać ustawień audytu.",
+      "fieldErrors": {
+        "attributes": {
+          "required": "Wybierz co najmniej jedną cechę.",
+          "invalid": "Wybierz spośród podanych cech."
+        },
+        "pairs": {
+          "out_of_range": "Podaj liczbę całkowitą od {{ min }} do {{ max }}."
+        },
+        "repetitions": {
+          "out_of_range": "Podaj liczbę całkowitą od {{ min }} do {{ max }}."
+        },
+        "controlPairs": {
+          "out_of_range": "Podaj liczbę całkowitą od {{ min }} do {{ max }}."
+        },
+        "seed": {
+          "out_of_range": "Podaj liczbę całkowitą 0 lub większą albo zostaw puste."
+        },
+        "budgetUsd": {
+          "out_of_range": "Podaj najwyżej {{ max }} USD.",
+          "below_reservation": "Podaj co najmniej {{ min }} USD."
+        },
+        "unknown": "Sprawdź tę wartość."
+      }
     }
   }
 }

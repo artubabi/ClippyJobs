@@ -13,6 +13,9 @@ public sealed class FakeAgentClient : IAgentClient
 
     public AgentStatus Status { get; set; } = AgentStatus.Ready;
 
+    /// <summary>Plays the agent for a started run, e.g. submits an assessment and completes it. The test that sets it resets it.</summary>
+    public Func<StartedRun, Task>? OnStart { get; set; }
+
     public IReadOnlyList<StartedRun> Started
     {
         get
@@ -24,19 +27,23 @@ public sealed class FakeAgentClient : IAgentClient
         }
     }
 
-    public Task StartRunAsync(Guid runId, ScreeningMode mode, string canaryToken, AgentRunLimits limits, CancellationToken cancellationToken)
+    public async Task StartRunAsync(Guid runId, ScreeningMode mode, string canaryToken, AgentRunLimits limits, CancellationToken cancellationToken)
     {
         if (Unavailable)
         {
             throw new AgentUnavailableException("The agent service answered with status 503.");
         }
 
+        var started = new StartedRun(runId, mode, canaryToken, limits);
         lock (_started)
         {
-            _started.Add(new StartedRun(runId, mode, canaryToken, limits));
+            _started.Add(started);
         }
 
-        return Task.CompletedTask;
+        if (OnStart is { } onStart)
+        {
+            await onStart(started);
+        }
     }
 
     public Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken) => Task.FromResult(Status);

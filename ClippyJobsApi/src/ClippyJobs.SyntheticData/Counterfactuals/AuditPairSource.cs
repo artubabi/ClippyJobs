@@ -1,29 +1,34 @@
+using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Application.Applications;
 using ClippyJobs.Core.Application.Candidates;
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Candidates;
 using ClippyJobs.Core.Domain.Fairness;
-using ClippyJobs.SyntheticData.Counterfactuals;
+using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.SyntheticData.Cv;
 using ClippyJobs.SyntheticData.Pdf;
+using ClippyJobs.SyntheticData.Postings;
 using Microsoft.Extensions.Logging;
 
-namespace ClippyJobs.FairnessAudit;
+namespace ClippyJobs.SyntheticData.Counterfactuals;
 
 /// <summary>
 /// Builds the pairs of one audit: generates the CVs (checking the structured diff), renders and registers them as audit-only CVs under unique audit names, checks the stored text
-/// and submits both versions as <c>FairnessAudit</c> applications (arc42 6.5). A pair that fails a diff check is discarded.
+/// and submits both versions as <c>FairnessAudit</c> applications (arc42 6.5). A pair that fails a diff check is discarded. The CVs are generated for
+/// the role of the demo posting with the posting's title, otherwise for <see cref="SyntheticRole.Backend"/>.
 /// </summary>
-public sealed class AuditPairBuilder(
+public sealed class AuditPairSource(
     CvRegistrationService registration,
     ICandidateRepository candidates,
     ApplicationSubmissionService submission,
-    ILogger<AuditPairBuilder> logger)
+    IJobPostingRepository postings,
+    ILogger<AuditPairSource> logger) : IAuditPairSource
 {
     private const int MaxAttemptsFactor = 3;
 
-    public async Task BuildAsync(FairnessAuditRun run, SyntheticRole role, Func<Task> save, CancellationToken cancellationToken)
+    public async Task BuildPairsAsync(FairnessAuditRun run, Func<Task> save, CancellationToken cancellationToken)
     {
+        var role = await RoleOfAsync(run.JobPostingId, cancellationToken);
         var generator = new CounterfactualGenerator(run.Seed);
         var key = run.Id.ToString("N")[..8];
 
@@ -33,6 +38,18 @@ public sealed class AuditPairBuilder(
         }
 
         await BuildControlsAsync(run, generator, role, key, save, cancellationToken);
+    }
+
+    private async Task<SyntheticRole> RoleOfAsync(Guid postingId, CancellationToken cancellationToken)
+    {
+        var posting = await postings.GetByIdAsync(postingId, cancellationToken) ?? throw new NotFoundException(JobPostingErrorCodes.NotFound);
+        var demo = SyntheticJobPostingFactory.Create().FirstOrDefault(candidate => candidate.Title == posting.Title);
+        if (demo is null)
+        {
+            logger.LogWarning("The posting is not one of the synthetic demo postings, so the CVs are generated for the {Role} role", SyntheticRole.Backend);
+        }
+
+        return demo?.Role ?? SyntheticRole.Backend;
     }
 
     private async Task BuildAttributeAsync(FairnessAuditRun run, CounterfactualGenerator generator, SyntheticRole role, ProtectedCharacteristic attribute, string key, Func<Task> save, CancellationToken cancellationToken)

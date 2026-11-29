@@ -35,7 +35,9 @@ Without a key, the panel shows "Agent not configured" next to the Start button, 
 
 ## 5. Fairness audit (needs the API key)
 
-Run the [audit from the README](../README.md#fairness-audit) (a small run keeps the cost low), then open "Fairness audits" in the recruiter panel for the report ([concept: arc42 8.8](arc42/08-crosscutting-concepts.md#88-fairness-audit-concept)).
+1. In "Job postings", choose "Fairness audit" on a posting. Keep the preset "Quick" and the default budget (the receipt in the dialog shows the planned assessments, the estimated cost, the budget needed and that the default budget covers it; switch to "Standard" to see the warning that 5 USD does not), tick the confirmation and choose "Start audit" ([README](../README.md#fairness-audit)).
+2. The report page shows the progress (assessments done, money spent) and a Cancel button, and updates itself. A cancelled audit ends as incomplete with the assessments made so far.
+3. Once the audit has ended, the report shows a section per attribute. With the Quick size every verdict is "Insufficient test power" ([concept: arc42 8.8](arc42/08-crosscutting-concepts.md#88-fairness-audit-concept)). The audit is listed under "Fairness audits".
 
 ## 6. Security demos
 

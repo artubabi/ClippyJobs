@@ -3,11 +3,13 @@ using ClippyJobs.Api.Authentication;
 using System.Text.Json.Serialization;
 using ClippyJobs.Api.Endpoints;
 using ClippyJobs.Core.Application;
+using ClippyJobs.Core.Application.Fairness;
 using ClippyJobs.Core.Application.Screening;
 using ClippyJobs.Core.Infrastructure;
 using ClippyJobs.Core.Infrastructure.Persistence;
 using ClippyJobs.Common;
 using ClippyJobs.Common.RateLimiting;
+using ClippyJobs.SyntheticData;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,9 +17,12 @@ builder.AddClippyJobsSerilog();
 builder.Services.AddClippyJobsHosting(options => options.MapFriendlyExceptions());
 builder.Services.AddClippyJobsApplication();
 builder.Services.AddClippyJobsInfrastructure(builder.Configuration);
+builder.Services.AddAuditPairSource();
 builder.Services.Configure<ScreeningOptions>(builder.Configuration.GetSection("Screening"));
+builder.Services.Configure<FairnessAuditOptions>(builder.Configuration.GetSection("FairnessAudit"));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<ScreeningRunTimeoutService>();
+builder.Services.AddHostedService<FairnessAuditHostedService>();
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddClippyJobsAuthentication(builder.Configuration);

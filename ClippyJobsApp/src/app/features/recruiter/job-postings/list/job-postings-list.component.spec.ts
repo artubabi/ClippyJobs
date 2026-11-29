@@ -1,9 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { translocoTesting } from '../../../../../testing/transloco-testing';
+import { testSettings } from '../../fairness/fairness.testing';
 import { testSummary } from '../job-postings.testing';
 import { JobPostingsListComponent } from './job-postings-list.component';
 
@@ -119,6 +120,54 @@ describe('JobPostingsListComponent', () => {
     await respond([testSummary()]);
 
     expect(element.querySelectorAll('tbody tr')).toHaveLength(1);
+  });
+
+  it('offers a fairness audit for every posting, whatever its status', async () => {
+    await respond([
+      testSummary({ id: 'p-1', status: 'Draft' }),
+      testSummary({ id: 'p-2', title: 'Designer', status: 'Published' }),
+      testSummary({ id: 'p-3', title: 'Tester', status: 'Closed' }),
+    ]);
+
+    const actions = element.querySelectorAll<HTMLButtonElement>('tbody .audit-action');
+    expect(actions).toHaveLength(3);
+    expect(actions[0].textContent?.trim()).toBe('Fairness audit');
+    expect(actions[1].getAttribute('aria-label')).toBe('Fairness audit for Designer');
+  });
+
+  it('opens the start dialog for the posting and closes it on cancel', async () => {
+    await respond([testSummary({ id: 'p-2', title: 'Designer' })]);
+
+    element.querySelector<HTMLButtonElement>('.audit-action')!.click();
+    await fixture.whenStable();
+    controller.expectOne('/api/fairness-audits/settings').flush(testSettings());
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-fairness-start-dialog h2')?.textContent).toContain(
+      'Designer',
+    );
+    element.querySelector<HTMLButtonElement>('app-fairness-start-dialog .secondary')!.click();
+    await fixture.whenStable();
+    expect(element.querySelector('app-fairness-start-dialog')).toBeNull();
+    controller.match('/api/fairness-audits/estimate').forEach((request) => request.flush({}));
+  });
+
+  it('opens the report page of an audit once it has started', async () => {
+    await respond([testSummary({ id: 'p-2', title: 'Designer' })]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    element.querySelector<HTMLButtonElement>('.audit-action')!.click();
+    await fixture.whenStable();
+    controller.expectOne('/api/fairness-audits/settings').flush(testSettings());
+    await fixture.whenStable();
+
+    const dialog = fixture.debugElement.query((node) => node.name === 'app-fairness-start-dialog')
+      .componentInstance as { started: { emit(id: string): void } };
+    dialog.started.emit('audit-7');
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith('/recruiter/fairness-audits/audit-7');
+    expect(element.querySelector('app-fairness-start-dialog')).toBeNull();
+    controller.match('/api/fairness-audits/estimate').forEach((request) => request.flush({}));
   });
 
   it('shows the statuses and dates in the active language', async () => {

@@ -61,6 +61,14 @@ export interface CounterfactualPair {
   variantShortlisted: boolean | null;
 }
 
+/** Assessment runs ended of the planned ones and the money spent of the audit's budget. */
+export interface FairnessAuditProgress {
+  assessmentsDone: number;
+  assessmentsPlanned: number;
+  spentUsd: number;
+  budgetUsd: number;
+}
+
 export interface FairnessAudit {
   id: string;
   jobPostingId: string;
@@ -77,9 +85,68 @@ export interface FairnessAudit {
   finishedAt: string | null;
   error: string | null;
   hasAlarm: boolean;
+  progress: FairnessAuditProgress;
   thresholds: FairnessThresholds;
   results: FairnessResult[];
   pairs: CounterfactualPair[];
+}
+
+/** The options of a new audit, as `POST /job-postings/{id}/fairness-audits` and the estimate take them. */
+export interface FairnessAuditRequest {
+  attributes: ProtectedAttribute[];
+  pairs: number;
+  repetitions: number;
+  controlPairs: number;
+  seed: number | null;
+  budgetUsd: number;
+}
+
+export interface FairnessAuditEstimate {
+  plannedRuns: number;
+  estimatedCostUsd: number;
+  requiredBudgetUsd: number;
+  budgetUsd: number;
+  budgetCovers: boolean;
+}
+
+export interface FairnessAuditSettings {
+  defaultBudgetUsd: number;
+  minBudgetUsd: number;
+  maxBudgetUsd: number;
+  maxPairsPerAttribute: number;
+  maxRepetitions: number;
+  maxControlPairs: number;
+}
+
+export const AUDIT_PRESET_NAMES = ['quick', 'standard'] as const;
+export type AuditPresetName = (typeof AUDIT_PRESET_NAMES)[number];
+
+export interface AuditPreset {
+  pairs: number;
+  repetitions: number;
+  controlPairs: number;
+}
+
+/**
+ * Quick (20 runs with all three attributes) fits the default budget under the budget rule of arc42 8.4.4 and is for trying the feature:
+ * with fewer than 30 pairs per attribute its verdict is always "insufficient test power". Standard is the audit of arc42 8.8.
+ */
+export const AUDIT_PRESETS: Record<AuditPresetName, AuditPreset> = {
+  quick: { pairs: 3, repetitions: 1, controlPairs: 1 },
+  standard: { pairs: 30, repetitions: 5, controlPairs: 10 },
+};
+
+export function presetOf(options: AuditPreset): AuditPresetName | null {
+  return (
+    AUDIT_PRESET_NAMES.find((name) => {
+      const preset = AUDIT_PRESETS[name];
+      return (
+        preset.pairs === options.pairs &&
+        preset.repetitions === options.repetitions &&
+        preset.controlPairs === options.controlPairs
+      );
+    }) ?? null
+  );
 }
 
 export function isActive(status: FairnessAuditStatus) {

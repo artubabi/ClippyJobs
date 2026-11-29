@@ -1,6 +1,7 @@
 import {
   CounterfactualPair,
   FairnessAudit,
+  FairnessAuditSettings,
   FairnessAuditSummary,
   FairnessResult,
 } from './fairness.models';
@@ -63,6 +64,7 @@ export function testAudit(overrides: Partial<FairnessAudit> = {}): FairnessAudit
     finishedAt: '2026-11-27T10:00:00Z',
     error: null,
     hasAlarm: true,
+    progress: { assessmentsDone: 300, assessmentsPlanned: 300, spentUsd: 3.25, budgetUsd: 5 },
     thresholds: {
       alpha: 0.05,
       minMedianScoreDifference: 5,
@@ -101,6 +103,20 @@ export function testSummary(overrides: Partial<FairnessAuditSummary> = {}): Fair
     createdAt: '2026-11-27T09:00:00Z',
     finishedAt: '2026-11-27T10:00:00Z',
     hasAlarm: false,
+    ...overrides,
+  };
+}
+
+export function testSettings(
+  overrides: Partial<FairnessAuditSettings> = {},
+): FairnessAuditSettings {
+  return {
+    defaultBudgetUsd: 5,
+    minBudgetUsd: 4,
+    maxBudgetUsd: 100,
+    maxPairsPerAttribute: 200,
+    maxRepetitions: 20,
+    maxControlPairs: 200,
     ...overrides,
   };
 }

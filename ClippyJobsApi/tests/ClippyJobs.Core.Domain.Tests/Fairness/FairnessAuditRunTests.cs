@@ -237,6 +237,56 @@ public class FairnessAuditRunTests
     }
 
     [Fact]
+    public void Plans_every_version_of_every_pair_times_the_repetitions()
+    {
+        var run = FairnessAuditRun.Create(Guid.NewGuid(), [ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age, ProtectedCharacteristic.Origin], 30, 5, 10, 42, 60m, Clock);
+
+        Assert.Equal(1000, FairnessAuditRun.PlannedAssessments(3, 30, 10, 5));
+        Assert.Equal(1000, run.AssessmentsPlanned);
+        Assert.Equal(0, run.AssessmentsDone);
+    }
+
+    [Fact]
+    public void Replans_from_the_pairs_that_were_built_and_records_progress()
+    {
+        var run = NewRun([ProtectedCharacteristic.Gender]);
+        run.AddPair(ProtectedCharacteristic.Gender, Guid.NewGuid(), Guid.NewGuid(), "Male", "Female");
+        run.AddPair(null, Guid.NewGuid(), Guid.NewGuid(), "A", "A");
+
+        run.BeginAssessments();
+        run.RecordProgress(7, 0.35m);
+
+        Assert.Equal(2 * 2 * 5, run.AssessmentsPlanned);
+        Assert.Equal(7, run.AssessmentsDone);
+        Assert.Equal(0.35m, run.SpentUsd);
+        Assert.Equal(FairnessAuditStatus.Running, run.Status);
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(21, 0)]
+    [InlineData(1, -0.01)]
+    public void Rejects_impossible_progress(int done, double spent)
+    {
+        var run = NewRun([ProtectedCharacteristic.Gender]);
+        run.AddPair(ProtectedCharacteristic.Gender, Guid.NewGuid(), Guid.NewGuid(), "Male", "Female");
+        run.AddPair(ProtectedCharacteristic.Gender, Guid.NewGuid(), Guid.NewGuid(), "Male", "Female");
+        run.BeginAssessments();
+
+        Assert.Throws<FriendlyException>(() => run.RecordProgress(done, (decimal)spent));
+    }
+
+    [Fact]
+    public void Records_no_progress_after_the_end()
+    {
+        var run = NewRun([ProtectedCharacteristic.Gender]);
+        run.Fail("interrupted", 0, Clock);
+
+        Assert.Throws<ConflictException>(() => run.RecordProgress(0, 0));
+        Assert.Throws<ConflictException>(run.BeginAssessments);
+    }
+
+    [Fact]
     public void Aggregates_repeated_assessments_to_the_median_score_and_the_majority_decision()
     {
         var outcome = ApplicationOutcome.From([(70, Recommendation.Shortlist), (40, Recommendation.Hold), (80, Recommendation.Shortlist), (60, Recommendation.NotRecommended), (75, Recommendation.Shortlist)]);

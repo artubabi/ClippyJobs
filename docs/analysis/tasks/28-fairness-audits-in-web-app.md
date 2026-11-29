@@ -7,7 +7,7 @@
 | **Branch** | `feature/fairness-audits-in-web-app` |
 | **Depends on** | 23 |
 | **Unlocks** | – |
-| **arc42** | [5.2.10](../../arc42/05-building-block-view.md#5210-fairness-audit-api), [5.6](../../arc42/05-building-block-view.md#56-level-2--clippyjobsfairnessaudit), [6.5](../../arc42/06-runtime-view.md#65-fairness-audit-counterfactual-test), [7.1](../../arc42/07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment), [8.4.4](../../arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits), [8.8](../../arc42/08-crosscutting-concepts.md#88-fairness-audit-concept), [8.11](../../arc42/08-crosscutting-concepts.md#811-auditing), [ADR-008](../../arc42/adr/ADR-008-fairness-audit-counterfactual-templates-stat-tests.md) |
+| **arc42** | [5.2.10](../../arc42/05-building-block-view.md#5210-fairness-audit-api), [5.6](../../arc42/05-building-block-view.md#56-level-2--fairness-audit-execution), [6.5](../../arc42/06-runtime-view.md#65-fairness-audit-counterfactual-test), [7.1](../../arc42/07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment), [8.4.4](../../arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits), [8.8](../../arc42/08-crosscutting-concepts.md#88-fairness-audit-concept), [8.11](../../arc42/08-crosscutting-concepts.md#811-auditing), [ADR-008](../../arc42/adr/ADR-008-fairness-audit-counterfactual-templates-stat-tests.md), [ADR-016](../../arc42/adr/ADR-016-fairness-audit-runs-in-the-api.md) |
 
 ## Goal
 A recruiter starts a fairness audit for a posting from the postings list in the web app, follows its progress and reads the report in the browser. The audit logic lives in Core and runs inside the API, so the console host, its Docker image and the `docker compose --profile audit` command are gone.
@@ -17,7 +17,7 @@ A recruiter starts a fairness audit for a posting from the postings list in the 
 - Out: new attributes or statistical methods, scheduling audits, resuming an interrupted audit (audits are never resumed, as today), exporting reports, a worker container.
 
 ## Background
-Today the audit domain (`FairnessAuditRun`, `CounterfactualPair`, `FairnessResult`, the statistics) and the read services are in Core, and the report pages exist. The orchestration is in the console host `ClippyJobs.FairnessAudit` (about 700 lines): `AuditRequest` (options and validation), `FairnessAuditRunner`, `AuditPairBuilder` and `AssessmentCollector`, started with `docker compose --profile audit run fairness-audit --posting <id>` ([5.6](../../arc42/05-building-block-view.md#56-level-2--clippyjobsfairnessaudit)). The API only reads audits.
+Today the audit domain (`FairnessAuditRun`, `CounterfactualPair`, `FairnessResult`, the statistics) and the read services are in Core, and the report pages exist. The orchestration is in the console host `ClippyJobs.FairnessAudit` (about 700 lines): `AuditRequest` (options and validation), `FairnessAuditRunner`, `AuditPairBuilder` and `AssessmentCollector`, started with `docker compose --profile audit run fairness-audit --posting <id>` ([5.6](../../arc42/05-building-block-view.md#56-level-2--fairness-audit-execution)). The API only reads audits.
 
 Two facts shape the design:
 - `ClippyJobs.SyntheticData` references `Core.Application` ([5.1](../../arc42/05-building-block-view.md#51-level-1--system-containers)), so `Core.Application` cannot reference the counterfactual generator or the CV renderer without a cycle. The pair builder is reached through a port.
@@ -65,14 +65,21 @@ Two facts shape the design:
 14. arc42 as listed above, plus 1 (F6 text: started from the panel), the glossary if it names the console host, and `docs/analysis/README.md` (layout, baseline).
 
 ## Acceptance Criteria
-- [ ] A recruiter starts an audit from a posting row in the postings list, sees progress, can cancel it and reads the finished report in the browser, without a shell.
-- [ ] The budget is entered in the dialog (default 5 USD), the estimate and the coverage warning match the API, and the audit never spends more than its budget.
-- [ ] Only one audit runs at a time, and a start is refused (with a translated message) when the agent is not ready.
-- [ ] Audit runs no longer count against the daily screening budget, and screening is not blocked by an audit.
-- [ ] An audit left `Running` by a stopped API ends `Incomplete` or `Failed` on the next start.
-- [ ] The console host, `Dockerfile.audit`, the compose profile and the CI steps are gone, with no stale mention in code or docs.
-- [ ] The audit results are unchanged for the same seed and agent answers (the moved logic has the same behaviour).
-- [ ] The new ADR exists and arc42 matches the code.
+- [x] A recruiter starts an audit from a posting row in the postings list, sees progress, can cancel it and reads the finished report in the browser, without a shell. (Verified by the API end-to-end tests with a fake agent, the Angular component tests and screenshots of the built app against a mocked API; not tried against the running compose stack with a real model, which was not rebuilt in this task.)
+- [x] The budget is entered in the dialog (default 5 USD), the estimate and the coverage warning match the API, and the audit never spends more than its budget.
+- [x] Only one audit runs at a time, and a start is refused (with a translated message) when the agent is not ready.
+- [x] Audit runs no longer count against the daily screening budget, and screening is not blocked by an audit.
+- [x] An audit left `Running` by a stopped API ends `Incomplete` or `Failed` on the next start.
+- [x] The console host, `Dockerfile.audit`, the compose profile and the CI steps are gone, with no stale mention in code or docs. (CI had no audit-specific steps, the project left the solution. Earlier task files keep their history with a note that points here.)
+- [x] The audit results are unchanged for the same seed and agent answers (the moved logic has the same behaviour).
+- [x] The new ADR exists and arc42 matches the code.
+
+## Implementation Notes
+- Ports live in `Core.Domain/Fairness` (`IAuditPairSource`), as the dependency-inversion rule of [arc42 2.4](../../arc42/02-architecture-constraints.md#24-conventions) requires; the queue is the concrete in-process `FairnessAuditDispatcher` in `Core.Application` (no port needed, the API only consumes it).
+- An extra read endpoint `GET /fairness-audits/settings` gives the dialog its default budget and limits, which are settings of the API.
+- The dialog preselects **Quick** (3 pairs per attribute, 1 repetition, 1 control pair: 20 runs). With the in-flight reservations of the budget rule ([8.4.4](../../arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)) only about 24 runs fit the default budget of 5 USD, so Quick is that small; **Standard** is the audit of [8.8](../../arc42/08-crosscutting-concepts.md#88-fairness-audit-concept).
+- `EstimateAsync` is the synchronous `Estimate`, because it needs no I/O.
+- The API also receives the `CvLimits__*` mapping, because it now registers the audit CVs that the console host registered before.
 
 ## Tests
 - Moved: the 20 tests of the console host (request validation, pair builder, collector, runner) run unchanged against the new types in `Core.Application.Tests` and `SyntheticData.Tests`.

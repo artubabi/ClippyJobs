@@ -84,6 +84,7 @@ public class FairnessAuditQueryService(IFairnessAuditRepository audits, IJobPost
             run.FinishedAt,
             run.Error,
             run.HasAlarm,
+            new FairnessAuditProgressDto(run.AssessmentsDone, run.AssessmentsPlanned, run.SpentUsd, run.BudgetUsd),
             FairnessThresholds.Default,
             [.. results],
             [.. pairs]);

@@ -1,7 +1,13 @@
+using ClippyJobs.Common;
 using ClippyJobs.Common.Abstractions;
+using ClippyJobs.Core.Application;
+using ClippyJobs.Core.Application.Fairness;
+using ClippyJobs.Core.Application.Screening;
+using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
 using ClippyJobs.SyntheticData.Cv;
+using ClippyJobs.Core.Infrastructure;
 using ClippyJobs.SyntheticData.Postings;
 using ClippyJobs.TestSupport;
 using Microsoft.Data.SqlClient;
@@ -10,9 +16,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
-namespace ClippyJobs.FairnessAudit.Tests;
+namespace ClippyJobs.SyntheticData.Tests.Fairness;
 
-/// <summary>The audit host's service graph on a test database, with a fake agent in place of the HTTP client.</summary>
+/// <summary>The service graph the API runs audits with, on a test database, with a fake agent in place of the HTTP client.</summary>
 public sealed class AuditHarness : IAsyncDisposable
 {
     private readonly ServiceProvider _provider;
@@ -23,8 +29,7 @@ public sealed class AuditHarness : IAsyncDisposable
         var values = new Dictionary<string, string?>
         {
             ["ConnectionStrings:ClippyJobs"] = database.ConnectionString,
-            ["Screening:DailyBudgetUsd"] = "100000",
-            ["FairnessAudit:BudgetUsd"] = "1000",
+            ["Screening:DailyBudgetUsd"] = "1",
             ["FairnessAudit:MaxConcurrency"] = "4",
             ["FairnessAudit:PollIntervalSeconds"] = "0.01",
             ["FairnessAudit:RunWaitMinutes"] = "1",
@@ -37,7 +42,12 @@ public sealed class AuditHarness : IAsyncDisposable
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         var services = new ServiceCollection();
         services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
-        services.AddClippyJobsFairnessAudit(configuration);
+        services.AddClippyJobsHosting();
+        services.AddClippyJobsApplication();
+        services.AddClippyJobsInfrastructure(configuration);
+        services.AddAuditPairSource();
+        services.Configure<ScreeningOptions>(configuration.GetSection("Screening"));
+        services.Configure<FairnessAuditOptions>(configuration.GetSection("FairnessAudit"));
         services.RemoveAll<IAgentClient>();
         services.AddSingleton<IAgentClient>(provider => Agent = new FakeAuditAgent(provider.GetRequiredService<IServiceScopeFactory>(), femaleBonus, noiseAmplitude, costPerRun));
         _provider = services.BuildServiceProvider();
@@ -49,6 +59,21 @@ public sealed class AuditHarness : IAsyncDisposable
     public FakeAuditAgent Agent { get; private set; }
 
     public FairnessAuditRunner Runner => _provider.GetRequiredService<FairnessAuditRunner>();
+
+    /// <summary>Creates the audit in <c>Running</c>, as the start endpoint does after its checks, and runs it like the background service.</summary>
+    public async Task<AuditOutcome> RunAsync(Guid postingId, FairnessAuditRequest request, CancellationToken cancellationToken)
+    {
+        Guid auditId;
+        await using (var scope = _provider.CreateAsyncScope())
+        {
+            var run = FairnessAuditRun.Create(postingId, request.DistinctAttributes, request.Pairs, request.Repetitions, request.ControlPairs, request.EffectiveSeed, request.BudgetUsd, scope.ServiceProvider.GetRequiredService<IClock>());
+            await scope.ServiceProvider.GetRequiredService<IFairnessAuditRepository>().AddAsync(run, CancellationToken.None);
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
+            auditId = run.Id;
+        }
+
+        return await Runner.RunAsync(auditId, cancellationToken);
+    }
 
     public async Task<Guid> CreatePostingAsync()
     {

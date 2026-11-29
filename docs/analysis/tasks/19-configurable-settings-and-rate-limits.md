@@ -12,6 +12,8 @@
 ## Goal
 Every setting that can be tuned is visible in `.env.example`, and the rate limits, which are too strict for a demo (after five applications a visitor waits 12 minutes for the next one), can be changed without touching code.
 
+> **Note:** the `fairness-audit` service and its variables `FAIRNESS_AUDIT_DAILY_BUDGET_USD` and `FairnessAudit__BudgetUsd` were removed by [task 28](28-fairness-audits-in-web-app.md); the audit settings now belong to `api` ([arc42 7.2](../../arc42/07-deployment-view.md#72-configuration-and-secrets)).
+
 ## Scope
 - In: pass the rate-limit, fairness-audit and CV settings through `docker-compose.yml`, list **every** optional setting in `.env.example`, update arc42.
 - Out: changing the code defaults of any limit, new limits, a UI for settings.

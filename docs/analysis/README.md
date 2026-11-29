@@ -25,7 +25,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Agent service | `ClippyJobsAgent/`: FastAPI service (`POST /runs`, `GET /health`), token and API clients, the five tools, SDK options without built-in tools, system prompt, `RunExecutor` with completion report, Dockerfile and compose service `agent` ([arc42 5.3](../arc42/05-building-block-view.md#agent-service-implementation)) (task 13) |
 | Screening runs | `ScreeningRunService` (start within the daily budget, time out stale runs), `ScreeningRunQueryService`, `HttpAgentClient` with resilience, `ScreeningRunTimeoutService`, recruiter endpoints ([arc42 5.2.8](../arc42/05-building-block-view.md#528-screening-api)), screening panel, run page with polling and assessments in the app, latest assessment in the pipeline (task 14) |
 | Shortlist review | `ShortlistProposal.Accept()`/`Dismiss()`, `ShortlistReviewService`, `/shortlist-proposals/{id}` endpoints ([arc42 5.2.9](../arc42/05-building-block-view.md#529-shortlist-review-api)), shortlist panel with accept and dismiss dialogs on the run page (task 15) |
-| Fairness audit | `FairnessAuditRun`, `CounterfactualPair`, `FairnessResult` and `FairnessStatistics` in `Core.Domain`, `CounterfactualGenerator` with the diff checks in `SyntheticData`, the `ClippyJobs.FairnessAudit` console host (compose profile `audit`), report endpoints ([arc42 5.2.10](../arc42/05-building-block-view.md#5210-fairness-audit-api)), audit list and report pages in the app (task 16) |
+| Fairness audit | `FairnessAuditRun`, `CounterfactualPair`, `FairnessResult` and `FairnessStatistics` in `Core.Domain`, `CounterfactualGenerator` with the diff checks in `SyntheticData`, report endpoints and audit list and report pages in the app (task 16). Audits are started from the postings list (start dialog with presets, budget, API estimate and confirmation), run by `FairnessAuditHostedService` in the API one at a time with their own budget and outside the daily screening budget, show their progress and can be cancelled; orchestration in `Core.Application` behind the `IAuditPairSource` port, console host removed ([arc42 5.2.10](../arc42/05-building-block-view.md#5210-fairness-audit-api), [5.6](../arc42/05-building-block-view.md#56-level-2--fairness-audit-execution), [ADR-016](../arc42/adr/ADR-016-fairness-audit-runs-in-the-api.md)) (task 28) |
 | Security verification | Authorisation matrix over all endpoints, injection corpus with attack-free twins, agent scope, canary and log hygiene tests, nginx security headers (CSP without inline scripts), source scans, recorded-response scenarios against the real Claude Code CLI with a fake model, SDK configuration snapshot, opt-in live model test ([arc42 8.5.3](../arc42/08-crosscutting-concepts.md#853-verification), [8.4.6](../arc42/08-crosscutting-concepts.md#846-browser-security-headers)) (task 17) |
 | Documentation | Repository [`README.md`](../../README.md) (setup, URLs, audit, tests), [`scripts/init-env.sh`](../../scripts/init-env.sh) and `.ps1` (generate the secrets of `.env`) and the [demo walkthrough](../demo.md) (task 18) |
 | Shared libraries | `ClippyJobs.Common.Abstractions` (contracts and exceptions, no packages) and `ClippyJobs.Common` (hosting implementations), used by Core and the identity provider, which has the same Domain, Application and Infrastructure layering as Core ([ADR-014](../arc42/adr/ADR-014-common-libraries-abstractions-and-implementation.md), [arc42 5.4](../arc42/05-building-block-view.md#54-level-2--clippyjobsidentityprovider)) (task 26) |
@@ -37,7 +37,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Recruiter dashboard | `GET /dashboard` (`DashboardQueryService`, `DashboardReader`), the daily budget rule extracted into `DailyBudgetService`, the agent status relay `IAgentClient.GetStatusAsync` (agent `GET /health`, 2 s, no retry) behind `AgentStatusService` and `GET /agent-status`, the dashboard page at `/recruiter` and the agent status chip on the screening panel, which rechecks every 30 s and disables Start when the agent cannot screen ([arc42 5.2.11](../arc42/05-building-block-view.md#5211-dashboard-api), [5.5](../arc42/05-building-block-view.md#dashboard-ui)) (task 23) |
 | Browser tab icon | The brand paperclip as tab, bookmark and home-screen icon, linked from `index.html` ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 24) |
 | Header alignment | The brand name defines the brand's baseline, and both shell headers align their text to it ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 25) |
-| Missing | Tasks 28 to 31: fairness audits from the web app, the MCP server, the AI assistant for the recruiter and the identity provider endpoint and command refactor. Tasks 01 to 27 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
+| Missing | Tasks 29 to 31: the MCP server, the AI assistant for the recruiter and the identity provider endpoint and command refactor. Tasks 01 to 28 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
 
 ## Task Order
 
@@ -70,7 +70,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 25 | [Header alignment](tasks/25-header-alignment.md) | `feature/header-alignment` | 18 | App | Done |
 | 26 | [Identity provider layering and Common libraries](tasks/26-identity-provider-layering.md) | `feature/idp-layering` | 18 | IdP, API | Done |
 | 27 | [Remove `params` from the code](tasks/27-remove-params.md) | `feature/remove-params` | 18 | API | Done |
-| 28 | [Fairness audits from the web app](tasks/28-fairness-audits-in-web-app.md) | `feature/fairness-audits-in-web-app` | 23 | API, App | To do |
+| 28 | [Fairness audits from the web app](tasks/28-fairness-audits-in-web-app.md) | `feature/fairness-audits-in-web-app` | 23 | API, App | Done |
 | 29 | [MCP server](tasks/29-mcp-server.md) | `feature/mcp-server` | 23 | MCP | To do |
 | 30 | [AI assistant for the recruiter](tasks/30-ai-assistant.md) | `feature/ai-assistant` | 29 | API, Agent, App | To do |
 | 31 | [Identity provider: minimal endpoint and command services](tasks/31-idp-endpoints-and-commands.md) | `feature/idp-endpoints-and-commands` | 26 | IdP | To do |
@@ -167,8 +167,7 @@ ClippyJobsApi/
     ClippyJobs.IdentityProvider.Domain/
     ClippyJobs.IdentityProvider.Infrastructure/
     ClippyJobs.DbMigrator/
-    ClippyJobs.SyntheticData/                     # CV generator, PDF renderer, demo catalogue, seeder
-    ClippyJobs.FairnessAudit/
+    ClippyJobs.SyntheticData/                     # CV generator, PDF renderer, demo catalogue, seeder, audit pair builder
   tests/
     ClippyJobs.Core.Domain.Tests/
     ClippyJobs.Core.Application.Tests/

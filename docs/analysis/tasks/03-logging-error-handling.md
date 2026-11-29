@@ -10,7 +10,7 @@
 | **arc42** | [8.6](../../arc42/08-crosscutting-concepts.md#86-logging-and-observability), [8.7](../../arc42/08-crosscutting-concepts.md#87-error-handling), [ADR-009](../../arc42/adr/ADR-009-serilog-console-and-daily-file.md), [ADR-012](../../arc42/adr/ADR-012-error-handling-friendly-exception-codes.md) |
 
 ## Goal
-Shared logging, correlation and error-handling infrastructure, reusable by every .NET host (Api, IdP, DbMigrator, FairnessAudit).
+Shared logging, correlation and error-handling infrastructure, reusable by every .NET host (Api, IdP, DbMigrator, and the FairnessAudit console host until [task 28](28-fairness-audits-in-web-app.md)).
 
 ## Scope
 - In: Serilog configuration, correlation id, `FriendlyException`, `ErrorHandlingMiddleware`.

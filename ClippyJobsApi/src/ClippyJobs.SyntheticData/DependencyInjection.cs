@@ -1,3 +1,5 @@
+using ClippyJobs.Core.Domain.Fairness;
+using ClippyJobs.SyntheticData.Counterfactuals;
 using ClippyJobs.SyntheticData.Seeding;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,4 +15,8 @@ public static class DependencyInjection
         services.AddScoped<SyntheticDataSeeder>();
         return services;
     }
+
+    /// <summary>The pair builder of the fairness audit behind its Core port.</summary>
+    public static IServiceCollection AddAuditPairSource(this IServiceCollection services) =>
+        services.AddScoped<IAuditPairSource, AuditPairSource>();
 }

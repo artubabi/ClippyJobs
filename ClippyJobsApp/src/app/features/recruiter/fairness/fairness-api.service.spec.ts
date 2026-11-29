@@ -28,4 +28,41 @@ describe('FairnessApiService', () => {
 
     expect(controller.expectOne('/api/fairness-audits/audit-1').request.method).toBe('GET');
   });
+
+  const request = {
+    attributes: ['Gender' as const],
+    pairs: 6,
+    repetitions: 2,
+    controlPairs: 2,
+    seed: null,
+    budgetUsd: 5,
+  };
+
+  it('reads the settings of the start dialog', () => {
+    service.settings().subscribe();
+
+    expect(controller.expectOne('/api/fairness-audits/settings').request.method).toBe('GET');
+  });
+
+  it('estimates an audit with the options of the dialog', () => {
+    service.estimate(request).subscribe();
+
+    const call = controller.expectOne('/api/fairness-audits/estimate');
+    expect(call.request.method).toBe('POST');
+    expect(call.request.body).toEqual(request);
+  });
+
+  it('starts an audit for a posting', () => {
+    service.start('p-1', request).subscribe();
+
+    const call = controller.expectOne('/api/job-postings/p-1/fairness-audits');
+    expect(call.request.method).toBe('POST');
+    expect(call.request.body).toEqual(request);
+  });
+
+  it('cancels an audit', () => {
+    service.cancel('audit-1').subscribe();
+
+    expect(controller.expectOne('/api/fairness-audits/audit-1/cancel').request.method).toBe('POST');
+  });
 });

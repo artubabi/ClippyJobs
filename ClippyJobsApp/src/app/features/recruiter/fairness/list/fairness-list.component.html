@@ -2,6 +2,10 @@
   <div class="heading">
     <h1>{{ 'fairness.list.title' | transloco }}</h1>
     <p class="lead">{{ 'fairness.list.lead' | transloco }}</p>
+    <p class="where">
+      {{ 'fairness.list.whereToStart' | transloco }}
+      <a [routerLink]="postingsUrl">{{ 'fairness.list.postingsLink' | transloco }}</a>
+    </p>
   </div>
 
   <div>
@@ -55,7 +59,9 @@
         <div class="empty" aria-live="polite">
           <p class="empty-title">{{ 'fairness.list.emptyTitle' | transloco }}</p>
           <p>{{ 'fairness.list.emptyText' | transloco }}</p>
-          <code>{{ 'fairness.list.emptyCommand' | transloco }}</code>
+          <a class="button secondary" [routerLink]="postingsUrl">
+            {{ 'fairness.list.toPostings' | transloco }}
+          </a>
         </div>
       }
     } @else if (failed()) {

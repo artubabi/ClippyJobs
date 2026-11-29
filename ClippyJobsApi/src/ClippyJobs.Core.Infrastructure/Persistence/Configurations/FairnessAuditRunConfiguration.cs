@@ -1,5 +1,6 @@
 using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Domain.Jobs;
+using ClippyJobs.Core.Infrastructure.Auditing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -15,9 +16,15 @@ public class FairnessAuditRunConfiguration : IEntityTypeConfiguration<FairnessAu
         builder.Property(run => run.Id).ValueGeneratedNever();
         builder.Property(run => run.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(run => run.BudgetUsd).HasPrecision(10, 4);
-        builder.Property(run => run.SpentUsd).HasPrecision(10, 4);
+        // The progress changes after every assessment run: the status change at the end is audited, the progress is shown on the report.
+        builder.Property(run => run.SpentUsd).HasPrecision(10, 4).HasAnnotation(AuditAnnotations.Ignore, true);
+        builder.Property(run => run.AssessmentsPlanned).HasAnnotation(AuditAnnotations.Ignore, true);
+        builder.Property(run => run.AssessmentsDone).HasAnnotation(AuditAnnotations.Ignore, true);
         builder.Property(run => run.Error).HasMaxLength(FairnessAuditRun.ErrorMaxLength);
         builder.Ignore(run => run.HasAlarm);
+
+        // Two ends of the same audit (the background service and a cancel or the end of interrupted audits) must not both win.
+        builder.Property<byte[]>("RowVersion").IsRowVersion();
 
         // Stored as a comma-separated list of names, e.g. "Gender,Age".
         builder.Property(run => run.Attributes)

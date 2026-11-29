@@ -6,6 +6,7 @@ using ClippyJobs.Core.Application.JobPostings;
 using ClippyJobs.Core.Application.Pipeline;
 using ClippyJobs.Core.Application.Screening;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ClippyJobs.Core.Application;
 
@@ -26,6 +27,11 @@ public static class DependencyInjection
         services.AddScoped<ScreeningRunQueryService>();
         services.AddScoped<ShortlistReviewService>();
         services.AddScoped<FairnessAuditQueryService>();
+        services.AddScoped<FairnessAuditService>();
+        services.AddSingleton<FairnessAuditDispatcher>();
+        services.AddTransient<FairnessAuditRunner>();
+        services.AddTransient<AssessmentCollector>();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<DashboardQueryService>();
         return services;
     }

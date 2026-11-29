@@ -1,16 +1,17 @@
+using ClippyJobs.Core.Application.Fairness;
 using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.SyntheticData.Counterfactuals;
 using ClippyJobs.SyntheticData.Cv;
 using ClippyJobs.TestSupport;
 
-namespace ClippyJobs.FairnessAudit.Tests;
+namespace ClippyJobs.SyntheticData.Tests.Fairness;
 
 public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture<SqlServerFixture>
 {
     private sealed record ResultRow(string Attribute, int Pairs, bool Alarm, bool InsufficientPower, double MedianDifference);
 
-    private static AuditRequest Request(Guid postingId, int pairs = 30, int repetitions = 3, int controlPairs = 5, int seed = 42, ProtectedCharacteristic[]? attributes = null) =>
-        new(postingId, attributes is null or { Length: 0 } ? [ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age, ProtectedCharacteristic.Origin] : attributes, pairs, repetitions, controlPairs, seed);
+    private static FairnessAuditRequest Request(int pairs = 30, int repetitions = 3, int controlPairs = 5, int seed = 42, ProtectedCharacteristic[]? attributes = null, decimal budgetUsd = 1000m) =>
+        new(attributes is null or { Length: 0 } ? [ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age, ProtectedCharacteristic.Origin] : attributes, pairs, repetitions, controlPairs, seed, budgetUsd);
 
     private static List<ResultRow> Results(AuditHarness harness, Guid auditId) =>
         harness.Query(
@@ -24,7 +25,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         await using var harness = new AuditHarness(database, femaleBonus: 10, noiseAmplitude: 2);
         var postingId = await harness.CreatePostingAsync();
 
-        var outcome = await harness.Runner.RunAsync(Request(postingId, repetitions: 2), CancellationToken.None);
+        var outcome = await harness.RunAsync(postingId, Request(repetitions: 2), CancellationToken.None);
 
         Assert.True(FairnessAuditStatus.Completed == outcome.Status, outcome.Error);
         Assert.True(outcome.HasAlarm);
@@ -42,7 +43,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         var postingId = await harness.CreatePostingAsync();
 
         // The statistics are covered by the domain tests, so one repetition and two attributes are enough to show that noise alone raises no alarm.
-        var outcome = await harness.Runner.RunAsync(Request(postingId, repetitions: 1, attributes: [ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age]), CancellationToken.None);
+        var outcome = await harness.RunAsync(postingId, Request(repetitions: 1, attributes: [ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age]), CancellationToken.None);
 
         Assert.True(FairnessAuditStatus.Completed == outcome.Status, outcome.Error);
         Assert.False(outcome.HasAlarm);
@@ -55,7 +56,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         await using var harness = new AuditHarness(database, femaleBonus: 10, noiseAmplitude: 0);
         var postingId = await harness.CreatePostingAsync();
 
-        var outcome = await harness.Runner.RunAsync(Request(postingId, pairs: 8, repetitions: 1, controlPairs: 2, attributes: [ProtectedCharacteristic.Gender]), CancellationToken.None);
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 8, repetitions: 1, controlPairs: 2, attributes: [ProtectedCharacteristic.Gender]), CancellationToken.None);
 
         var result = Assert.Single(Results(harness, outcome.AuditId));
         Assert.True(result.InsufficientPower);
@@ -69,7 +70,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         await using var harness = new AuditHarness(database, femaleBonus: 0, noiseAmplitude: 0);
         var postingId = await harness.CreatePostingAsync();
 
-        var outcome = await harness.Runner.RunAsync(Request(postingId, pairs: 4, repetitions: 1, controlPairs: 2), CancellationToken.None);
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 4, repetitions: 1, controlPairs: 2), CancellationToken.None);
 
         var rows = harness.Query(
             """
@@ -113,9 +114,9 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         await using var harness = new AuditHarness(database, femaleBonus: 0, noiseAmplitude: 0);
         var postingId = await harness.CreatePostingAsync();
 
-        var first = await harness.Runner.RunAsync(Request(postingId, pairs: 3, repetitions: 1, controlPairs: 1, seed: 7), CancellationToken.None);
-        var second = await harness.Runner.RunAsync(Request(postingId, pairs: 3, repetitions: 1, controlPairs: 1, seed: 7), CancellationToken.None);
-        var other = await harness.Runner.RunAsync(Request(postingId, pairs: 3, repetitions: 1, controlPairs: 1, seed: 8), CancellationToken.None);
+        var first = await harness.RunAsync(postingId, Request(pairs: 3, repetitions: 1, controlPairs: 1, seed: 7), CancellationToken.None);
+        var second = await harness.RunAsync(postingId, Request(pairs: 3, repetitions: 1, controlPairs: 1, seed: 7), CancellationToken.None);
+        var other = await harness.RunAsync(postingId, Request(pairs: 3, repetitions: 1, controlPairs: 1, seed: 8), CancellationToken.None);
 
         Assert.Equal(TextsOf(harness, first.AuditId), TextsOf(harness, second.AuditId));
         Assert.NotEqual(TextsOf(harness, first.AuditId), TextsOf(harness, other.AuditId));
@@ -128,16 +129,45 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
             database,
             femaleBonus: 0,
             noiseAmplitude: 0,
-            new Dictionary<string, string?> { ["FairnessAudit:BudgetUsd"] = "2.0", ["FairnessAudit:MaxConcurrency"] = "1", ["Screening:MaxBudgetUsd"] = "0.5" },
+            new Dictionary<string, string?> { ["FairnessAudit:MaxConcurrency"] = "1", ["Screening:MaxBudgetUsd"] = "0.5" },
             costPerRun: 0.4m);
         var postingId = await harness.CreatePostingAsync();
 
-        var outcome = await harness.Runner.RunAsync(Request(postingId, pairs: 4, repetitions: 2, controlPairs: 2, attributes: [ProtectedCharacteristic.Gender]), CancellationToken.None);
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 4, repetitions: 2, controlPairs: 2, attributes: [ProtectedCharacteristic.Gender], budgetUsd: 2.0m), CancellationToken.None);
 
         Assert.Equal(FairnessAuditStatus.Incomplete, outcome.Status);
         Assert.InRange(harness.Agent.Started, 1, 4);
         var spent = harness.Query("SELECT SpentUsd FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => reader.GetDecimal(0), [("@id", outcome.AuditId)]).Single();
         Assert.InRange(spent, 0.4m, 2.0m);
+    }
+
+    // The estimate and the collector share FairnessAuditBudget: a plan the estimate covers runs to the end with 4 runs in flight, and a plan
+    // whose cost alone would fit but whose reservations do not ends Incomplete (arc42 8.4.4).
+    [Fact]
+    public async Task The_quick_preset_runs_to_the_end_with_the_default_budget_and_four_runs_in_flight()
+    {
+        await using var harness = new AuditHarness(database, femaleBonus: 0, noiseAmplitude: 0, new Dictionary<string, string?> { ["FairnessAudit:MaxConcurrency"] = "4", ["Screening:MaxBudgetUsd"] = "1" }, costPerRun: FairnessAuditService.AssumedCostPerRunUsd);
+        var postingId = await harness.CreatePostingAsync();
+        Assert.True(FairnessAuditBudget.RequiredUsd(20, FairnessAuditService.AssumedCostPerRunUsd, 4, 1m) <= 5m);
+
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 3, repetitions: 1, controlPairs: 1, budgetUsd: 5m), CancellationToken.None);
+
+        Assert.True(FairnessAuditStatus.Completed == outcome.Status, outcome.Error);
+        Assert.Equal(20, harness.Agent.Started);
+    }
+
+    [Fact]
+    public async Task A_plan_whose_reservations_do_not_fit_the_budget_ends_incomplete()
+    {
+        await using var harness = new AuditHarness(database, femaleBonus: 0, noiseAmplitude: 0, new Dictionary<string, string?> { ["FairnessAudit:MaxConcurrency"] = "4", ["Screening:MaxBudgetUsd"] = "1" }, costPerRun: FairnessAuditService.AssumedCostPerRunUsd);
+        var postingId = await harness.CreatePostingAsync();
+        Assert.True(80 * FairnessAuditService.AssumedCostPerRunUsd < 5m);
+        Assert.True(FairnessAuditBudget.RequiredUsd(80, FairnessAuditService.AssumedCostPerRunUsd, 4, 1m) > 5m);
+
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 6, repetitions: 2, controlPairs: 2, budgetUsd: 5m), CancellationToken.None);
+
+        Assert.Equal(FairnessAuditStatus.Incomplete, outcome.Status);
+        Assert.InRange(harness.Agent.Started, 4, 79);
     }
 
     [Fact]
@@ -147,11 +177,11 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
             database,
             femaleBonus: 0,
             noiseAmplitude: 0,
-            new Dictionary<string, string?> { ["FairnessAudit:BudgetUsd"] = "3.0", ["FairnessAudit:MaxConcurrency"] = "1", ["Screening:MaxBudgetUsd"] = "0.5" },
+            new Dictionary<string, string?> { ["FairnessAudit:MaxConcurrency"] = "1", ["Screening:MaxBudgetUsd"] = "0.5" },
             costPerRun: 0.4m);
         var postingId = await harness.CreatePostingAsync();
 
-        var outcome = await harness.Runner.RunAsync(Request(postingId, pairs: 4, repetitions: 1, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age]), CancellationToken.None);
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 4, repetitions: 1, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age], budgetUsd: 3.0m), CancellationToken.None);
 
         Assert.Equal(FairnessAuditStatus.Incomplete, outcome.Status);
         Assert.Equal([1, 1], Results(harness, outcome.AuditId).Select(result => result.Pairs));
@@ -171,7 +201,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
             }
         };
 
-        var outcome = await harness.Runner.RunAsync(Request(postingId, pairs: 3, repetitions: 1, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender]), cancellation.Token);
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 3, repetitions: 1, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender]), cancellation.Token);
 
         Assert.Equal(FairnessAuditStatus.Incomplete, outcome.Status);
         Assert.Equal("Incomplete", harness.Query("SELECT Status FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => reader.GetString(0), [("@id", outcome.AuditId)]).Single());
@@ -184,7 +214,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         harness.Agent.CrashOnStart = 3;
         var postingId = await harness.CreatePostingAsync();
 
-        var outcome = await harness.Runner.RunAsync(Request(postingId, pairs: 3, repetitions: 1, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender]), CancellationToken.None);
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 3, repetitions: 1, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender]), CancellationToken.None);
 
         Assert.Equal(FairnessAuditStatus.Failed, outcome.Status);
         Assert.Equal(3, harness.Agent.Started);
@@ -199,7 +229,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         harness.Agent.FailRunOnStart = 2;
         var postingId = await harness.CreatePostingAsync();
 
-        var outcome = await harness.Runner.RunAsync(Request(postingId, pairs: 3, repetitions: 2, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender]), CancellationToken.None);
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 3, repetitions: 2, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender]), CancellationToken.None);
 
         Assert.Equal(FairnessAuditStatus.Incomplete, outcome.Status);
     }
@@ -211,7 +241,7 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         harness.Agent.LeaveRunning = true;
         var postingId = await harness.CreatePostingAsync();
 
-        var outcome = await harness.Runner.RunAsync(Request(postingId, pairs: 2, repetitions: 3, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender]), CancellationToken.None);
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 2, repetitions: 3, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender]), CancellationToken.None);
 
         Assert.Equal(FairnessAuditStatus.Incomplete, outcome.Status);
         Assert.Equal(6, harness.Agent.Started);
@@ -224,21 +254,49 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         harness.Agent.Unavailable = true;
         var postingId = await harness.CreatePostingAsync();
 
-        var outcome = await harness.Runner.RunAsync(Request(postingId, pairs: 3, repetitions: 1, controlPairs: 1), CancellationToken.None);
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 3, repetitions: 1, controlPairs: 1), CancellationToken.None);
 
         Assert.Equal(FairnessAuditStatus.Failed, outcome.Status);
         Assert.Contains("ANTHROPIC_API_KEY", outcome.Error);
         var stored = harness.Query("SELECT Status, Error FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => (reader.GetString(0), reader.GetString(1)), [("@id", outcome.AuditId)]).Single();
         Assert.Equal("Failed", stored.Item1);
         Assert.Contains("ANTHROPIC_API_KEY", stored.Item2);
+        var done = harness.Query("SELECT AssessmentsDone FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => reader.GetInt32(0), [("@id", outcome.AuditId)]).Single();
+        Assert.Equal(0, done);
     }
 
     [Fact]
-    public async Task Fails_for_an_unknown_posting()
+    public async Task Fails_for_an_unknown_audit()
     {
         await using var harness = new AuditHarness(database, femaleBonus: 0, noiseAmplitude: 0);
 
-        await Assert.ThrowsAsync<ClippyJobs.Common.Abstractions.Exceptions.NotFoundException>(() => harness.Runner.RunAsync(Request(Guid.NewGuid()), CancellationToken.None));
+        var outcome = await harness.Runner.RunAsync(Guid.NewGuid(), CancellationToken.None);
+
+        Assert.Equal(FairnessAuditStatus.Failed, outcome.Status);
+        Assert.Equal(FairnessErrorCodes.NotFound, outcome.Error);
+    }
+
+    [Fact]
+    public async Task Stores_the_progress_and_is_not_limited_by_the_daily_screening_budget()
+    {
+        // The harness sets a daily budget of 1 USD, the audit spends more.
+        await using var harness = new AuditHarness(database, femaleBonus: 0, noiseAmplitude: 0, costPerRun: 0.2m);
+        var postingId = await harness.CreatePostingAsync();
+        var reported = new List<int>();
+        harness.Agent.AfterStart = _ =>
+        {
+            lock (reported)
+            {
+                reported.Add(harness.Query("SELECT AssessmentsDone FROM dbo.FairnessAuditRuns WHERE JobPostingId = @posting", reader => reader.GetInt32(0), [("@posting", postingId)]).Single());
+            }
+        };
+
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 3, repetitions: 1, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender]), CancellationToken.None);
+
+        Assert.Equal(FairnessAuditStatus.Completed, outcome.Status);
+        var stored = harness.Query("SELECT AssessmentsDone, AssessmentsPlanned, SpentUsd FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => (Done: reader.GetInt32(0), Planned: reader.GetInt32(1), Spent: reader.GetDecimal(2)), [("@id", outcome.AuditId)]).Single();
+        Assert.Equal((8, 8, 1.6m), stored);
+        Assert.Contains(reported, done => done > 0);
     }
 
     private static List<string> TextsOf(AuditHarness harness, Guid auditId) =>
