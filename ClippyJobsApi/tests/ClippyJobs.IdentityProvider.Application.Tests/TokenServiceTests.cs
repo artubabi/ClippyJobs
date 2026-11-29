@@ -89,6 +89,17 @@ public class TokenServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.IssueAsync(request, CancellationToken.None));
     }
 
+    [Fact]
+    public void A_password_request_never_prints_the_password()
+    {
+        var password = $"pw-{Guid.NewGuid():N}";
+
+        var text = TokenRequest.ForPassword("alice", password).ToString();
+
+        Assert.DoesNotContain(password, text, StringComparison.Ordinal);
+        Assert.Contains("alice", text, StringComparison.Ordinal);
+    }
+
     private sealed class RecordingTokenPrincipalFactory : ITokenPrincipalFactory
     {
         public List<(TokenGrant Grant, ClaimsPrincipal Principal)> Created { get; } = [];
