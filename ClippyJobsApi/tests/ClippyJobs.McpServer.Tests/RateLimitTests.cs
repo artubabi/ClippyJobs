@@ -5,8 +5,8 @@ namespace ClippyJobs.McpServer.Tests;
 /// <summary>One token bucket per recruiter (the <c>sub</c> of the token): an empty bucket is <c>429</c> for that recruiter only.</summary>
 public class RateLimitTests
 {
-    private const string Alice = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJhbGljZSJ9.";
-    private const string Bob = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJib2IifQ.";
+    private static readonly string Alice = TestTokens.WithoutSignature("alice");
+    private static readonly string Bob = TestTokens.WithoutSignature("bob");
 
     [Fact]
     public async Task An_empty_bucket_stops_that_recruiter_only()

@@ -38,7 +38,7 @@ public class HygieneTests
     [Fact]
     public async Task A_sentinel_token_never_appears_in_logs_or_tool_results()
     {
-        const string sentinel = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJzZW50aW5lbCJ9.SENTINEL-TOKEN-7f3a9c";
+        var sentinel = TestTokens.WithoutSignature("sentinel", "SENTINEL-TOKEN-7f3a9c");
         await using var factory = new McpServerFactory();
         factory.Api.Json("/job-postings", """[{"id":"1"}]""");
         factory.Api.Json("/agent-status", """{"code":"auth.forbidden"}""", HttpStatusCode.Forbidden);
@@ -98,13 +98,14 @@ public class HygieneTests
         }
     }
 
-    [Theory]
-    [InlineData("eyJhbGciOiJub25lIn0.eyJzdWIiOiJyZWNydWl0ZXIifQ.", "sub:recruiter")]
-    [InlineData("not-a-jwt", RecruiterPartition.Unidentified)]
-    [InlineData(null, RecruiterPartition.Unidentified)]
-    public void The_rate_limit_partition_is_the_subject_of_the_unvalidated_token(string? token, string expected)
+    [Fact]
+    public void The_rate_limit_partition_is_the_subject_of_the_unvalidated_token()
     {
-        Assert.Equal(expected, RecruiterPartition.KeyFor(token));
+        Assert.Equal("sub:recruiter", RecruiterPartition.KeyFor(TestTokens.WithoutSignature("recruiter")));
+        Assert.Equal("sub:recruiter", RecruiterPartition.KeyFor(TestTokens.WithoutSignature("recruiter", "forged-signature")));
+        Assert.Equal(RecruiterPartition.Unidentified, RecruiterPartition.KeyFor("not-a-jwt"));
+        Assert.Equal(RecruiterPartition.Unidentified, RecruiterPartition.KeyFor(TestTokens.WithoutSignature(string.Empty)));
+        Assert.Equal(RecruiterPartition.Unidentified, RecruiterPartition.KeyFor((string?)null));
     }
 
     private static string Render(LogEvent logEvent) =>
