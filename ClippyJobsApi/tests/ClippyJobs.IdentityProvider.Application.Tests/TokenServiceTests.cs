@@ -1,0 +1,114 @@
+using System.Security.Claims;
+using ClippyJobs.IdentityProvider.Application.Authentication;
+using ClippyJobs.IdentityProvider.Application.Clients;
+using ClippyJobs.IdentityProvider.Application.Tokens;
+using ClippyJobs.IdentityProvider.Domain.Clients;
+using ClippyJobs.IdentityProvider.Domain.Users;
+using Microsoft.Extensions.Options;
+
+namespace ClippyJobs.IdentityProvider.Application.Tests;
+
+public class TokenServiceTests
+{
+    private readonly CountingPasswordHasher _hasher = new();
+    private readonly FakeUserRepository _users = new();
+    private readonly FakeClientDirectory _clients = new();
+    private readonly RecordingTokenPrincipalFactory _principals = new();
+
+    private TokenService CreateService()
+    {
+        _users.Users.Add(new User("alice", _hasher.Hash("S3cret!"), ["Operator", "Reviewer"]));
+        _clients.Clients["svc"] = new Client("svc", "unused", ["Writer"]);
+        return new TokenService(
+            new UserAuthenticationService(_users, _hasher),
+            new ClientTokenService(_clients),
+            new TokenGrantFactory(Options.Create(new IdpTokenOptions())),
+            _principals);
+    }
+
+    [Fact]
+    public async Task A_password_grant_with_the_right_password_is_granted_with_the_principal_of_the_user_grant()
+    {
+        var service = CreateService();
+
+        var result = await service.IssueAsync(TokenRequest.ForPassword("alice", "S3cret!"), CancellationToken.None);
+
+        var granted = Assert.IsType<TokenResult.Granted>(result);
+        Assert.Same(_principals.Created.Single().Principal, granted.Principal);
+        var grant = _principals.Created.Single().Grant;
+        Assert.Equal(_users.Users.Single().Id.ToString(), grant.Subject);
+        Assert.Equal(["Operator", "Reviewer"], grant.Roles.Order());
+        Assert.Equal(TimeSpan.FromMinutes(60), grant.Lifetime);
+    }
+
+    [Fact]
+    public async Task A_password_grant_with_a_wrong_password_is_an_invalid_grant()
+    {
+        var service = CreateService();
+
+        var result = await service.IssueAsync(TokenRequest.ForPassword("alice", "wrong"), CancellationToken.None);
+
+        Assert.IsType<TokenResult.InvalidGrant>(result);
+        Assert.Empty(_principals.Created);
+    }
+
+    [Fact]
+    public async Task A_password_grant_for_an_unknown_login_is_an_invalid_grant_and_still_verifies_the_dummy_hash()
+    {
+        var service = CreateService();
+        var before = _hasher.VerifyCalls;
+
+        var result = await service.IssueAsync(TokenRequest.ForPassword("nobody", "S3cret!"), CancellationToken.None);
+
+        Assert.IsType<TokenResult.InvalidGrant>(result);
+        Assert.Equal(1, _hasher.VerifyCalls - before);
+        Assert.Empty(_principals.Created);
+    }
+
+    [Fact]
+    public async Task A_client_credentials_grant_is_granted_with_the_principal_of_the_client_grant()
+    {
+        var service = CreateService();
+
+        var result = await service.IssueAsync(TokenRequest.ForClientCredentials("svc"), CancellationToken.None);
+
+        var granted = Assert.IsType<TokenResult.Granted>(result);
+        Assert.Same(_principals.Created.Single().Principal, granted.Principal);
+        var grant = _principals.Created.Single().Grant;
+        Assert.Equal("svc", grant.Subject);
+        Assert.Equal(["Writer"], grant.Roles);
+        Assert.Equal(TimeSpan.FromMinutes(15), grant.Lifetime);
+    }
+
+    [Fact]
+    public async Task An_unsupported_grant_type_throws()
+    {
+        var service = CreateService();
+        var request = new TokenRequest((TokenGrantType)42, null, null, null);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.IssueAsync(request, CancellationToken.None));
+    }
+
+    [Fact]
+    public void A_password_request_never_prints_the_password()
+    {
+        var password = $"pw-{Guid.NewGuid():N}";
+
+        var text = TokenRequest.ForPassword("alice", password).ToString();
+
+        Assert.DoesNotContain(password, text, StringComparison.Ordinal);
+        Assert.Contains("alice", text, StringComparison.Ordinal);
+    }
+
+    private sealed class RecordingTokenPrincipalFactory : ITokenPrincipalFactory
+    {
+        public List<(TokenGrant Grant, ClaimsPrincipal Principal)> Created { get; } = [];
+
+        public ClaimsPrincipal Create(TokenGrant grant)
+        {
+            var principal = new ClaimsPrincipal(new ClaimsIdentity());
+            Created.Add((grant, principal));
+            return principal;
+        }
+    }
+}

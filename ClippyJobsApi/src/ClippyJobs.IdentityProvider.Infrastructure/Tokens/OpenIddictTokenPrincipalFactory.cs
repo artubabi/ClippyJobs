@@ -4,11 +4,11 @@ using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
-namespace ClippyJobs.IdentityProvider.Api;
+namespace ClippyJobs.IdentityProvider.Infrastructure.Tokens;
 
-public static class TokenPrincipal
+public class OpenIddictTokenPrincipalFactory : ITokenPrincipalFactory
 {
-    public static ClaimsPrincipal Create(TokenGrant grant)
+    public ClaimsPrincipal Create(TokenGrant grant)
     {
         var identity = new ClaimsIdentity(TokenValidationParameters.DefaultAuthenticationType, Claims.Name, Claims.Role);
         identity.AddClaim(new Claim(Claims.Subject, grant.Subject));

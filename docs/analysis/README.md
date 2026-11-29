@@ -15,7 +15,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | CI | `.github/workflows/ci.yml`: .NET build and test, Angular lint, format, typecheck, test and build, agent lint, type check and test (task 13), gitleaks (task 02) |
 | Infrastructure | `docker-compose.yml` with `mssql`, `migrator` (DbUp, `Dockerfile.migrator`), `api` (host port 5000), `agent` (no host port, task 13), `mcp` (no host port, task 29) and `app` (host port 8080). Variables in `.env.example` (task 04) |
 | Database | `ClippyJobs.DbMigrator` with the audit table and the `idp` schema, `ClippyJobsDbContext`, `EfRepository<T>`, audit interceptor, `/health` (task 04). Integration tests run against Testcontainers SQL Server |
-| Identity | `ClippyJobs.IdentityProvider.Api`, `.Application`, `.Domain` and `.Infrastructure` (OpenIddict, `idp` schema, password and client credentials grants, provisioning) and the `idp` compose service. Sign-in, guard and logout in the app (task 06), layering in task 26 |
+| Identity | `ClippyJobs.IdentityProvider.Api`, `.Application`, `.Domain` and `.Infrastructure` (OpenIddict, `idp` schema, password and client credentials grants, provisioning) and the `idp` compose service. Sign-in, guard and logout in the app (task 06), layering in task 26, the Api reduced to endpoint mapping and command dispatch over `TokenService`, `PasswordHashService` and `SigningKeyService`, with the principal factory and the key generator in Infrastructure (task 31, [arc42 5.4](../arc42/05-building-block-view.md#54-level-2--clippyjobsidentityprovider)) |
 | Job postings | `JobPosting` aggregate with requirements, recruiter endpoints under `/job-postings` ([arc42 5.2.4](../arc42/05-building-block-view.md#524-recruiter-api)), list and editor pages in the app (task 07) |
 | Synthetic data | `ClippyJobs.SyntheticData`: deterministic CV generator, 21 demo CV PDFs with prompt injection variants, posting templates, seeder with an extension point. `ClippyJobs.DbMigrator` seeds the postings when `SEED_SYNTHETIC_DATA=true` (task 08, [arc42 8.10](../arc42/08-crosscutting-concepts.md#810-synthetic-data)) |
 | CV pipeline | `Candidate`, `CvDocument`, `PdfCvTextExtractor`, `RuleBasedCvSanitizer`, `CvRegistrationService`. The migrator registers the 21 demo CVs when seeding (task 09, [arc42 8.4.1](../arc42/08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)) |
@@ -39,7 +39,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Header alignment | The brand name defines the brand's baseline, and both shell headers align their text to it ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 25) |
 | MCP server | `ClippyJobs.McpServer` (compose service `mcp`, `Dockerfile.mcp`, `backend` network only): read-only MCP tools over the recruiter endpoints with the recruiter's forwarded token and over the bundled documentation, service key `MCP_SERVICE_API_KEY`, token bucket per recruiter under a global ceiling, allow-list projections of CV-bearing DTOs, result and time limits, `GET /screening-runs` in the API, tests in `ClippyJobs.McpServer.Tests` ([arc42 5.7](../arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp), [ADR-017](../arc42/adr/ADR-017-read-only-mcp-server.md)) (task 29) |
 | AI assistant | Assistant mode of the agent service (`POST /assistant`: the 14 read-only MCP tools only, the recruiter's token and the MCP key only in the CLI environment, per-question limits, `prompts/assistant.md`, output checks), `POST /assistant/chat` in the API (`AssistantService`, `HttpAssistantClient`, `Assistant` bucket per recruiter), a longer nginx read timeout for that path, and the assistant panel in the recruiter layout; nothing of a conversation is stored ([arc42 5.2.12](../arc42/05-building-block-view.md#5212-assistant-api), [5.3](../arc42/05-building-block-view.md#assistant-mode), [5.5](../arc42/05-building-block-view.md#assistant-ui), [8.4.8](../arc42/08-crosscutting-concepts.md#848-ai-assistant), [ADR-018](../arc42/adr/ADR-018-ai-assistant-read-only-advisor.md)) (task 30) |
-| Missing | Task 31: the identity provider endpoint and command refactor. Tasks 01 to 30 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
+| Missing | Nothing. Tasks 01 to 31 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
 
 ## Task Order
 
@@ -75,7 +75,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 28 | [Fairness audits from the web app](tasks/28-fairness-audits-in-web-app.md) | `feature/fairness-audits-in-web-app` | 23 | API, App | Done |
 | 29 | [MCP server](tasks/29-mcp-server.md) | `feature/mcp-server` | 23 | MCP | Done |
 | 30 | [AI assistant for the recruiter](tasks/30-ai-assistant.md) | `feature/ai-assistant` | 29 | API, Agent, App | Done |
-| 31 | [Identity provider: minimal endpoint and command services](tasks/31-idp-endpoints-and-commands.md) | `feature/idp-endpoints-and-commands` | 26 | IdP | To do |
+| 31 | [Identity provider: minimal endpoint and command services](tasks/31-idp-endpoints-and-commands.md) | `feature/idp-endpoints-and-commands` | 26 | IdP | Done |
 
 ## Dependency Graph
 
