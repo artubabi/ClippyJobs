@@ -37,7 +37,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Recruiter dashboard | `GET /dashboard` (`DashboardQueryService`, `DashboardReader`), the daily budget rule extracted into `DailyBudgetService`, the agent status relay `IAgentClient.GetStatusAsync` (agent `GET /health`, 2 s, no retry) behind `AgentStatusService` and `GET /agent-status`, the dashboard page at `/recruiter` and the agent status chip on the screening panel, which rechecks every 30 s and disables Start when the agent cannot screen ([arc42 5.2.11](../arc42/05-building-block-view.md#5211-dashboard-api), [5.5](../arc42/05-building-block-view.md#dashboard-ui)) (task 23) |
 | Browser tab icon | The brand paperclip as tab, bookmark and home-screen icon, linked from `index.html` ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 24) |
 | Header alignment | The brand name defines the brand's baseline, and both shell headers align their text to it ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 25) |
-| Missing | Nothing. Tasks 01 to 27 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
+| Missing | Tasks 28 to 31: fairness audits from the web app, the MCP server, the AI assistant for the recruiter and the identity provider endpoint and command refactor. Tasks 01 to 27 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
 
 ## Task Order
 
@@ -70,6 +70,10 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 25 | [Header alignment](tasks/25-header-alignment.md) | `feature/header-alignment` | 18 | App | Done |
 | 26 | [Identity provider layering and Common libraries](tasks/26-identity-provider-layering.md) | `feature/idp-layering` | 18 | IdP, API | Done |
 | 27 | [Remove `params` from the code](tasks/27-remove-params.md) | `feature/remove-params` | 18 | API | Done |
+| 28 | [Fairness audits from the web app](tasks/28-fairness-audits-in-web-app.md) | `feature/fairness-audits-in-web-app` | 23 | API, App | To do |
+| 29 | [MCP server](tasks/29-mcp-server.md) | `feature/mcp-server` | 23 | MCP | To do |
+| 30 | [AI assistant for the recruiter](tasks/30-ai-assistant.md) | `feature/ai-assistant` | 29 | API, Agent, App | To do |
+| 31 | [Identity provider: minimal endpoint and command services](tasks/31-idp-endpoints-and-commands.md) | `feature/idp-endpoints-and-commands` | 26 | IdP | To do |
 
 ## Dependency Graph
 
@@ -104,6 +108,10 @@ flowchart LR
     t18 --> t25["25 header-alignment"]
     t18 --> t26["26 idp-layering"]
     t18 --> t27["27 remove-params"]
+    t23 --> t28["28 fairness-audits-in-web-app"]
+    t23 --> t29["29 mcp-server"]
+    t29 --> t30["30 ai-assistant"]
+    t26 --> t31["31 idp-endpoints-and-commands"]
 ```
 
 ### Parallel Work
@@ -116,6 +124,8 @@ Tasks that share no dependency path can run in parallel on separate branches:
 | 03 + 02 | 04, 05 |
 | 14 | 15, 16 |
 | 18 | 19, 20, 21, 23, 24, 25, 26, 27 (22 after 21) |
+| 23 | 28, 29 (30 after 29) |
+| 26 | 31 |
 
 Task 13 can start in parallel with 12 once the HTTP contract of the agent endpoints ([`contracts/agent-tools.md`](contracts/agent-tools.md)) is merged or agreed. Task 13 then tests against a fake API.
 
