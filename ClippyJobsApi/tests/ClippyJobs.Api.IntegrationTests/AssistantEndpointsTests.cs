@@ -197,7 +197,9 @@ public class AssistantEndpointsTests(ClippyJobsApiFactory factory)
 
         var events = factory.LogSink.Events.Skip(firstEvent).ToList();
         var text = string.Join('\n', events.Select(Everything));
-        Assert.Contains(events, logEvent => logEvent.Properties.TryGetValue("AssistantOutcome", out var outcome) && outcome.ToString() == "\"answered\"");
+        // Like LogHygieneTests, anchored on the request log of this host; the content of the service's own
+        // metadata line is pinned by AssistantServiceTests.
+        Assert.Contains(events, logEvent => Everything(logEvent).Contains("/assistant/chat", StringComparison.Ordinal));
         Assert.DoesNotContain(QuestionMarker, text, StringComparison.Ordinal);
         Assert.DoesNotContain(FakeAssistantClient.AnswerMarker, text, StringComparison.Ordinal);
         Assert.DoesNotContain(token, text, StringComparison.Ordinal);
