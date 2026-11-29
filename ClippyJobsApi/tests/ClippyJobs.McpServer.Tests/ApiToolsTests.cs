@@ -19,15 +19,14 @@ public class ApiToolsTests
     [
         new("list_postings", "/job-postings", api => PostingTools.ListPostingsAsync(api, CancellationToken.None)),
         new("get_posting", $"/job-postings/{Id}", api => PostingTools.GetPostingAsync(api, Id, CancellationToken.None)),
-        new("pipeline_summary", $"/job-postings/{Id}/applications", api => PipelineTools.PipelineSummaryAsync(api, Id, CancellationToken.None)),
         new("list_applications", $"/job-postings/{Id}/applications", api => PipelineTools.ListApplicationsAsync(api, Id, null, CancellationToken.None)),
         new("get_application", $"/applications/{Id}", api => PipelineTools.GetApplicationAsync(api, Id, CancellationToken.None)),
         new("list_screening_runs", "/screening-runs", api => ScreeningTools.ListScreeningRunsAsync(api, null, CancellationToken.None)),
-        new("get_screening_run", $"/screening-runs/{Id}", api => ScreeningTools.GetScreeningRunAsync(api, Id, CancellationToken.None)),
+        new("get_screening_run", $"/screening-runs/{Id}", api => ScreeningTools.GetScreeningRunAsync(api, Id, null, CancellationToken.None)),
         new("get_budget_status", "/dashboard", api => ScreeningTools.GetBudgetStatusAsync(api, CancellationToken.None)),
         new("get_agent_status", "/agent-status", api => ScreeningTools.GetAgentStatusAsync(api, CancellationToken.None)),
         new("list_fairness_audits", "/fairness-audits", api => FairnessTools.ListFairnessAuditsAsync(api, CancellationToken.None)),
-        new("get_fairness_audit", $"/fairness-audits/{Id}", api => FairnessTools.GetFairnessAuditAsync(api, Id, CancellationToken.None)),
+        new("get_fairness_audit", $"/fairness-audits/{Id}", api => FairnessTools.GetFairnessAuditAsync(api, Id, 0, 0, CancellationToken.None)),
     ];
 
     [Theory]
@@ -110,15 +109,9 @@ public class ApiToolsTests
     {
         var harness = new ToolHarness(maxResultCharacters: 1000);
         var big = new string('a', 2000);
-        harness.Api.Json(tool.Path, $$"""{"budget":{"note":"{{big}}"},"value":"{{big}}","items":[{"stage":"New","text":"{{big}}"}]}""");
+        harness.Api.Json(tool.Path, $$"""{"budget":{"note":"{{big}}"},"value":"{{big}}","error":"{{big}}","rejectionReason":"{{big}}","cvName":"{{big}}"}""");
 
         var result = await tool.Invoke(harness.Tool);
-
-        if (tool.Tool == "pipeline_summary")
-        {
-            ToolHarness.Data(result);
-            return;
-        }
 
         var error = ToolHarness.Error(result);
         Assert.Equal("result_too_large", error.GetProperty("code").GetString());
@@ -170,17 +163,62 @@ public class ApiToolsTests
     }
 
     [Fact]
-    public async Task The_pipeline_summary_counts_every_stage_in_pipeline_order()
+    public async Task The_pipeline_summary_counts_every_stage_from_the_dashboard_without_listing_applications()
     {
         var harness = new ToolHarness();
-        harness.Api.Json($"/job-postings/{Id}/applications", """[{"stage":"New"},{"stage":"New"},{"stage":"Shortlisted"},{"stage":"Rejected"}]""");
+        harness.Api.Json($"/job-postings/{Id}", """{"id":"x","title":"Backend","status":"Published"}""");
+        harness.Api.Json("/dashboard", $$"""
+            {"pipeline":[{"jobPostingId":"{{Guid.NewGuid()}}","stages":[{"stage":"New","count":9}]},
+                         {"jobPostingId":"{{Id}}","title":"Backend","status":"Published","stages":[{"stage":"New","count":2},{"stage":"Assessed","count":0},{"stage":"Shortlisted","count":1},{"stage":"Interviewed","count":0},{"stage":"Offer","count":0},{"stage":"Rejected","count":1}]}]}
+            """);
 
         var data = ToolHarness.Data(await PipelineTools.PipelineSummaryAsync(harness.Tool, Id, CancellationToken.None));
 
         Assert.Equal(Id.ToString(), data.GetProperty("jobPostingId").GetString());
+        Assert.Equal("Backend", data.GetProperty("title").GetString());
         Assert.Equal(4, data.GetProperty("total").GetInt32());
         var stages = data.GetProperty("stages").EnumerateObject().Select(stage => (stage.Name, stage.Value.GetInt32())).ToList();
         Assert.Equal([("New", 2), ("Assessed", 0), ("Shortlisted", 1), ("Interviewed", 0), ("Offer", 0), ("Rejected", 1)], stages);
+        Assert.DoesNotContain(harness.Api.Requests, request => request.PathAndQuery.EndsWith("/applications", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_draft_posting_has_no_applications_in_the_pipeline_summary()
+    {
+        var harness = new ToolHarness();
+        harness.Api.Json($"/job-postings/{Id}", """{"title":"Draft","status":"Draft"}""");
+        harness.Api.Json("/dashboard", """{"pipeline":[]}""");
+
+        var data = ToolHarness.Data(await PipelineTools.PipelineSummaryAsync(harness.Tool, Id, CancellationToken.None));
+
+        Assert.Equal(0, data.GetProperty("total").GetInt32());
+        Assert.All(data.GetProperty("stages").EnumerateObject(), stage => Assert.Equal(0, stage.Value.GetInt32()));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, "job_posting.not_found")]
+    [InlineData(HttpStatusCode.Forbidden, "auth.forbidden")]
+    public async Task The_pipeline_summary_of_an_unknown_or_forbidden_posting_is_an_error(HttpStatusCode status, string code)
+    {
+        var harness = new ToolHarness();
+        harness.Api.Json($"/job-postings/{Id}", $$"""{"code":"{{code}}"}""", status);
+
+        var error = ToolHarness.Error(await PipelineTools.PipelineSummaryAsync(harness.Tool, Id, CancellationToken.None));
+
+        Assert.Equal(code, error.GetProperty("code").GetString());
+        Assert.DoesNotContain(harness.Api.Requests, request => request.PathAndQuery == "/dashboard");
+    }
+
+    [Fact]
+    public async Task A_failing_dashboard_fails_the_pipeline_summary()
+    {
+        var harness = new ToolHarness();
+        harness.Api.Json($"/job-postings/{Id}", """{"title":"Backend"}""");
+        harness.Api.Json("/dashboard", """{"code":"unexpected_error"}""", HttpStatusCode.InternalServerError);
+
+        var error = ToolHarness.Error(await PipelineTools.PipelineSummaryAsync(harness.Tool, Id, CancellationToken.None));
+
+        Assert.Equal("upstream_error", error.GetProperty("code").GetString());
     }
 
     [Fact]

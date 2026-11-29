@@ -165,6 +165,9 @@ services:
       RateLimiting__McpTools__TokenLimit: ${RATE_LIMIT_MCP_BURST:-30}
       RateLimiting__McpTools__TokensPerPeriod: ${RATE_LIMIT_MCP_REFILL:-1}
       RateLimiting__McpTools__ReplenishmentPeriodSeconds: ${RATE_LIMIT_MCP_PERIOD_SECONDS:-2}
+      RateLimiting__McpTotal__TokenLimit: ${RATE_LIMIT_MCP_TOTAL_BURST:-120}
+      RateLimiting__McpTotal__TokensPerPeriod: ${RATE_LIMIT_MCP_TOTAL_REFILL:-4}
+      RateLimiting__McpTotal__ReplenishmentPeriodSeconds: ${RATE_LIMIT_MCP_TOTAL_PERIOD_SECONDS:-1}
     networks:
       - backend
     volumes:

@@ -79,7 +79,7 @@
   },
   {
     "name": "get_fairness_audit",
-    "description": "Reads one fairness audit: configuration, progress, budget and cost, alarm thresholds, the statistical result per attribute (rates, medians, effects, raw and adjusted p-values, A/A noise, alarm, insufficient power) and the counterfactual pairs.",
+    "description": "Reads one fairness audit: configuration, progress, budget and cost, alarm thresholds, the statistical result per attribute (rates, medians, effects, raw and adjusted p-values, A/A noise, alarm, insufficient power) and the number of counterfactual pairs. The pairs themselves come in pages: set pairsCount (at most 50) and pairsFrom.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -87,6 +87,20 @@
           "description": "Id of the fairness audit (a GUID from list_fairness_audits).",
           "type": "string",
           "format": "uuid"
+        },
+        "pairsFrom": {
+          "description": "Position of the first pair to return, from 0, in creation order.",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "pairsCount": {
+          "description": "How many pairs to return, 0 to 50. Default 0: results only.",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 50
         }
       },
       "required": [
@@ -127,7 +141,7 @@
   },
   {
     "name": "get_screening_run",
-    "description": "Reads one screening run: status, progress, limits, turns, cost, error, every assessment (score, recommendation, rationale, needs human review, CV flags, evidence per requirement with CV quotes) and the shortlist proposal with its decision.",
+    "description": "Reads one screening run: status, progress, limits, turns, cost, error, one line per assessment (application, score, recommendation, needs human review, CV flags) and the shortlist proposal with its ranked candidates and decision. With an application id it adds that application's full assessment (rationale and evidence per requirement with CV quotes) and its proposal justification.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -135,6 +149,15 @@
           "description": "Id of the screening run (a GUID from list_screening_runs).",
           "type": "string",
           "format": "uuid"
+        },
+        "applicationId": {
+          "description": "Optional id of an application assessed in this run, to read its rationale, evidence and proposal justification.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "default": null
         }
       },
       "required": [
@@ -247,7 +270,7 @@
   },
   {
     "name": "pipeline_summary",
-    "description": "Counts the applications of one job posting per pipeline stage (New, Assessed, Shortlisted, Interviewed, Offer, Rejected), with the total.",
+    "description": "Counts the applications of one job posting per pipeline stage (New, Assessed, Shortlisted, Interviewed, Offer, Rejected), with the total, the posting's title and status.",
     "inputSchema": {
       "type": "object",
       "properties": {

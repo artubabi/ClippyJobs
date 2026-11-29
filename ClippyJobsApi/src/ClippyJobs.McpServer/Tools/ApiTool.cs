@@ -5,22 +5,34 @@ using ModelContextProtocol.Protocol;
 
 namespace ClippyJobs.McpServer.Tools;
 
-/// <summary>Runs one API read for a tool: removes the fields no tool may return and maps every failure to a clear tool error.</summary>
+/// <summary>
+/// Runs API reads for a tool: removes the fields no tool may return and maps every failure to a clear tool error.
+/// The deny-list is the second guard; tools that read CV-bearing DTOs also project them through an allow-list (<see cref="Projections"/>).
+/// </summary>
 public sealed class ApiTool(ClippyJobsApiClient api, ToolResults results)
 {
+    public ToolResults Results => results;
+
     /// <summary>CV text and the PDF never leave the server, even if an endpoint returned them (arc42 8.4.5).</summary>
     public static IReadOnlySet<string> ForbiddenFields { get; } =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "sanitizedText", "extractedText", "cvText", "originalPdf", "pdf", "canaryToken" };
 
     public async Task<CallToolResult> GetAsync(string tool, string relativePath, CancellationToken cancellationToken, Func<JsonNode?, JsonNode?>? project = null)
     {
+        var read = await ReadAsync(tool, relativePath, cancellationToken);
+        return read.Error ?? results.Data(tool, (project ?? (body => body))(read.Body));
+    }
+
+    /// <summary>One read whose body the tool combines itself: either the body (forbidden fields removed) or the tool error.</summary>
+    public async Task<(JsonNode? Body, CallToolResult? Error)> ReadAsync(string tool, string relativePath, CancellationToken cancellationToken)
+    {
         var response = await api.GetAsync(relativePath, cancellationToken);
         return response.Outcome switch
         {
-            ApiOutcome.Success => results.Data(tool, (project ?? (body => body))(RemoveForbidden(response.Body))),
-            ApiOutcome.TooLarge => results.Error(tool, "upstream_response_too_large", "The API answer is larger than the MCP server accepts. Ask for less."),
-            ApiOutcome.Unavailable => results.Error(tool, "upstream_unavailable", "The ClippyJobs API cannot be reached right now. Try again later."),
-            _ => Failure(tool, response),
+            ApiOutcome.Success => (RemoveForbidden(response.Body), null),
+            ApiOutcome.TooLarge => (null, results.Error(tool, "upstream_response_too_large", "The API answer is larger than the MCP server accepts. Ask for less.")),
+            ApiOutcome.Unavailable => (null, results.Error(tool, "upstream_unavailable", "The ClippyJobs API cannot be reached right now. Try again later.")),
+            _ => (null, Failure(tool, response)),
         };
     }
 

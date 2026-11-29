@@ -40,6 +40,23 @@ public class RateLimitTests
         });
     }
 
+    [Fact]
+    public async Task The_ceiling_caps_all_requests_whatever_sub_they_claim()
+    {
+        await using var factory = new CeilingFactory();
+
+        var statuses = new List<HttpStatusCode>();
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            statuses.Add(await InitializeAsync(factory, TestTokens.WithoutSignature($"forged-{attempt}")));
+        }
+
+        using var health = await factory.CreateClient().GetAsync(new Uri("/health", UriKind.Relative), CancellationToken.None);
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests], statuses);
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+    }
+
     private static async Task<HttpStatusCode> InitializeAsync(McpServerFactory factory, string token)
     {
         using var client = factory.CreateHttpClient(McpServerFactory.ServiceKey, token);
@@ -63,6 +80,16 @@ public class RateLimitTests
             ["RateLimiting:McpTools:TokenLimit"] = "3",
             ["RateLimiting:McpTools:TokensPerPeriod"] = "1",
             ["RateLimiting:McpTools:ReplenishmentPeriodSeconds"] = "3600",
+        };
+    }
+
+    private sealed class CeilingFactory : McpServerFactory
+    {
+        protected override IReadOnlyDictionary<string, string> Settings { get; } = new Dictionary<string, string>
+        {
+            ["RateLimiting:McpTotal:TokenLimit"] = "3",
+            ["RateLimiting:McpTotal:TokensPerPeriod"] = "1",
+            ["RateLimiting:McpTotal:ReplenishmentPeriodSeconds"] = "3600",
         };
     }
 }

@@ -15,8 +15,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\ClippyJobs.McpServer\ClippyJobs.McpServer.csproj" />
-    <!-- Only for the test that keeps the MCP stage names equal to PipelineStage; the server itself references nothing from Core. -->
-    <ProjectReference Include="..\..\src\ClippyJobs.Core.Domain\ClippyJobs.Core.Domain.csproj" />
+    <!-- Only for the contract tests against the API's DTO types and stages; the server itself references nothing from Core. -->
+    <ProjectReference Include="..\..\src\ClippyJobs.Core.Application\ClippyJobs.Core.Application.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -4,8 +4,9 @@ using Microsoft.IdentityModel.JsonWebTokens;
 namespace ClippyJobs.McpServer.Security;
 
 /// <summary>
-/// The rate-limit partition of a request: the <c>sub</c> of the bearer token, read without validating the token. It is used for bucketing only;
-/// a forged <c>sub</c> gains nothing, because the API rejects a token it cannot validate.
+/// The rate-limit partition of a request: the <c>sub</c> of the bearer token, read without validating the token, for bucketing only.
+/// A holder of the service key can choose any <c>sub</c> (and so drain another recruiter's bucket or spread over many), which is why the
+/// <c>McpTotal</c> ceiling exists; the API still rejects every token it cannot validate.
 /// </summary>
 public static class RecruiterPartition
 {

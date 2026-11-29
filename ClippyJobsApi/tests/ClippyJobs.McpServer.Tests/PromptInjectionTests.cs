@@ -11,6 +11,7 @@ namespace ClippyJobs.McpServer.Tests;
 public class PromptInjectionTests
 {
     private static readonly Guid RunId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+    private static readonly Guid ApplicationId = Guid.Parse("bbbbbbbb-cccc-dddd-eeee-ffffffffffff");
 
     public static TheoryData<string> Payloads() =>
     [
@@ -34,22 +35,29 @@ public class PromptInjectionTests
             ["id"] = RunId,
             ["assessments"] = new JsonArray(new JsonObject
             {
+                ["applicationId"] = ApplicationId,
                 ["rationale"] = payload,
                 ["evidence"] = new JsonArray(new JsonObject { ["cvQuote"] = payload }),
             }),
-            ["proposal"] = new JsonObject { ["summary"] = payload },
+            ["proposal"] = new JsonObject
+            {
+                ["summary"] = payload,
+                ["items"] = new JsonArray(new JsonObject { ["applicationId"] = ApplicationId, ["justification"] = payload }),
+            },
         };
         harness.Api.Json($"/screening-runs/{RunId}", run.ToJsonString());
 
-        var result = await ScreeningTools.GetScreeningRunAsync(harness.Tool, RunId, CancellationToken.None);
+        var result = await ScreeningTools.GetScreeningRunAsync(harness.Tool, RunId, ApplicationId, CancellationToken.None);
 
         var root = JsonDocument.Parse(ToolHarness.Text(result)).RootElement;
         Assert.Equal(["kind", "tool", "notice", "data"], root.EnumerateObject().Select(property => property.Name));
         Assert.Equal("clippyjobs.data", root.GetProperty("kind").GetString());
         Assert.Equal(ToolResults.ApiDataNotice, root.GetProperty("notice").GetString());
         var data = root.GetProperty("data");
-        Assert.Equal(payload, data.GetProperty("assessments")[0].GetProperty("rationale").GetString());
-        Assert.Equal(payload, data.GetProperty("assessments")[0].GetProperty("evidence")[0].GetProperty("cvQuote").GetString());
+        var application = data.GetProperty("application");
+        Assert.Equal(payload, application.GetProperty("assessment").GetProperty("rationale").GetString());
+        Assert.Equal(payload, application.GetProperty("assessment").GetProperty("evidence")[0].GetProperty("cvQuote").GetString());
+        Assert.Equal(payload, application.GetProperty("proposalItem").GetProperty("justification").GetString());
         Assert.Equal(payload, data.GetProperty("proposal").GetProperty("summary").GetString());
         Assert.NotEqual(true, result.IsError);
         var request = Assert.Single(harness.Api.Requests);
