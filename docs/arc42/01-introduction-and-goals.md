@@ -18,6 +18,7 @@ ClippyJobs is a recruitment support application for a fictional company. All dat
 | F8 | Audit trail | Every application submission, recruiter decision and agent action is recorded automatically: who, what, when and on what grounds (see [8.11](08-crosscutting-concepts.md#811-auditing)). |
 | F9 | Languages | The whole user interface, including error messages, is available in English and Polish. |
 | F10 | Recruiter dashboard | The landing page of the recruiter panel gives an overview (pipeline per posting, postings, recent runs, today's budget, the latest fairness audit, whether the agent can screen) and lists what needs the recruiter's attention: shortlist proposals waiting for a decision, screening runs that stopped, applications waiting for screening. It only reads and links to the pages where the recruiter acts ([5.2.11](05-building-block-view.md#5211-dashboard-api), [5.5](05-building-block-view.md#55-level-2--clippyjobsapp)). |
+| F11 | AI assistant | In the recruiter panel the recruiter asks an AI assistant how the system works and about the live data (applications, assessments, screening runs, the budget, fairness audits) and gets answers in the language of the UI with links to pages and documentation sections. The assistant only reads and advises: it never changes anything, decides or ranks candidates, and the conversation is not stored ([ADR-018](adr/ADR-018-ai-assistant-read-only-advisor.md), [5.2.12](05-building-block-view.md#5212-assistant-api), [5.3](05-building-block-view.md#assistant-mode)). |
 
 ## 1.2 Quality Goals
 

@@ -28,6 +28,7 @@
 | Agent | `clippyjobs-agent` | Service running a language model loop (Claude Agent SDK) with custom tools |
 | Agent tool | tool | Function exposed to the model and called within the agent loop (e.g. `submit_assessment`) |
 | MCP server | `clippyjobs-mcp` | Separate, read-only service that offers the recruiter panel's data and the documentation as Model Context Protocol tools to AI clients, acting with the recruiter's token ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)) |
+| AI assistant | `POST /assistant/chat`, `app-assistant-panel` | Read-only advisor in the recruiter panel that answers questions about the system and its live data with the MCP server's tools and the recruiter's token, and never acts ([5.3](05-building-block-view.md#assistant-mode)) |
 | Agent loop | – | Cycle of model → tool call → result → model, until completion or a limit is reached |
 | Prompt injection | – | Attack that places instructions in data (e.g. a CV) to change the model's behaviour |
 | Sanitisation | `ICvSanitizer` | Deterministic .NET cleaning of a CV (invisible characters, instruction patterns) before the agent can read it |

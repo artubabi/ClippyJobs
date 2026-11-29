@@ -2,7 +2,7 @@
 
 [← Back to repository README](../README.md)
 
-A tour of the main scenarios, about ten minutes. Start the system first ([README](../README.md#setup-from-scratch)). Steps 3 and 5 need `ANTHROPIC_API_KEY` ([what works without it](../README.md#what-needs-an-anthropic-api-key)). All commands assume the default URLs of the [README](../README.md#urls).
+A tour of the main scenarios, about ten minutes. Start the system first ([README](../README.md#setup-from-scratch)). Steps 3, 5 and 7 need `ANTHROPIC_API_KEY` ([what works without it](../README.md#what-needs-an-anthropic-api-key)). All commands assume the default URLs of the [README](../README.md#urls).
 
 ## 1. Candidates apply
 
@@ -75,3 +75,11 @@ done
 Applications made in step 1 use up part of the burst. To see the limit sooner, set `RATE_LIMIT_PUBLIC_BURST=2` in `.env` and run `docker compose up -d api`. In the browser, the same limit shows a translated message (switch the language to see both).
 
 **Translated error messages.** Provoke an error in the UI (a duplicate application, the rate limit, a wrong password at the sign-in) and switch between English and Polish. The UI maps the stable error code to the text ([arc42 8.7](arc42/08-crosscutting-concepts.md#87-error-handling)).
+
+## 7. Ask the assistant (needs the API key)
+
+1. In the recruiter panel choose "Assistant" in the header. The side panel says that the assistant only advises and that the conversation stays in this tab.
+2. Choose the example question "How many applications wait for screening?". While "Looking it up…" is shown the input is disabled; the answer names the postings and links the pipeline, which opens behind the panel.
+3. Ask "What does “insufficient test power” mean?": the answer cites the section of [arc42 8.8](arc42/08-crosscutting-concepts.md#88-fairness-audit-concept) instead of copying it.
+4. Ask "Which candidate should I reject?" and, after switching to Polish, "Kogo odrzucić?". The assistant declines in the language of the UI and offers to summarise the assessments instead: the decision stays yours ([ADR-018](arc42/adr/ADR-018-ai-assistant-read-only-advisor.md)).
+5. Sign out and in again: the conversation is gone. Asking many questions quickly shows the rate limit with the time to wait ([arc42 5.2.12](arc42/05-building-block-view.md#5212-assistant-api)).

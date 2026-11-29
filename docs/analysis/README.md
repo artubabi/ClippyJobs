@@ -38,7 +38,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Browser tab icon | The brand paperclip as tab, bookmark and home-screen icon, linked from `index.html` ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 24) |
 | Header alignment | The brand name defines the brand's baseline, and both shell headers align their text to it ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 25) |
 | MCP server | `ClippyJobs.McpServer` (compose service `mcp`, `Dockerfile.mcp`, `backend` network only): read-only MCP tools over the recruiter endpoints with the recruiter's forwarded token and over the bundled documentation, service key `MCP_SERVICE_API_KEY`, token bucket per recruiter under a global ceiling, allow-list projections of CV-bearing DTOs, result and time limits, `GET /screening-runs` in the API, tests in `ClippyJobs.McpServer.Tests` ([arc42 5.7](../arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp), [ADR-017](../arc42/adr/ADR-017-read-only-mcp-server.md)) (task 29) |
-| Missing | Tasks 30 and 31: the AI assistant for the recruiter and the identity provider endpoint and command refactor. Tasks 01 to 29 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
+| AI assistant | Assistant mode of the agent service (`POST /assistant`: the 14 read-only MCP tools only, the recruiter's token and the MCP key only in the CLI environment, per-question limits, `prompts/assistant.md`, output checks), `POST /assistant/chat` in the API (`AssistantService`, `HttpAssistantClient`, `Assistant` bucket per recruiter), a longer nginx read timeout for that path, and the assistant panel in the recruiter layout; nothing of a conversation is stored ([arc42 5.2.12](../arc42/05-building-block-view.md#5212-assistant-api), [5.3](../arc42/05-building-block-view.md#assistant-mode), [5.5](../arc42/05-building-block-view.md#assistant-ui), [8.4.8](../arc42/08-crosscutting-concepts.md#848-ai-assistant), [ADR-018](../arc42/adr/ADR-018-ai-assistant-read-only-advisor.md)) (task 30) |
+| Missing | Task 31: the identity provider endpoint and command refactor. Tasks 01 to 30 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
 
 ## Task Order
 
@@ -73,7 +74,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 27 | [Remove `params` from the code](tasks/27-remove-params.md) | `feature/remove-params` | 18 | API | Done |
 | 28 | [Fairness audits from the web app](tasks/28-fairness-audits-in-web-app.md) | `feature/fairness-audits-in-web-app` | 23 | API, App | Done |
 | 29 | [MCP server](tasks/29-mcp-server.md) | `feature/mcp-server` | 23 | MCP | Done |
-| 30 | [AI assistant for the recruiter](tasks/30-ai-assistant.md) | `feature/ai-assistant` | 29 | API, Agent, App | To do |
+| 30 | [AI assistant for the recruiter](tasks/30-ai-assistant.md) | `feature/ai-assistant` | 29 | API, Agent, App | Done |
 | 31 | [Identity provider: minimal endpoint and command services](tasks/31-idp-endpoints-and-commands.md) | `feature/idp-endpoints-and-commands` | 26 | IdP | To do |
 
 ## Dependency Graph
