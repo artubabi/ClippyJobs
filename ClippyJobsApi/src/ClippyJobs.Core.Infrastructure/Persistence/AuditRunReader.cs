@@ -24,4 +24,12 @@ public class AuditRunReader(ClippyJobsDbContext context) : IAuditRunReader
 
         return [.. rows.Select(row => new AuditRunState(row.Id, row.Application, row.Status, row.CostUsd, row.MaxBudgetUsd, row.Assessment?.Score, row.Assessment?.Recommendation))];
     }
+
+    public async Task<IReadOnlyList<AuditAssessment>> GetAssessmentsAsync(IReadOnlyCollection<Guid> applicationIds, CancellationToken cancellationToken) =>
+        await context.Set<ScreeningRun>().AsNoTracking()
+            .Where(run => run.Purpose == ApplicationPurpose.FairnessAudit && run.Status != ScreeningRunStatus.Pending && run.Status != ScreeningRunStatus.Running)
+            .SelectMany(run => run.Assessments)
+            .Where(assessment => applicationIds.Contains(assessment.ApplicationId))
+            .Select(assessment => new AuditAssessment(assessment.ApplicationId, assessment.Score, assessment.Recommendation))
+            .ToListAsync(cancellationToken);
 }

@@ -14,6 +14,22 @@ public static class FairnessEndpoints
         group.MapGet("/{id:guid}", async (Guid id, FairnessAuditQueryService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetAsync(id, cancellationToken)));
 
+        group.MapGet("/settings", (FairnessAuditService service) => TypedResults.Ok(service.GetSettings()));
+
+        group.MapPost("/estimate", (FairnessAuditRequest request, FairnessAuditService service) => TypedResults.Ok(service.Estimate(request)));
+
+        group.MapPost("/{id:guid}/cancel", async (Guid id, FairnessAuditService service, CancellationToken cancellationToken) =>
+        {
+            await service.CancelAsync(id, cancellationToken);
+            return TypedResults.NoContent();
+        });
+
+        app.MapRecruiterGroup().MapPost("/job-postings/{id:guid}/fairness-audits", async (Guid id, FairnessAuditRequest request, FairnessAuditService service, CancellationToken cancellationToken) =>
+        {
+            var auditId = await service.StartAsync(id, request, cancellationToken);
+            return TypedResults.Accepted($"/fairness-audits/{auditId}", new FairnessAuditStartedDto(auditId));
+        });
+
         return app;
     }
 }

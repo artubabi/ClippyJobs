@@ -46,6 +46,8 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
         builder.UseSetting("ConnectionStrings:ClippyJobs", Database.ConnectionString);
         builder.UseSetting("RateLimiting:PublicSubmissions:TokenLimit", "1000");
         builder.UseSetting("Screening:DailyBudgetUsd", "100000");
+        builder.UseSetting("FairnessAudit:PollIntervalSeconds", "0.05");
+        builder.UseSetting("FairnessAudit:RunWaitMinutes", "1");
         builder.UseSetting("Logging:LogLevel:Default", "Trace"); // let Debug and Trace events reach the capturing sink
         builder.UseSetting("Jwt:Authority", TestTokens.Issuer);
         builder.UseSetting("Jwt:Audience", TestTokens.Audience);

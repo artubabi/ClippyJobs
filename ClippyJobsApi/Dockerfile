@@ -8,6 +8,7 @@ COPY Directory.Build.props ./
 
 # Restore first so the NuGet layer is cached between code changes
 COPY src/ClippyJobs.Api/ClippyJobs.Api.csproj src/ClippyJobs.Api/
+COPY src/ClippyJobs.SyntheticData/ClippyJobs.SyntheticData.csproj src/ClippyJobs.SyntheticData/
 COPY src/ClippyJobs.Core.Infrastructure/ClippyJobs.Core.Infrastructure.csproj src/ClippyJobs.Core.Infrastructure/
 COPY src/ClippyJobs.Core.Application/ClippyJobs.Core.Application.csproj src/ClippyJobs.Core.Application/
 COPY src/ClippyJobs.Core.Domain/ClippyJobs.Core.Domain.csproj src/ClippyJobs.Core.Domain/

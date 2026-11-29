@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ClippyJobs.Core.Infrastructure\ClippyJobs.Core.Infrastructure.csproj" />
+    <ProjectReference Include="..\ClippyJobs.SyntheticData\ClippyJobs.SyntheticData.csproj" />
     <ProjectReference Include="..\ClippyJobs.Common\ClippyJobs.Common.csproj" />
   </ItemGroup>
 

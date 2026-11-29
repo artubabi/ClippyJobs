@@ -1,3 +1,4 @@
+using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Screening;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +14,7 @@ public class ScreeningRunRepository(ClippyJobsDbContext context) : EfRepository<
 
     public async Task<IReadOnlyList<RunBudgetUsage>> ListBudgetUsageSinceAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
         await Set.AsNoTracking()
+            .Where(run => run.Purpose == ApplicationPurpose.Recruitment)
             .Where(run => run.CreatedAt >= since || run.Status == ScreeningRunStatus.Pending || run.Status == ScreeningRunStatus.Running)
             .Select(run => new RunBudgetUsage(run.Status, run.CostUsd, run.MaxBudgetUsd))
             .ToListAsync(cancellationToken);

@@ -1,32 +1,35 @@
+using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Application.Screening;
 using ClippyJobs.Core.Domain.Applications;
-using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Domain.Screening;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace ClippyJobs.FairnessAudit;
+namespace ClippyJobs.Core.Application.Fairness;
 
 public sealed record CollectedAssessments(
     IReadOnlyDictionary<Guid, IReadOnlyList<(int Score, Recommendation Recommendation)>> ByApplication,
     decimal SpentUsd,
     bool BudgetExhausted,
-    string? FatalError);
+    string? FatalError,
+    int RunsDone);
 
 /// <summary>
 /// Starts the single-assessment runs (each application <c>N</c> times), waits for them by polling the database and stops when the audit
 /// budget would be exceeded. Spending is reserved at the run's maximum while it is in flight and replaced by its actual cost afterwards.
+/// After every ended run it reports the progress (runs ended, money spent), one report at a time and always the latest numbers.
 /// </summary>
 public sealed class AssessmentCollector(
     IServiceScopeFactory scopes,
     IOptions<FairnessAuditOptions> options,
     IOptions<ScreeningOptions> screening,
     TimeProvider time,
-    ILogger<AssessmentCollector> logger)
+    ILogger<AssessmentCollector> logger) : IDisposable
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
+    private readonly SemaphoreSlim _reporting = new(1, 1);
 
     // Two runs of the same application must not overlap: both mark it as assessed, and the pipeline stage is a concurrency token.
     private Dictionary<Guid, SemaphoreSlim> _locks = [];
@@ -36,12 +39,20 @@ public sealed class AssessmentCollector(
     private bool _budgetExhausted;
     private int _consecutiveStartFailures;
     private string? _fatalError;
+    private int _runsDone;
+    private Func<int, decimal, Task> _reportProgress = (_, _) => Task.CompletedTask;
 
     // Applications whose run did not finish in time: it may still be active in the API, so they get no further runs.
     private readonly HashSet<Guid> _abandoned = [];
 
-    public async Task<CollectedAssessments> CollectAsync(IReadOnlyList<Guid> applicationIds, int repetitions, decimal budgetUsd, CancellationToken cancellationToken)
+    public async Task<CollectedAssessments> CollectAsync(
+        IReadOnlyList<Guid> applicationIds,
+        int repetitions,
+        decimal budgetUsd,
+        Func<int, decimal, Task> reportProgress,
+        CancellationToken cancellationToken)
     {
+        _reportProgress = reportProgress;
         var assessments = new Dictionary<Guid, List<(int, Recommendation)>>();
         foreach (var id in applicationIds)
         {
@@ -60,7 +71,8 @@ public sealed class AssessmentCollector(
             assessments.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<(int Score, Recommendation Recommendation)>)pair.Value),
             _settled,
             _budgetExhausted,
-            _fatalError);
+            _fatalError,
+            _runsDone);
     }
 
     private async Task WorkAsync(Queue<Guid> queue, Dictionary<Guid, List<(int, Recommendation)>> assessments, decimal budgetUsd, CancellationTokenSource stop)
@@ -94,18 +106,35 @@ public sealed class AssessmentCollector(
                 _reserved += maxCost;
             }
 
-            await AssessOnceAsync(applicationId, assessments, stop);
+            if (await AssessOnceAsync(applicationId, assessments, stop))
+            {
+                await ReportProgressAsync();
+            }
         }
     }
 
-    private async Task AssessOnceAsync(Guid applicationId, Dictionary<Guid, List<(int, Recommendation)>> assessments, CancellationTokenSource stop)
+    // Returns whether a run was started, so that the progress changed.
+    private async Task<bool> AssessOnceAsync(Guid applicationId, Dictionary<Guid, List<(int, Recommendation)>> assessments, CancellationTokenSource stop)
     {
         var reservation = screening.Value.MaxBudgetUsd;
         var cost = 0m;
         var started = false;
         var finished = false;
         var applicationLock = _locks[applicationId];
-        await applicationLock.WaitAsync(stop.Token);
+        try
+        {
+            await applicationLock.WaitAsync(stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            lock (_gate)
+            {
+                _reserved -= reservation;
+            }
+
+            return false;
+        }
+
         try
         {
             // The run that held the lock may just have timed out: then it can still be active and this repetition must not start.
@@ -113,7 +142,7 @@ public sealed class AssessmentCollector(
             {
                 if (_abandoned.Contains(applicationId))
                 {
-                    return;
+                    return false;
                 }
             }
 
@@ -122,7 +151,7 @@ public sealed class AssessmentCollector(
             if (runId is null)
             {
                 finished = true;
-                return;
+                return false;
             }
 
             var state = await WaitAsync(runId.Value, stop.Token);
@@ -136,7 +165,7 @@ public sealed class AssessmentCollector(
 
                 finished = true;
                 cost = reservation;
-                return;
+                return true;
             }
 
             finished = true;
@@ -154,9 +183,12 @@ public sealed class AssessmentCollector(
             {
                 logger.LogWarning("Run {RunId} ended as {Status} without an assessment", state.RunId, state.Status);
             }
+
+            return true;
         }
         catch (OperationCanceledException)
         {
+            return started;
         }
         catch (Exception exception)
         {
@@ -168,6 +200,7 @@ public sealed class AssessmentCollector(
             }
 
             await stop.CancelAsync();
+            return started;
         }
         finally
         {
@@ -182,11 +215,41 @@ public sealed class AssessmentCollector(
             {
                 _reserved -= reservation;
                 _settled += cost;
+                if (started)
+                {
+                    _runsDone++;
+                }
             }
         }
     }
 
-    // Returns null when the run could not be started. A refusal because of the daily budget ends the audit as incomplete.
+    // A failed report is logged and skipped: the next one carries the newer numbers, and the end of the audit stores the final ones.
+    private async Task ReportProgressAsync()
+    {
+        await _reporting.WaitAsync(CancellationToken.None);
+        try
+        {
+            int done;
+            decimal spent;
+            lock (_gate)
+            {
+                done = _runsDone;
+                spent = _settled;
+            }
+
+            await _reportProgress(done, spent);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "The progress of the audit could not be stored");
+        }
+        finally
+        {
+            _reporting.Release();
+        }
+    }
+
+    // Returns null when the run could not be started. Audit runs are not counted by the daily screening budget (arc42 8.4.4).
     private async Task<Guid?> StartAsync(Guid applicationId, CancellationToken cancellationToken)
     {
         try
@@ -200,16 +263,6 @@ public sealed class AssessmentCollector(
             }
 
             return runId;
-        }
-        catch (ConflictException exception) when (exception.Code == ScreeningErrorCodes.DailyBudgetExceeded)
-        {
-            lock (_gate)
-            {
-                _budgetExhausted = true;
-            }
-
-            logger.LogWarning("The daily screening budget is used up, the audit stops and ends incomplete");
-            return null;
         }
         catch (FriendlyException exception) when (exception.Code == ScreeningErrorCodes.AgentUnavailable)
         {
@@ -247,4 +300,6 @@ public sealed class AssessmentCollector(
 
         return null;
     }
+
+    public void Dispose() => _reporting.Dispose();
 }

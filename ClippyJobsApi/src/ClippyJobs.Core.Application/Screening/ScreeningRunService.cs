@@ -57,7 +57,7 @@ public class ScreeningRunService(
         return await SendAsync(run);
     }
 
-    /// <summary>Starts a one-application run without a shortlist, for the fairness audit.</summary>
+    /// <summary>Starts a one-application run without a shortlist, for the fairness audit. Audit runs are limited by the audit's own budget, not by the daily budget.</summary>
     public async Task<Guid> StartSingleAssessmentAsync(Guid applicationId, ApplicationPurpose purpose, CancellationToken cancellationToken)
     {
         var application = await applications.GetByIdAsync(applicationId, cancellationToken)
@@ -69,7 +69,10 @@ public class ScreeningRunService(
             throw new NotFoundException(ScreeningErrorCodes.ApplicationNotFound);
         }
 
-        var run = await CreateSerialisedAsync(() => Task.FromResult(NewRun(application.JobPostingId, purpose, ScreeningMode.SingleAssessment, 1, [application.Id])), cancellationToken);
+        var run = await CreateSerialisedAsync(
+            () => Task.FromResult(NewRun(application.JobPostingId, purpose, ScreeningMode.SingleAssessment, 1, [application.Id])),
+            cancellationToken,
+            checkDailyBudget: purpose == ApplicationPurpose.Recruitment);
         return await SendAsync(run);
     }
 
@@ -99,12 +102,16 @@ public class ScreeningRunService(
         }
     }
 
-    private async Task<ScreeningRun> CreateSerialisedAsync(Func<Task<ScreeningRun>> select, CancellationToken cancellationToken)
+    private async Task<ScreeningRun> CreateSerialisedAsync(Func<Task<ScreeningRun>> select, CancellationToken cancellationToken, bool checkDailyBudget = true)
     {
         await StartLock.WaitAsync(cancellationToken);
         try
         {
-            await EnsureWithinDailyBudgetAsync(cancellationToken);
+            if (checkDailyBudget)
+            {
+                await EnsureWithinDailyBudgetAsync(cancellationToken);
+            }
+
             var run = await select();
             await runs.AddAsync(run, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);

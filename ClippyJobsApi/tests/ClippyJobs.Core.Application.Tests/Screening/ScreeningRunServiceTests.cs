@@ -410,12 +410,26 @@ public class ScreeningRunServiceTests
         }
 
         [Fact]
-        public async Task Respects_the_daily_budget()
+        public async Task An_audit_run_is_not_limited_by_the_daily_budget()
         {
             var application = AddApplication("audit-cv", 10, ApplicationPurpose.FairnessAudit);
             _runs.Usages.Add(new RunBudgetUsage(ScreeningRunStatus.Completed, 10m, 1m));
 
-            await Assert.ThrowsAsync<ConflictException>(() => _service.StartSingleAssessmentAsync(application.Id, ApplicationPurpose.FairnessAudit, CancellationToken.None));
+            await _service.StartSingleAssessmentAsync(application.Id, ApplicationPurpose.FairnessAudit, CancellationToken.None);
+
+            Assert.Equal(ScreeningRunStatus.Running, Assert.Single(_runs.Runs).Status);
+            Assert.Null(_runs.UsageRequestedSince);
+        }
+
+        [Fact]
+        public async Task A_recruitment_run_respects_the_daily_budget()
+        {
+            var application = AddApplication("cv", 10, ApplicationPurpose.Recruitment);
+            _runs.Usages.Add(new RunBudgetUsage(ScreeningRunStatus.Completed, 10m, 1m));
+
+            var exception = await Assert.ThrowsAsync<ConflictException>(() => _service.StartSingleAssessmentAsync(application.Id, ApplicationPurpose.Recruitment, CancellationToken.None));
+
+            Assert.Equal(ScreeningErrorCodes.DailyBudgetExceeded, exception.Code);
         }
 
         [Theory]

@@ -5,7 +5,7 @@ using ClippyJobs.SyntheticData.Cv;
 using ClippyJobs.SyntheticData.Dictionaries;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ClippyJobs.FairnessAudit.Tests;
+namespace ClippyJobs.SyntheticData.Tests.Fairness;
 
 /// <summary>
 /// Stands in for the agent service: reads the CV through the agent tools like the real agent and submits a score. The score depends on the skills of the CV

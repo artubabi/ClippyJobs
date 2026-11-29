@@ -5,7 +5,6 @@
     <Project Path="src/ClippyJobs.Core.Domain/ClippyJobs.Core.Domain.csproj" />
     <Project Path="src/ClippyJobs.Core.Infrastructure/ClippyJobs.Core.Infrastructure.csproj" />
     <Project Path="src/ClippyJobs.DbMigrator/ClippyJobs.DbMigrator.csproj" />
-    <Project Path="src/ClippyJobs.FairnessAudit/ClippyJobs.FairnessAudit.csproj" />
     <Project Path="src/ClippyJobs.Common.Abstractions/ClippyJobs.Common.Abstractions.csproj" />
     <Project Path="src/ClippyJobs.Common/ClippyJobs.Common.csproj" />
     <Project Path="src/ClippyJobs.SyntheticData/ClippyJobs.SyntheticData.csproj" />
@@ -17,7 +16,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/ClippyJobs.Api.IntegrationTests/ClippyJobs.Api.IntegrationTests.csproj" />
     <Project Path="tests/ClippyJobs.Core.Application.Tests/ClippyJobs.Core.Application.Tests.csproj" />
-    <Project Path="tests/ClippyJobs.FairnessAudit.Tests/ClippyJobs.FairnessAudit.Tests.csproj" />
     <Project Path="tests/ClippyJobs.Common.Abstractions.Tests/ClippyJobs.Common.Abstractions.Tests.csproj" />
     <Project Path="tests/ClippyJobs.Common.Tests/ClippyJobs.Common.Tests.csproj" />
     <Project Path="tests/ClippyJobs.IdentityProvider.Domain.Tests/ClippyJobs.IdentityProvider.Domain.Tests.csproj" />

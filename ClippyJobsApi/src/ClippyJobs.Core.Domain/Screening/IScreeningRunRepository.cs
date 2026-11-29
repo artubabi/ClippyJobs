@@ -14,6 +14,7 @@ public interface IScreeningRunRepository : IRepository<ScreeningRun>
 {
     Task<ScreeningRun?> GetByProposalIdAsync(Guid proposalId, CancellationToken cancellationToken);
 
+    /// <summary>The budget usage of the <c>Recruitment</c> runs for the daily budget. Audit runs have their own budget per audit.</summary>
     Task<IReadOnlyList<RunBudgetUsage>> ListBudgetUsageSinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
 
     /// <summary>Runs in <c>Pending</c> or <c>Running</c> that were created before the given moment.</summary>

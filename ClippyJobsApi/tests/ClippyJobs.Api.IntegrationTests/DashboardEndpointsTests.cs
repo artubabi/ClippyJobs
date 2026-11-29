@@ -44,7 +44,7 @@ public class DashboardEndpointsTests(ClippyJobsApiFactory factory)
     // The rule of arc42 5.2.8, step 3, written once more in SQL, so the endpoint is checked against the rule and not against its own code.
     private decimal CommittedToday() =>
         decimal.Parse(
-            Scalar("SELECT COALESCE(SUM(CASE WHEN Status IN ('Pending', 'Running', 'TimedOut') THEN CASE WHEN CostUsd > MaxBudgetUsd THEN CostUsd ELSE MaxBudgetUsd END ELSE CostUsd END), 0) FROM dbo.ScreeningRuns WHERE CreatedAt >= CAST(SYSUTCDATETIME() AS date) OR Status IN ('Pending', 'Running')", []),
+            Scalar("SELECT COALESCE(SUM(CASE WHEN Status IN ('Pending', 'Running', 'TimedOut') THEN CASE WHEN CostUsd > MaxBudgetUsd THEN CostUsd ELSE MaxBudgetUsd END ELSE CostUsd END), 0) FROM dbo.ScreeningRuns WHERE Purpose = 'Recruitment' AND (CreatedAt >= CAST(SYSUTCDATETIME() AS date) OR Status IN ('Pending', 'Running'))", []),
             CultureInfo.InvariantCulture);
 
     private static JsonElement Single(JsonElement array, string property, Guid id) =>
