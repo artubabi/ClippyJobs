@@ -28,6 +28,7 @@ builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.C
 builder.Services.AddClippyJobsAuthentication(builder.Configuration);
 builder.Services.AddClientIpTokenBucketPolicies(builder.Configuration, [new RateLimitPolicy(PublicEndpoints.SubmissionsRateLimitPolicy, 5, 1, 720)]);
 builder.Services.AddRouteValueTokenBucketPolicies(builder.Configuration, AgentEndpoints.RunIdRouteValue, [new RateLimitPolicy(AgentEndpoints.RateLimitPolicy, 30, 2, 1)]);
+builder.Services.AddAssistantRateLimit(builder.Configuration);
 builder.Services.AddHealthChecks().AddDbContextCheck<ClippyJobsDbContext>();
 
 var app = builder.Build();
@@ -46,6 +47,7 @@ app.MapScreening();
 app.MapShortlist();
 app.MapFairness();
 app.MapDashboard();
+app.MapAssistant();
 app.MapPublicEndpoints();
 app.MapAgentEndpoints();
 
