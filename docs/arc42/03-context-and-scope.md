@@ -44,6 +44,7 @@ flowchart LR
         idp["ClippyJobs.IdentityProvider<br/>[ASP.NET Core, OpenIddict]"]
         api["ClippyJobs.Api"]
         agent["clippyjobs-agent<br/>[Python, Claude Agent SDK]<br/>isolated environment"]
+        mcp["clippyjobs-mcp<br/>[ASP.NET Core, MCP C# SDK]<br/>read-only tools"]
         db[("MS SQL<br/>schemas: dbo, idp")]
     end
     anthropic["Anthropic API<br/>[external]"]
@@ -58,6 +59,7 @@ flowchart LR
     agent -- "HTTP /api/agent/*, Bearer JWT (Agent role)" --> api
     agent -- "HTTP: client credentials" --> idp
     agent -- "HTTPS: Messages API" --> anthropic
+    mcp -- "HTTP /api/* GET, Bearer JWT (recruiter's token)" --> api
     api -- "TDS (EF Core), schema dbo" --> db
     idp -- "TDS (EF Core), schema idp" --> db
 ```
@@ -72,5 +74,6 @@ flowchart LR
 | API → clippyjobs-agent | HTTP, JSON | Starts a run (`POST /runs`), authenticated with a shared service key, and reads the agent status from the anonymous `GET /health` for the dashboard and the screening panel ([5.2.3](05-building-block-view.md#523-infrastructure)). Internal network only. |
 | clippyjobs-agent → API | HTTP, JSON, `Authorization: Bearer` | Agent tools call narrow `/api/agent/*` endpoints protected by the `Agent` policy. |
 | clippyjobs-agent → IdP | HTTP, form | `client_credentials` grant, returns a JWT with the client's roles. |
+| MCP client → clippyjobs-mcp → API | HTTP, MCP Streamable HTTP; JSON, `Authorization: Bearer` | Read-only tools for AI clients inside the compose network: the client sends the service key and the recruiter's token, the MCP server forwards the token to the recruiter endpoints with `GET` only ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)). |
 | clippyjobs-agent → Anthropic API | HTTPS | The only outbound Internet traffic. The API key exists only in the agent container. |
 | .NET hosts → MS SQL | TDS | EF Core through repositories. Core uses the default schema and the IdP uses the `idp` schema. The DbUp migrator creates both. |

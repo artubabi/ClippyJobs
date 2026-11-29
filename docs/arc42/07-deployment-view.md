@@ -14,6 +14,7 @@ flowchart TB
         end
         subgraph back["network: backend (internal, no Internet)"]
             agent["agent<br/>clippyjobs-agent<br/>no host port"]
+            mcp["mcp<br/>clippyjobs-mcp<br/>no host port"]
             mssql[("mssql<br/>mcr.microsoft.com/mssql/server<br/>volume mssql-data<br/>schemas dbo + idp")]
             migr["migrator<br/>clippyjobs-dbmigrator<br/>one-off job"]
         end
@@ -30,6 +31,7 @@ flowchart TB
     api --> agent
     agent --> api
     agent --> idp
+    mcp --> api
     agent_e --> internet
     api --> mssql
     idp --> mssql
@@ -37,9 +39,10 @@ flowchart TB
     api -.-> logs
     idp -.-> logs
     migr -.-> logs
+    mcp -.-> logs
 ```
 
-**Networks.** `backend` is `internal: true`: `mssql`, `migrator`, `api`, `idp` and `agent` talk to each other there, and it has no route to the host or the Internet. `api` and `idp` publish host ports and `app` must reach them, so they are also on `default`. `app` is on `default` only, so it cannot reach `agent` or `mssql`. `agent` is on `backend` and on `egress`, the only network that carries its outbound traffic (Anthropic API). Known gap: `app`, `api` and `idp` still have outbound Internet access through `default` ([D8](11-risks-and-technical-debt.md#112-technical-debt-deliberate-simplifications)).
+**Networks.** `backend` is `internal: true`: `mssql`, `migrator`, `api`, `idp`, `agent` and `mcp` talk to each other there, and it has no route to the host or the Internet. `api` and `idp` publish host ports and `app` must reach them, so they are also on `default`. `app` is on `default` only, so it cannot reach `agent`, `mcp` or `mssql`. `mcp` is on `backend` only, so neither the host nor the browser can reach it, and it has no Internet access. `agent` is on `backend` and on `egress`, the only network that carries its outbound traffic (Anthropic API). Known gap: `app`, `api` and `idp` still have outbound Internet access through `default` ([D8](11-risks-and-technical-debt.md#112-technical-debt-deliberate-simplifications)).
 
 | Service | Image / project | Host port | Notes |
 |---------|-----------------|-----------|-------|
@@ -47,6 +50,7 @@ flowchart TB
 | `api` | `ClippyJobs.Api` | 5000 | Starts after `migrator` completes (`depends_on: service_completed_successfully`). Anonymous `GET /health` includes a database check. Also runs the run-timeout and the fairness audit background services ([5.6](05-building-block-view.md#56-level-2--fairness-audit-execution)), so an audit is started from the recruiter panel and a restart of `api` interrupts a running audit. Writes Serilog files to the `logs` volume (mounted at `/app/logs`). |
 | `idp` | `ClippyJobs.IdentityProvider.Api` (`Dockerfile.idp`) | 5001 | Separate container. Starts after `migrator`. Uses the `idp` schema through the `clippyjobs_idp` login. Provisions the configured users and clients at start-up. Writes Serilog files to the `logs` volume. |
 | `agent` | `clippyjobs-agent` (`ClippyJobsAgent/`, Python) | – | Listens on 8080 on the `backend` network only ([networks](#71-infrastructure--docker-compose-local--demo-environment)). Starts after `api` and `idp`. The only container with the Anthropic API key and the only one whose Internet access is intended. Starts even without `ANTHROPIC_API_KEY` or `AGENT_SERVICE_API_KEY`, then in degraded mode ([7.2](#72-configuration-and-secrets)). |
+| `mcp` | `ClippyJobs.McpServer` (`Dockerfile.mcp`, build context: the repository root, because the image bundles `README.md`, `docs/demo.md` and `docs/arc42`; `Dockerfile.mcp.dockerignore` limits the context) | – | Read-only MCP server on `http://mcp:8080/mcp` ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)), on the `backend` network only. Starts after `api`. Health check: `dotnet ClippyJobs.McpServer.dll healthcheck` (anonymous `GET /health`, no API call). Without `MCP_SERVICE_API_KEY`, or with a shorter key than 32 characters, the container stops at start-up and the rest of the system runs on. A change of the documentation needs a rebuild of the image. Writes Serilog files to the `logs` volume. |
 | `mssql` | MS SQL Server 2022 (container, image pinned to a specific tag) | – | Data in the `mssql-data` volume, `sqlcmd` health check |
 | `migrator` | `ClippyJobs.DbMigrator` (`Dockerfile.migrator`) | – | Starts after `mssql` is healthy. Runs the DbUp scripts (Core and `idp` schemas), then the seeder (when `SEED_SYNTHETIC_DATA=true`), and exits. Writes Serilog files to the `logs` volume. |
 
@@ -69,7 +73,7 @@ All secrets are passed as environment variables (an `.env` file outside version 
 | `AgentService__BaseUrl`, `AgentService__ApiKey` | api | Agent service address (`http://agent:8080` in compose) and shared service key (compose maps `AGENT_SERVICE_API_KEY`). The API calls `POST {BaseUrl}/runs` with the key and, for the dashboard and the screening panel, `GET {BaseUrl}/health` without it (status relay, [5.2.3](05-building-block-view.md#523-infrastructure)). |
 | `Screening__DailyBudgetUsd`, `Screening__MaxApplicationsPerRun`, `Screening__MaxTurns`, `Screening__MaxBudgetUsd`, `Screening__RunTimeoutMinutes`, `Screening__TimeoutCheckIntervalSeconds` | api | Screening limits and the timeout check interval ([8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). `MaxTurns` and `MaxBudgetUsd` are the limits sent with each run, the agent's own `AGENT_MAX_*` values are the upper bound. Compose sets them from the optional `.env` values `SCREENING_DAILY_BUDGET_USD`, `SCREENING_MAX_APPLICATIONS_PER_RUN`, `SCREENING_MAX_TURNS`, `SCREENING_MAX_BUDGET_USD`, `SCREENING_RUN_TIMEOUT_MINUTES` and `SCREENING_TIMEOUT_CHECK_INTERVAL_SECONDS`. The defaults in `docker-compose.yml` repeat the table in 8.4.4, because the .NET configuration binder rejects an empty value for a number. |
 | `FairnessAudit__DefaultBudgetUsd`, `FairnessAudit__MaxBudgetUsd`, `FairnessAudit__MaxConcurrency`, `FairnessAudit__PollIntervalSeconds`, `FairnessAudit__RunWaitMinutes`, `FairnessAudit__MaxConsecutiveStartFailures` | api | The budget the start dialog proposes (default 5 USD) and the highest budget of one audit (100 USD), runs in flight (4), poll interval (2 s), wait for one run (20 min) and refused starts in a row before the audit fails (3) ([5.6](05-building-block-view.md#56-level-2--fairness-audit-execution), budget rule in [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Compose sets them from the optional `.env` values `FAIRNESS_AUDIT_BUDGET_USD`, `FAIRNESS_AUDIT_MAX_BUDGET_USD`, `FAIRNESS_AUDIT_MAX_CONCURRENCY`, `FAIRNESS_AUDIT_POLL_INTERVAL_SECONDS`, `FAIRNESS_AUDIT_RUN_WAIT_MINUTES` and `FAIRNESS_AUDIT_MAX_CONSECUTIVE_START_FAILURES`. |
-| `RateLimiting__<Policy>__TokenLimit`, `RateLimiting__<Policy>__TokensPerPeriod`, `RateLimiting__<Policy>__ReplenishmentPeriodSeconds` | api, idp | Token bucket parameters per policy (`PublicSubmissions`, `AgentTools` in the API, `Token` in the IdP). Compose sets them from the optional `.env` values `RATE_LIMIT_<POLICY>_BURST`, `RATE_LIMIT_<POLICY>_REFILL` and `RATE_LIMIT_<POLICY>_PERIOD_SECONDS` (`<POLICY>` is `PUBLIC`, `TOKEN` or `AGENT_TOOLS`). The compose default of `PublicSubmissions` is relaxed for the demo, see the table in [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits), which also states the valid values. |
+| `RateLimiting__<Policy>__TokenLimit`, `RateLimiting__<Policy>__TokensPerPeriod`, `RateLimiting__<Policy>__ReplenishmentPeriodSeconds` | api, idp, mcp | Token bucket parameters per policy (`PublicSubmissions`, `AgentTools` in the API, `Token` in the IdP, `McpTools` and `McpTotal` in the MCP server). Compose sets them from the optional `.env` values `RATE_LIMIT_<POLICY>_BURST`, `RATE_LIMIT_<POLICY>_REFILL` and `RATE_LIMIT_<POLICY>_PERIOD_SECONDS` (`<POLICY>` is `PUBLIC`, `TOKEN`, `AGENT_TOOLS`, `MCP` or `MCP_TOTAL`). The compose default of `PublicSubmissions` is relaxed for the demo, see the table in [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits), which also states the valid values. |
 | `Idp__Token__Audience`, `Idp__Token__UserTokenLifetimeMinutes`, `Idp__Token__ClientTokenLifetimeMinutes` | idp | Audience and lifetimes of the issued tokens. They are deliberately not exposed through `.env`, because token lifetimes and the audience are security settings tied to the JWT configuration of the API. |
 | `CvLimits__MaxSizeMb`, `CvLimits__MaxPages`, `CvLimits__ParseTimeoutSeconds` | migrator, api | PDF limits applied when CVs are registered (defaults 5, 10, 10). Compose sets them from the optional `.env` values `CV_MAX_SIZE_MB`, `CV_MAX_PAGES` and `CV_PARSE_TIMEOUT_SECONDS`. |
 | `ANTHROPIC_API_KEY` | agent | Model API key. Optional for starting the system: when it is missing the agent starts **degraded**, `GET /health` returns `{"status":"ok","model":"unconfigured"}` and `POST /runs` returns `503` with `{"code":"agent.not_configured"}`. The service reads the key at start-up and removes it from its process environment. |
@@ -78,6 +82,8 @@ All secrets are passed as environment variables (an `.env` file outside version 
 | `AGENT_SERVICE_API_KEY` | agent | Key used by the API to authenticate run requests, at least 32 characters (a shorter value stops the agent at start-up). Unset has the same degraded behaviour as a missing model key: runs are refused (`503`), never accepted without a key. |
 | `AGENT_MAX_TURNS`, `AGENT_MAX_BUDGET_USD`, `AGENT_RUN_TIMEOUT_SECONDS` | agent | Run limits and wall-clock limit of one run, upper bound for the limits of a run request ([5.3](05-building-block-view.md#agent-service-implementation)). Defaults in [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits). An empty value counts as unset, so compose passes `${VAR:-}` and the default of the code applies. |
 | `AGENT_MODEL` | agent | Model used for runs, default Claude Sonnet (`claude-sonnet-5-5`) |
+| `MCP_SERVICE_API_KEY` | mcp | Key that MCP clients send in `X-Service-Key`, at least 32 characters. Compose maps it to `Mcp__ServiceApiKey`. Missing or shorter: the MCP server stops at start-up. `scripts/init-env.sh` (and `.ps1`) generates it. |
+| `Mcp__ApiBaseUrl`, `Mcp__MaxResultCharacters`, `Mcp__RequestTimeoutSeconds`, `Mcp__MaxApiResponseBytes` | mcp | API address (`http://api:8080/` in compose), the largest tool result in characters, the time limit of one MCP request and the largest API answer the server reads (not exposed through `.env`) ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp), defaults in [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Compose sets the result size and the time limit from the optional `.env` values `MCP_MAX_RESULT_CHARACTERS` and `MCP_REQUEST_TIMEOUT_SECONDS`. |
 | `SEED_SYNTHETIC_DATA` | migrator | Enables the synthetic data seeder (`false` when unset, `.env.example` sets `true`). Running the migrator again does not duplicate data. |
 
 ## 7.3 Start-up Order
@@ -85,14 +91,14 @@ All secrets are passed as environment variables (an `.env` file outside version 
 1. `mssql` (health check),
 2. `migrator` (schemas, optionally synthetic data seed, exits with code 0),
 3. `idp`, then `api` and `agent`,
-4. `app`.
+4. `mcp` (after `api`) and `app`.
 
 ## 7.4 CI
 
 A GitHub Actions pipeline runs on every pull request:
 - .NET: `dotnet build` (analyzers as lint) and `dotnet test` (the integration tests start SQL Server in Testcontainers, so the runner needs Docker),
 - Angular: `ng lint`, `prettier --check`, `tsc --noEmit`, `ng test`, `ng build`,
-- secret scan: gitleaks over the pull request,
+- secret scan: gitleaks over the pull request (known false positives are listed by fingerprint in `.gitleaksignore`),
 - agent service: `ruff check`, `ruff format --check`, `mypy --strict`, `pytest`.
 
 Tests never call the real model. The agent and the Anthropic client are replaced with fakes.

@@ -45,12 +45,12 @@ The agent service already uses an **in-process** MCP server for the five screeni
 9. arc42: 2.4 (add the MCP server to the list of non-core projects), 5.1 (container diagram and table), a new section for the MCP server next to 5.3 (tools, auth, limits), 6 (runtime flow of a tool call), 7.1 and 7.2 (service, `MCP_SERVICE_API_KEY`, limits), 8.3 (the forwarded token), 8.4 (what the server can and cannot expose), 9 (the ADR), and the README (services, the key). Update `docs/analysis/README.md` (baseline row, task status) and the Definition-of-Done lists if they enumerate containers. CI needs no change: `ClippyJobsApi.slnx` already builds and tests every project in it.
 
 ## Acceptance Criteria
-- [ ] `docker compose up --build` starts `mcp` healthy on the backend network, unreachable from the host and the browser.
-- [ ] Without the service key or without a bearer token a request is `401`. With both, the tools return what the recruiter's token allows (an agent token gets the API's `403` mapped to a clear tool error).
-- [ ] No tool can change anything, and none returns CV text, the PDF or secrets.
-- [ ] `search_docs`, `read_doc` and `explain_error_code` answer from the bundled docs only, with no path traversal.
-- [ ] The token never appears in logs or tool results (test with a sentinel token).
-- [ ] The ADR exists and arc42, README and `.env.example` match the code.
+- [ ] `docker compose up --build` starts `mcp` healthy on the backend network, unreachable from the host and the browser. *Not verified in the running stack (it was not to be restarted for this task). Verified instead: `docker compose config` shows `mcp` on `backend` only without ports; the image builds; a standalone container of it answers `GET /health` (200), its `healthcheck` command exits 0, the MCP initialisation request with the key (200) and without it (401), and stops at start-up with a short key.*
+- [x] Without the service key or without a bearer token a request is `401`. With both, the tools return what the recruiter's token allows (an agent token gets the API's `403` mapped to a clear tool error). *Verified with the SDK client against a fake API that forwards the token check; the API's own policies are covered by `AuthorizationMatrixTests`.*
+- [x] No tool can change anything, and none returns CV text, the PDF or secrets.
+- [x] `search_docs`, `read_doc` and `explain_error_code` answer from the bundled docs only, with no path traversal.
+- [x] The token never appears in logs or tool results (test with a sentinel token).
+- [x] The ADR exists and arc42, README and `.env.example` match the code.
 
 ## Tests
 - Unit (new `ClippyJobsApi/tests/ClippyJobs.McpServer.Tests`, xUnit, a stub `HttpMessageHandler` as the fake API): every tool (success, `404`, `403`, upstream error, oversized result), the GET-only guard, the size caps, the doc search ranking and snippets, `read_doc` traversal attempts, `explain_error_code` for known and unknown codes.

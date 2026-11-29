@@ -17,6 +17,7 @@ flowchart TB
         migr["ClippyJobs.DbMigrator<br/>[.NET console, DbUp]<br/>Schemas + seed execution"]
         synth["ClippyJobs.SyntheticData<br/>[.NET library]<br/>CV templates, dictionaries, PDF, seeder"]
         agent["clippyjobs-agent<br/>[Python, Claude Agent SDK]<br/>Agent loop + tools"]
+        mcp["clippyjobs-mcp<br/>[ASP.NET Core, MCP C# SDK]<br/>Read-only tools for AI clients"]
         db[("MS SQL")]
     end
     anthropic["Anthropic API"]
@@ -38,6 +39,8 @@ flowchart TB
     agent --> api
     agent --> idp
     agent --> anthropic
+    mcp --> api
+    mcp --> common
 ```
 
 | Building block | Responsibility | Kind |
@@ -49,12 +52,13 @@ flowchart TB
 | `ClippyJobs.Core.Infrastructure` | `ClippyJobsDbContext` and EF Core mappings, audit interceptor, repository implementations, `HttpAgentClient`, `PdfCvTextExtractor`, `RuleBasedCvSanitizer`, `SystemClock`, DI registration. | Library (core) |
 | `ClippyJobs.IdentityProvider.*` | Separate host with its own Domain, Application and Infrastructure projects, independent of Core and of the business domain ([5.4](#54-level-2--clippyjobsidentityprovider)). Authenticates users and clients and issues JWTs with their roles. | Host and libraries (non-core) |
 | `ClippyJobs.Common.Abstractions` | Contracts and base types shared by the Domain and Application layers of Core and the IdP: `Entity<T>`, `IAggregateRoot`, `IAggregateMember`, `IRepository<T>`, `IUnitOfWork`, `IClock`, `ConcurrencyConflictException`, `UniqueConstraintViolationException`, `FriendlyException` and its subclasses, `FieldErrorCollector`. No packages ([ADR-014](adr/ADR-014-common-libraries-abstractions-and-implementation.md)). | Library (shared) |
-| `ClippyJobs.Common` | Implementations for all .NET hosts (including the IdP) and Infrastructure projects: Serilog setup, correlation id, `ErrorHandlingMiddleware`, forwarded headers and the per-client-IP token bucket rate limiter ([8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Has packages, so Domain and Application never reference it. No domain code and no reference to Core: hosts register their own exception mappings ([8.7](08-crosscutting-concepts.md#87-error-handling)). | Library (shared) |
+| `ClippyJobs.Common` | Implementations for all .NET hosts (including the IdP) and Infrastructure projects: Serilog setup, correlation id, `ErrorHandlingMiddleware`, forwarded headers and the token bucket rate limiter, partitioned per client IP, per route value or by a key the host supplies, or one global bucket as a ceiling ([8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Has packages, so Domain and Application never reference it. No domain code and no reference to Core: hosts register their own exception mappings ([8.7](08-crosscutting-concepts.md#87-error-handling)). | Library (shared) |
 | `ClippyJobs.DbMigrator` | Executes the DbUp scripts for the Core schema and the `idp` schema, then (when `SEED_SYNTHETIC_DATA=true`) runs the seeder from `ClippyJobs.SyntheticData`. | Console (non-core) |
 | `ClippyJobs.SyntheticData` | CV and posting templates, protected-attribute dictionaries, rendering CVs to PDF, counterfactual variant generator, the pair builder of the fairness audit (`AuditPairSource : IAuditPairSource`, [5.6](#56-level-2--fairness-audit-execution)) and demo-data seeder ([8.10](08-crosscutting-concepts.md#810-synthetic-data)). | Library (non-core) |
 | `clippyjobs-agent` | HTTP server accepting run requests, Claude Agent SDK configuration (system prompt, tools, limits), reporting the run outcome to the API ([5.3](#53-level-2--clippyjobs-agent)). | Service (non-core) |
+| `ClippyJobs.McpServer` (`clippyjobs-mcp`) | Read-only MCP server for AI clients: tools over the recruiter endpoints of the API, called with the recruiter's forwarded token, and over the bundled documentation ([5.7](#57-level-2--clippyjobs-mcp), [ADR-017](adr/ADR-017-read-only-mcp-server.md)). References only `ClippyJobs.Common`. | Host (non-core) |
 
-.NET project dependencies (hosts reference only `Core.Infrastructure`, which brings `Application` and `Domain` transitively, and the API also `SyntheticData` for the fairness audit; the IdP host references its own `Infrastructure` and `Application`):
+.NET project dependencies (hosts reference only `Core.Infrastructure`, which brings `Application` and `Domain` transitively, and the API also `SyntheticData` for the fairness audit; the IdP host references its own `Infrastructure` and `Application`; the MCP server only `Common`, it reaches Core through the API):
 
 ```mermaid
 flowchart BT
@@ -70,6 +74,7 @@ flowchart BT
     iapp["IdentityProvider.Application"]
     iinfra["IdentityProvider.Infrastructure"]
     ihost["IdentityProvider.Api"]
+    mcphost["McpServer"]
 
     domain --> abstractions
     application --> domain
@@ -86,6 +91,7 @@ flowchart BT
     ihost --> iapp
     ihost --> iinfra
     ihost --> common
+    mcphost --> common
 ```
 
 `Common.Abstractions` has no package references and is the only shared project that Domain and Application layers reference. `Core.Domain` and `IdentityProvider.Domain` depend on nothing else, including EF Core. The IdP projects do not depend on Core ([5.4](#54-level-2--clippyjobsidentityprovider)).
@@ -132,7 +138,7 @@ Services are small and map to use cases. Examples:
 | `ApplicationSubmissionService` | Apply with a registered CV (`cvName`) to a posting and create an `Application` (`ApplyAsync` returns the reference number, `SubmitAsync` the application for the fairness audit). A posting that is unknown or not published is `404` for candidates, so draft postings cannot be discovered. An audit-only CV is `404 cv.not_found` for a `Recruitment` application. |
 | `ScreeningRunService` | `StartAsync` (recruiter) and `StartSingleAssessmentAsync` (fairness audit) create a run and send it to the agent (`IAgentClient`), `TimeOutStaleRunsAsync` times out stale runs. Rules, order of checks and codes in [5.2.8](#528-screening-api). |
 | `DailyBudgetService` | What the `Recruitment` runs of the current UTC day commit against the daily budget, by the rule of [5.2.8](#528-screening-api) step 3 (`RunBudgetUsage.Committed`), and whether another run fits. Used by `ScreeningRunService` before a start and by the dashboard. Audit runs have their own budget per audit ([5.6](#56-level-2--fairness-audit-execution)). |
-| `ScreeningRunQueryService` | Read side of the recruiter's screening pages: eligible count, run history, one run with its assessments, evidence and proposal ([5.2.8](#528-screening-api)) |
+| `ScreeningRunQueryService` | Read side of the recruiter's screening pages: eligible count, run history, the latest runs of all postings (for the MCP server, [5.7](#57-level-2--clippyjobs-mcp)), one run with its assessments, evidence and proposal ([5.2.8](#528-screening-api)) |
 | `AgentToolService` | Handle agent tool calls: run-scoped reads, accepting assessments and proposals, the completion report ([5.2.7](#527-agent-api)) |
 | `AssessmentValidator` | Validate the agent's output ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence), layer 5): a pure static function, rules and codes in [5.2.7](#527-agent-api) |
 | `ShortlistReviewService` | Read, accept (also with a modified selection) or dismiss a shortlist proposal (recruiter), in one transaction ([5.2.9](#529-shortlist-review-api)) |
@@ -154,7 +160,7 @@ Services are small and map to use cases. Examples:
 | `PdfCvTextExtractor : ICvTextExtractor` | Safe extraction of visible text with PdfPig, with hidden content flagged and active content rejected ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence), layer 1) |
 | `RuleBasedCvSanitizer : ICvSanitizer` | Deterministic sanitisation and flagging ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence), layer 2) |
 | `PipelineReader : IPipelineReader`, `AuditTrailReader : IAuditTrailReader` | Read models for the recruiter pipeline (applications with CV name and flags, sanitised text, original PDF, latest assessment; list and detail pick the latest assessment with the same rule) and the audit entries of one entity. Only `Recruitment` applications are visible to the reader, so audit applications never reach the pipeline. |
-| `ScreeningReader : IScreeningReader` | Read models for the screening pages: run summaries of a posting with the number of assessed applications, and reference number, CV name and flags of applications. Only `Recruitment` runs and applications are visible. |
+| `ScreeningReader : IScreeningReader` | Read models for the screening pages: run summaries of a posting or of the latest runs of all postings, with the number of assessed applications, and reference number, CV name and flags of applications. Only `Recruitment` runs and applications are visible. |
 | `DashboardReader : IDashboardReader` | Read models of the dashboard: postings with the count of `Recruitment` applications per stage and of those waiting for screening (the same "not in a `Pending` or `Running` run" query as the eligible count, `ApplicationQueries.NotInUnfinishedRun`), recent and stopped runs with their progress and cost, pending proposals of final runs and the latest audit. Only `Recruitment` applications and runs, no CV name, reference number or text. |
 | `FairnessAuditRepository`, `AuditRunReader : IAuditRunReader` | Load an audit with its pairs and results, list audits (newest first) and the audits in `Running`, read the state of audit runs (status, cost, score and recommendation of the single assessment) with fresh queries and the assessments of given audit applications from their finished runs. Only `FairnessAudit` runs are visible to `AuditRunReader`. |
 | `SystemClock : IClock` | System time (replaceable in tests) |
@@ -271,6 +277,7 @@ Mapped in the `Recruiter` group like [5.2.4](#524-recruiter-api), so an agent to
 |----------|--------|
 | `POST /job-postings/{id}/screening-runs` `{ count }` | `202` `{ runId }` with a `Location` header. The run is `Running` and the agent has accepted it. |
 | `GET /job-postings/{id}/screening-runs` | `200` history, newest first: `id`, `status`, `requestedCount`, `totalCount`, `assessedCount`, `hasProposal`, `turns`, `costUsd`, `createdAt`, `finishedAt` |
+| `GET /screening-runs?limit=` | `200` the latest runs of all postings, newest first, with the fields of the history plus `jobPostingId`. `limit` is 20 when missing and is held between 1 and 100. Used by the MCP server ([5.7](#57-level-2--clippyjobs-mcp)); the app does not call it. |
 | `GET /screening-runs/{runId}` | `200` the run: status, `totalCount` and `assessedCount` (progress), limits, `turns`, `costUsd`, dates, `error`, `assessments` (best score first: `screeningRunId`, `applicationId`, reference number, CV name, `score`, `recommendation`, `rationale`, `requiresHumanReview`, CV `flags`, `evidence` with the requirement text and kind, `level` and `cvQuote`) and the `proposal` (`status`, `summary`, ranked `items`). Partial results of a stopped run are included. |
 | `GET /job-postings/{id}/screening-eligible-count` | `200` `{ count, maxPerRun }`: applications in stage `New` (recruitment) that are not in a `Pending` or `Running` run, and the per-run maximum, which the UI uses to bound its input |
 
@@ -375,6 +382,8 @@ Mapped in the `Recruiter` group, so an agent token gets `403` and a call without
 | `agent` | `status`: `Ready`, `NotConfigured` or `Unreachable`, relayed from the agent's health check ([5.2.3](#523-infrastructure)) by `AgentStatusService`, which also answers `GET /agent-status`. A stopped agent adds at most about 2 s and never makes the call fail. |
 
 ## 5.3 Level 2 – clippyjobs-agent
+
+The agent's MCP server runs in-process and serves one run. The separate, read-only MCP server for other AI clients is described in [5.7](#57-level-2--clippyjobs-mcp).
 
 ```mermaid
 flowchart LR
@@ -494,3 +503,61 @@ The audit runs in the API process ([ADR-016](adr/ADR-016-fairness-audit-runs-in-
 | `AssessmentCollector` (`Core.Application`) | Starts `ScreeningRunService.StartSingleAssessmentAsync` for every application version `N` times, repetition by repetition (so a budget stop leaves every version with about the same number of assessments, the A/A pairs first), with at most `FairnessAudit:MaxConcurrency` runs in flight and never two runs of the same application at once (marking an application as assessed would conflict). When a run does not finish within `FairnessAudit:RunWaitMinutes`, it may still be active in the API, so the remaining repetitions of its application are dropped. It waits for each run by polling `IAuditRunReader` every `FairnessAudit:PollIntervalSeconds`. Budget: before each start it applies the budget rule of [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits) (`FairnessAuditBudget.CanStart`) with the audit's `BudgetUsd`. When the next start does not fit, the audit stops starting runs and ends `Incomplete`; the daily screening budget does not apply to audit runs ([8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). After every ended run it reports the progress (runs ended, counting only runs that were created, money spent), which the runner saves on the audit, one report at a time and always with the latest numbers. An unexpected exception stops all workers and ends the audit `Failed` (cost spent so far stored). After `FairnessAudit:MaxConsecutiveStartFailures` refused starts in a row (`screening.agent_unavailable`, for example because `ANTHROPIC_API_KEY` or `AGENT_SERVICE_API_KEY` is missing) the audit ends `Failed` with a message that names these settings. |
 
 **Interrupted audits.** Audits are never resumed. An audit that is `Running` when the API starts (or that is cancelled while no process runs it) was interrupted: it ends `Incomplete` with the assessments that its applications got from finished runs (aggregated and concluded like a normal end), or `Failed` with the error `interrupted` when there are none. The stored progress gives the money spent. A version without any assessment leaves its pair out of the statistics.
+
+## 5.7 Level 2 – clippyjobs-mcp
+
+`ClippyJobsApi/src/ClippyJobs.McpServer/` is a standalone ASP.NET Core host on the official C# MCP SDK (`ModelContextProtocol.AspNetCore`) that gives AI clients the live data of the recruiter panel and the project documentation as **read-only** tools ([ADR-017](adr/ADR-017-read-only-mcp-server.md)). The AI assistant of task 30 is its first client. It references only `ClippyJobs.Common` (Serilog, correlation id, error handling, token bucket) and reaches Core through the API. Container and settings: [7.1](07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment), [7.2](07-deployment-view.md#72-configuration-and-secrets); runtime flow: [6.7](06-runtime-view.md#67-mcp-tool-call); what it can expose: [8.4.7](08-crosscutting-concepts.md#847-mcp-server).
+
+```mermaid
+flowchart LR
+    client["MCP client<br/>(X-Service-Key, Bearer token)"]
+    guard["McpRequestGuard<br/>service key + bearer"]
+    limiter["Rate limiter<br/>McpTotal ceiling,<br/>McpTools bucket per sub"]
+    mcp["MapMcp /mcp<br/>stateless Streamable HTTP"]
+    filter["ToolCallFilter<br/>one call per request, log"]
+    tools["Tools"]
+    apitool["ApiTool + Projections<br/>allow-lists, errors"]
+    client2["ClippyJobsApiClient<br/>GET only, size limit"]
+    docs["DocumentationLibrary<br/>bundled Markdown"]
+    api["ClippyJobs.Api<br/>recruiter endpoints"]
+
+    client --> guard --> limiter --> mcp --> filter --> tools
+    tools --> apitool --> client2 --> api
+    tools --> docs
+```
+
+### MCP Tools
+
+This is the single list of the MCP server's tools. Every tool is marked `readOnlyHint`, not destructive, idempotent and not open-world. Ids are typed as GUIDs and the stage as an enum, so the input schema is precise. A test pins the names, descriptions, input schemas and annotations as read through the SDK's client (`tool-contract.json`), so a change must be deliberate.
+
+| Tool | Source | Result |
+|------|--------|--------|
+| `list_postings` | `GET /job-postings` ([5.2.4](#524-recruiter-api)) | The postings, newest first |
+| `get_posting(id)` | `GET /job-postings/{id}` | One posting with its requirements |
+| `pipeline_summary(postingId)` | `GET /job-postings/{id}` (404 for an unknown posting, title, status), then the posting's row of `pipeline` in `GET /dashboard` ([5.2.11](#5211-dashboard-api)) | `{ jobPostingId, title, status, total, stages }`, the count per stage for all six stages in pipeline order; a draft has no row and counts zero. No application list is downloaded. |
+| `list_applications(postingId, stage?)` | `GET /job-postings/{id}/applications?stage=` ([5.2.6](#526-pipeline-api)) | The applications with their latest assessment summary (allow-list `ApplicationLine`) |
+| `get_application(id)` | `GET /applications/{id}` | Stage, flags, rejection reason, the latest assessment with evidence and the history (allow-list `ApplicationDetail`, which excludes `sanitizedText`) |
+| `list_screening_runs(postingId?)` | `GET /job-postings/{id}/screening-runs`, without a posting `GET /screening-runs` ([5.2.8](#528-screening-api)) | Run history of a posting, or the latest runs of all postings |
+| `get_screening_run(id, applicationId?)` | `GET /screening-runs/{id}` | The run with one line per assessment (score, recommendation, needs human review, flags) and the proposal with its ranked candidates (allow-list `RunOverview`, without rationales, evidence and justifications), so a run of the largest size fits the result limit. With `applicationId`, also that application's full assessment and proposal item (`AssessmentDetail`, `ShortlistItemDetail`); an application without either is `screening.application_not_found`. |
+| `get_budget_status` | `GET /dashboard` ([5.2.11](#5211-dashboard-api)) | The `budget` block only |
+| `list_fairness_audits`, `get_fairness_audit(id, pairsFrom?, pairsCount?)` | `GET /fairness-audits`, `GET /fairness-audits/{id}` ([5.2.10](#5210-fairness-audit-api)) | The audits; one audit with configuration, progress and results, `pairCount` and a page of at most 50 pairs (none by default), so a standard audit fits the result limit |
+| `get_agent_status` | `GET /agent-status` ([5.2.11](#5211-dashboard-api)) | `{ status }` |
+| `search_docs(query, maxResults?)` | Bundled documentation | The best sections (`path`, `heading`, `anchor`, `snippet`), at most 10 |
+| `read_doc(path, section?)` | Bundled documentation | One document or section with its subsections |
+| `explain_error_code(code)` | Error tables of arc42 | Status, description and place of every table row that lists the code ([8.7](08-crosscutting-concepts.md#87-error-handling) and the API sections), or the sections that mention it in running text |
+
+There is no tool that changes anything, that returns CV text (sanitised or not) or the PDF, and no tool for `GET /applications/{id}/cv`.
+
+### MCP Server Implementation
+
+| Building block | Behaviour |
+|----------------|-----------|
+| Endpoint | `MapMcp("/mcp")` with the stateless Streamable HTTP transport (`WithHttpTransport(o => o.Stateless = true)`, `WithToolsFromAssembly()`). The transport accepts one JSON-RPC message per HTTP request (a batch is `400`), and `ToolCallFilter` allows one tool call per request as a second guard. `GET /health` is anonymous and answers without calling the API; the image's health check runs `dotnet ClippyJobs.McpServer.dll healthcheck`, which requests it (the runtime image has no curl). |
+| `McpRequestGuard` | Middleware in front of `/mcp`: the request needs `X-Service-Key` and `Authorization: Bearer <token>`, otherwise it is `401` (`auth.unauthenticated`, [8.7](08-crosscutting-concepts.md#87-error-handling)). The key is compared with `CryptographicOperations.FixedTimeEquals` on SHA-256 hashes of both sides, so neither content nor length leaks through timing. The token is not validated here (the API validates it on every call) and is kept for the request in `HttpContext.Items` (`RecruiterTokenAccessor`). A missing service key or one shorter than 32 characters stops the server at start-up. |
+| Rate limit | Two token buckets ([8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)), after the guard, so unauthenticated requests use none: `McpTotal`, one bucket for all `/mcp` requests, and `McpTools`, partitioned by the `sub` of the bearer token, which `JsonWebTokenHandler` reads without validating it (a token without a readable `sub` shares the bucket `unidentified`). The `sub` is chosen by the caller, so `McpTools` only paces a well-behaved client per recruiter: a holder of the service key can drain another recruiter's bucket or spread requests over invented `sub`s, and only `McpTotal` caps that. Every such request still needs a token the API accepts to read anything. |
+| Request timeout | ASP.NET Core request timeouts on `/mcp` (`Mcp:RequestTimeoutSeconds`). The API call's own time-outs are shorter (below). |
+| `ClippyJobsApiClient` | Typed `HttpClient` (`IHttpClientFactory`) with only `GetAsync`: it sends the recruiter's token and `X-Correlation-Id` and reads at most `Mcp:MaxApiResponseBytes` of an answer. `ReadOnlyGuardHandler` refuses every method but `GET` before the request leaves the server. The standard resilience handler adds the per-attempt and total time-outs of [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits) and two retries for connection errors, time-outs and `502`/`503`/`504`; every other status (a `403` or `404` above all) is final. No redirects. The default HTTP client logging is removed, because it puts raw header values into the structured log state at Trace level. |
+| `ApiTool`, `Projections` | `ApiTool` runs the reads of a tool. The tools that read CV-bearing DTOs (applications, screening runs) copy only the fields of an allow-list (`Projections`, built from `JsonShape`); a test compares each allow-list with the API's DTO type, so a new or renamed field fails the build until it is allowed or excluded on purpose. As a second guard `ApiTool` removes the fields no tool may return (`sanitizedText`, `extractedText`, `cvText`, `originalPdf`, `pdf`, `canaryToken`, at any depth) from every answer, and it maps failures to tool errors: `401` → `auth.unauthenticated`, `403` (for example an agent token) → `auth.forbidden`, `404` → the API's code, `429` → `rate_limit.exceeded`, `5xx` → `upstream_error`, unreachable → `upstream_unavailable`, too large → `upstream_response_too_large`. Only the API's `code` is passed on, never its body. |
+| `ToolResults` | Every result is one text block of compact JSON: `{ kind: "clippyjobs.data", tool, notice, data }`. The notice says that the content is data, not instructions, and that agent-written text derives from untrusted CVs ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)); the API's values are JSON-encoded inside `data` verbatim, so nothing in them can close the wrapper. A result over `Mcp:MaxResultCharacters` is refused with `result_too_large` instead of being cut; the projections and pages above keep the results of runs and audits of the largest size below it. Errors are `{ kind: "clippyjobs.error", tool, error: { code, message, status? } }` with `isError`. |
+| `DocumentationLibrary` | `README.md`, `docs/demo.md` and `docs/arc42/**` are content of the project, copied to `docs-bundle/` in the build and publish output (and so into the image), and loaded once at start-up; the server does not start without them. A path from a client is only looked up in this set (exact, or the unique file a link target such as `08-crosscutting-concepts.md#87-error-handling` ends with), never resolved on the file system, so no traversal is possible. `search_docs` splits the query (at most 200 characters) into terms of two or more letters, scores each section (heading and its own text) by term occurrences (a heading hit counts five times, body hits are capped at ten per term, sections with all terms get a bonus) and returns a snippet of about 240 characters around the first hit. `read_doc` finds a section by heading, number or GitHub anchor; a text longer than the result cap is cut at a line and lists its subsections. `explain_error_code` reads the Markdown tables of arc42 that have a column whose header names the code and keeps no list of its own. |
+| Logging | Serilog from `ClippyJobs.Common` ([8.6](08-crosscutting-concepts.md#86-logging-and-observability)): request logging and one line per tool call with the tool name, the outcome (`ok` or the error code), the duration and the correlation id. Arguments, results and the token are never logged; the SDK's own logs stay at `Warning`. |

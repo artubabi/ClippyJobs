@@ -4,6 +4,7 @@ namespace ClippyJobs.Core.Domain.Screening;
 
 public sealed record ScreeningRunSummary(
     Guid RunId,
+    Guid JobPostingId,
     ScreeningMode Mode,
     ScreeningRunStatus Status,
     int RequestedCount,
@@ -21,6 +22,9 @@ public sealed record ScreeningApplicationInfo(Guid ApplicationId, string Referen
 public interface IScreeningReader
 {
     Task<IReadOnlyList<ScreeningRunSummary>> ListRunsByPostingAsync(Guid jobPostingId, CancellationToken cancellationToken);
+
+    /// <summary>The newest runs of all postings first.</summary>
+    Task<IReadOnlyList<ScreeningRunSummary>> ListRecentRunsAsync(int count, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ScreeningApplicationInfo>> GetApplicationInfoAsync(IReadOnlyCollection<Guid> applicationIds, CancellationToken cancellationToken);
 }

@@ -1,7 +1,7 @@
 #Requires -Version 7
 # Prepares .env for docker compose: copies .env.example when .env is missing and fills every
 # empty secret (database passwords, RS256 key, recruiter login and password hash, agent client
-# secret and service key). Values that are already set are never overwritten.
+# secret, agent and MCP service keys). Values that are already set are never overwritten.
 # Needs: PowerShell 7+ and Docker (the password hash comes from the IdP image, so no local .NET SDK).
 $ErrorActionPreference = 'Stop'
 
@@ -95,6 +95,7 @@ if ((Get-EnvValue 'RECRUITER_PASSWORD') -ne '') {
 Set-IfEmpty 'AGENT_CLIENT_ID' { 'clippyjobs-agent' }
 Set-IfEmpty 'AGENT_CLIENT_SECRET' { Get-Random-Hex 24 }
 Set-IfEmpty 'AGENT_SERVICE_API_KEY' { Get-Random-Hex 32 }
+Set-IfEmpty 'MCP_SERVICE_API_KEY' { Get-Random-Hex 32 }
 
 Write-Host ''
 if ((Get-EnvValue 'RECRUITER_PASSWORD') -ne '') {

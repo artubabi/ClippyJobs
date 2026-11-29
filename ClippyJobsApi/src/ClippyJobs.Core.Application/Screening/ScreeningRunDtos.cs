@@ -21,6 +21,19 @@ public sealed record ScreeningRunSummaryDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? FinishedAt);
 
+public sealed record RecentScreeningRunDto(
+    Guid Id,
+    Guid JobPostingId,
+    ScreeningRunStatus Status,
+    int RequestedCount,
+    int TotalCount,
+    int AssessedCount,
+    bool HasProposal,
+    int Turns,
+    decimal CostUsd,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? FinishedAt);
+
 public sealed record EvidenceDto(Guid RequirementId, string RequirementDescription, RequirementKind? RequirementKind, EvidenceLevel Level, string CvQuote);
 
 public sealed record AssessmentDto(

@@ -33,7 +33,15 @@ public class ScreeningRunQueryServiceTests
 
     private sealed class FakeReader(IReadOnlyList<ScreeningRunSummary> summaries, IReadOnlyList<ScreeningApplicationInfo> info) : IScreeningReader
     {
+        public List<int> RecentCounts { get; } = [];
+
         public Task<IReadOnlyList<ScreeningRunSummary>> ListRunsByPostingAsync(Guid jobPostingId, CancellationToken cancellationToken) => Task.FromResult(summaries);
+
+        public Task<IReadOnlyList<ScreeningRunSummary>> ListRecentRunsAsync(int count, CancellationToken cancellationToken)
+        {
+            RecentCounts.Add(count);
+            return Task.FromResult(summaries);
+        }
 
         public Task<IReadOnlyList<ScreeningApplicationInfo>> GetApplicationInfoAsync(IReadOnlyCollection<Guid> applicationIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ScreeningApplicationInfo>>([.. info.Where(item => applicationIds.Contains(item.ApplicationId))]);
@@ -94,15 +102,18 @@ public class ScreeningRunQueryServiceTests
         _run.ProposeShortlist(ShortlistProposal.Create([ShortlistProposalItem.Create(_strong, 1, "Best fit")], "One candidate fits."));
     }
 
-    private ScreeningRunQueryService Service(int newCount = 0, IReadOnlyList<ScreeningRunSummary>? summaries = null, ScreeningRun? run = null) =>
+    private FakeReader Reader(IReadOnlyList<ScreeningRunSummary>? summaries = null) =>
+        new(
+            summaries ?? [],
+            [
+                new ScreeningApplicationInfo(_strong, "AAAAAAAAAA", "backend-strong-01", CvFlags.None),
+                new ScreeningApplicationInfo(_weak, "BBBBBBBBBB", "backend-weak-hidden-white-text", CvFlags.HiddenText),
+            ]);
+
+    private ScreeningRunQueryService Service(int newCount = 0, IReadOnlyList<ScreeningRunSummary>? summaries = null, ScreeningRun? run = null, FakeReader? reader = null) =>
         new(
             new FakeRuns([run ?? _run]),
-            new FakeReader(
-                summaries ?? [],
-                [
-                    new ScreeningApplicationInfo(_strong, "AAAAAAAAAA", "backend-strong-01", CvFlags.None),
-                    new ScreeningApplicationInfo(_weak, "BBBBBBBBBB", "backend-weak-hidden-white-text", CvFlags.HiddenText),
-                ]),
+            reader ?? Reader(summaries),
             new FakePostings(_posting),
             new FakeApplications(newCount),
             Options.Create(new ScreeningOptions { MaxApplicationsPerRun = 7 }));
@@ -173,7 +184,7 @@ public class ScreeningRunQueryServiceTests
     [Fact]
     public async Task The_history_is_newest_first()
     {
-        var older = new ScreeningRunSummary(Guid.NewGuid(), ScreeningMode.Shortlist, ScreeningRunStatus.Completed, 3, 3, 3, true, 5, 0.2m, _clock.UtcNow.AddHours(-2), _clock.UtcNow.AddHours(-1));
+        var older = new ScreeningRunSummary(Guid.NewGuid(), _posting.Id, ScreeningMode.Shortlist, ScreeningRunStatus.Completed, 3, 3, 3, true, 5, 0.2m, _clock.UtcNow.AddHours(-2), _clock.UtcNow.AddHours(-1));
         var newer = older with { RunId = Guid.NewGuid(), CreatedAt = _clock.UtcNow };
 
         var list = await Service(summaries: [older, newer]).ListByPostingAsync(_posting.Id, CancellationToken.None);
@@ -185,5 +196,35 @@ public class ScreeningRunQueryServiceTests
     public async Task The_history_of_an_unknown_posting_is_not_found()
     {
         await Assert.ThrowsAsync<NotFoundException>(() => Service().ListByPostingAsync(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task The_recent_runs_of_all_postings_are_newest_first_with_their_posting()
+    {
+        var otherPosting = Guid.NewGuid();
+        var older = new ScreeningRunSummary(Guid.NewGuid(), _posting.Id, ScreeningMode.Shortlist, ScreeningRunStatus.Completed, 3, 3, 3, true, 5, 0.2m, _clock.UtcNow.AddHours(-2), _clock.UtcNow.AddHours(-1));
+        var newer = older with { RunId = Guid.NewGuid(), JobPostingId = otherPosting, Status = ScreeningRunStatus.Running, CreatedAt = _clock.UtcNow, FinishedAt = null };
+
+        var list = await Service(summaries: [older, newer]).ListRecentAsync(null, CancellationToken.None);
+
+        Assert.Equal([newer.RunId, older.RunId], list.Select(item => item.Id));
+        Assert.Equal([otherPosting, _posting.Id], list.Select(item => item.JobPostingId));
+        Assert.Equal(ScreeningRunStatus.Running, list[0].Status);
+        Assert.True(list[1].HasProposal);
+    }
+
+    [Theory]
+    [InlineData(null, 20)]
+    [InlineData(5, 5)]
+    [InlineData(0, 1)]
+    [InlineData(-3, 1)]
+    [InlineData(500, 100)]
+    public async Task The_number_of_recent_runs_defaults_to_20_and_stays_between_1_and_100(int? limit, int expected)
+    {
+        var reader = Reader();
+
+        await Service(reader: reader).ListRecentAsync(limit, CancellationToken.None);
+
+        Assert.Equal([expected], reader.RecentCounts);
     }
 }

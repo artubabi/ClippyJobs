@@ -20,6 +20,9 @@ public static class ScreeningEndpoints
         group.MapGet("/job-postings/{id:guid}/screening-eligible-count", async (Guid id, ScreeningRunQueryService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetEligibleCountAsync(id, cancellationToken)));
 
+        group.MapGet("/screening-runs", async (int? limit, ScreeningRunQueryService service, CancellationToken cancellationToken) =>
+            TypedResults.Ok(await service.ListRecentAsync(limit, cancellationToken)));
+
         group.MapGet("/screening-runs/{runId:guid}", async (Guid runId, ScreeningRunQueryService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetAsync(runId, cancellationToken)));
 

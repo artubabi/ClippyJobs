@@ -26,7 +26,7 @@ scripts/init-env.sh        # PowerShell 7: scripts/init-env.ps1
 docker compose up --build
 ```
 
-`scripts/init-env.sh` copies [`.env.example`](.env.example) to `.env` when it is missing and fills every empty secret: the SQL Server passwords, the RS256 key of the identity provider, the recruiter login and password (and its hash), the agent client id and secret and the agent service key. Values that are already set are kept, so it is safe to run again. It prints the recruiter login and password at the end (they are also stored in `.env`). Optional settings (agent, screening and rate limits, fairness audit, CV limits) are listed with their defaults, commented out, in `.env.example`: remove the `# ` to change one and run `docker compose up -d <service>`. The meaning of every variable is in [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets).
+`scripts/init-env.sh` copies [`.env.example`](.env.example) to `.env` when it is missing and fills every empty secret: the SQL Server passwords, the RS256 key of the identity provider, the recruiter login and password (and its hash), the agent client id and secret, the agent service key and the MCP service key (`MCP_SERVICE_API_KEY`). Values that are already set are kept, so it is safe to run again. It prints the recruiter login and password at the end (they are also stored in `.env`). Optional settings (agent, screening and rate limits, fairness audit, CV limits, MCP server limits) are listed with their defaults, commented out, in `.env.example`: remove the `# ` to change one and run `docker compose up -d <service>`. The meaning of every variable is in [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets).
 
 To enable the agent, put your key into `.env` before starting, or afterwards run `docker compose up -d agent` (it recreates the container; a plain `restart` would keep the old environment):
 
@@ -50,6 +50,10 @@ Everything except the agent works without a key: careers portal, sign-in, postin
 | Identity provider discovery | <http://localhost:8080/idp/.well-known/openid-configuration> (directly: <http://localhost:5001/.well-known/openid-configuration>) |
 
 Ports and the role of each container: [arc42 7.1](docs/arc42/07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment).
+
+## MCP server
+
+The `mcp` container (`clippyjobs-mcp`) offers the live data of the recruiter panel and this documentation as read-only tools to AI clients over the Model Context Protocol, at `http://mcp:8080/mcp` inside the compose network only (no host port). A client sends `X-Service-Key: <MCP_SERVICE_API_KEY>` and the signed-in recruiter's token as `Authorization: Bearer`, and sees exactly what the recruiter sees; no tool changes anything. Without `MCP_SERVICE_API_KEY` (at least 32 characters) only this container stops, so run `scripts/init-env.sh` again on an older `.env`. The documentation is copied into the image, so rebuild it (`docker compose up -d --build mcp`) after a documentation change. Tools, authentication and limits: [arc42 5.7](docs/arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp).
 
 ## Demo
 

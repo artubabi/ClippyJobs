@@ -25,7 +25,26 @@ public static class RateLimitingExtensions
             context => RouteGuidPartition.KeyFor(context.Request.RouteValues[routeValueName], context.Connection.RemoteIpAddress),
             policies);
 
-    private static IServiceCollection AddTokenBucketPolicies(
+    /// <summary>One bucket shared by every request that <paramref name="applies"/> to, as a ceiling above the per-caller policies.</summary>
+    public static IServiceCollection AddGlobalTokenBucket(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        RateLimitPolicy policy,
+        Func<HttpContext, bool> applies)
+    {
+        var settings = ReadSettings(configuration, policy);
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context => applies(context)
+                ? RateLimitPartition.GetTokenBucketLimiter(policy.Name, _ => BucketOptions(settings))
+                : RateLimitPartition.GetNoLimiter(string.Empty));
+        });
+
+        return services;
+    }
+
+    public static IServiceCollection AddTokenBucketPolicies(
         this IServiceCollection services,
         IConfiguration configuration,
         Func<HttpContext, string> partitionKey,
@@ -37,21 +56,21 @@ public static class RateLimitingExtensions
             foreach (var policy in policies)
             {
                 var settings = ReadSettings(configuration, policy);
-                options.AddPolicy(policy.Name, context => RateLimitPartition.GetTokenBucketLimiter(
-                    partitionKey(context),
-                    _ => new TokenBucketRateLimiterOptions
-                    {
-                        TokenLimit = settings.TokenLimit,
-                        TokensPerPeriod = settings.TokensPerPeriod,
-                        ReplenishmentPeriod = TimeSpan.FromSeconds(settings.ReplenishmentPeriodSeconds),
-                        QueueLimit = 0,
-                        AutoReplenishment = true,
-                    }));
+                options.AddPolicy(policy.Name, context => RateLimitPartition.GetTokenBucketLimiter(partitionKey(context), _ => BucketOptions(settings)));
             }
         });
 
         return services;
     }
+
+    private static TokenBucketRateLimiterOptions BucketOptions(TokenBucketSettings settings) => new()
+    {
+        TokenLimit = settings.TokenLimit,
+        TokensPerPeriod = settings.TokensPerPeriod,
+        ReplenishmentPeriod = TimeSpan.FromSeconds(settings.ReplenishmentPeriodSeconds),
+        QueueLimit = 0,
+        AutoReplenishment = true,
+    };
 
     private static TokenBucketSettings ReadSettings(IConfiguration configuration, RateLimitPolicy policy)
     {

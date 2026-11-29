@@ -7,13 +7,22 @@ namespace ClippyJobs.Core.Infrastructure.Persistence;
 
 public class ScreeningReader(ClippyJobsDbContext context) : IScreeningReader
 {
-    public async Task<IReadOnlyList<ScreeningRunSummary>> ListRunsByPostingAsync(Guid jobPostingId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ScreeningRunSummary>> ListRunsByPostingAsync(Guid jobPostingId, CancellationToken cancellationToken) =>
+        ListSummariesAsync(RecruitmentRuns().Where(run => run.JobPostingId == jobPostingId), cancellationToken);
+
+    public Task<IReadOnlyList<ScreeningRunSummary>> ListRecentRunsAsync(int count, CancellationToken cancellationToken) =>
+        ListSummariesAsync(RecruitmentRuns().OrderByDescending(run => run.CreatedAt).ThenBy(run => run.Id).Take(count), cancellationToken);
+
+    private IQueryable<ScreeningRun> RecruitmentRuns() =>
+        context.Set<ScreeningRun>().AsNoTracking().Where(run => run.Purpose == ApplicationPurpose.Recruitment);
+
+    private async Task<IReadOnlyList<ScreeningRunSummary>> ListSummariesAsync(IQueryable<ScreeningRun> runs, CancellationToken cancellationToken)
     {
-        var rows = await context.Set<ScreeningRun>().AsNoTracking()
-            .Where(run => run.JobPostingId == jobPostingId && run.Purpose == ApplicationPurpose.Recruitment)
+        var rows = await runs
             .Select(run => new
             {
                 run.Id,
+                run.JobPostingId,
                 run.Mode,
                 run.Status,
                 run.RequestedCount,
@@ -27,7 +36,7 @@ public class ScreeningReader(ClippyJobsDbContext context) : IScreeningReader
             })
             .ToListAsync(cancellationToken);
 
-        return [.. rows.Select(row => new ScreeningRunSummary(row.Id, row.Mode, row.Status, row.RequestedCount, row.Total, row.Assessed, row.HasProposal, row.Turns, row.CostUsd, row.CreatedAt, row.FinishedAt))];
+        return [.. rows.Select(row => new ScreeningRunSummary(row.Id, row.JobPostingId, row.Mode, row.Status, row.RequestedCount, row.Total, row.Assessed, row.HasProposal, row.Turns, row.CostUsd, row.CreatedAt, row.FinishedAt))];
     }
 
     public async Task<IReadOnlyList<ScreeningApplicationInfo>> GetApplicationInfoAsync(IReadOnlyCollection<Guid> applicationIds, CancellationToken cancellationToken)
