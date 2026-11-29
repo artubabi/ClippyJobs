@@ -1,0 +1,336 @@
+[
+  {
+    "name": "explain_error_code",
+    "description": "Explains an error code of ClippyJobs (for example \"screening.daily_budget_exceeded\") from the error tables of the arc42 documentation: HTTP status, when it happens and where it is documented.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The error code, as in the code field of an error response, for example \"pipeline.transition_not_allowed\".",
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "code"
+      ]
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "get_agent_status",
+    "description": "Whether the screening agent can work: Ready, NotConfigured (the model key or the service key is missing, so runs are refused) or Unreachable (the agent container does not answer).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "get_application",
+    "description": "Reads one application: stage, CV flags, rejection reason, the latest agent assessment with its evidence per requirement, and the audit history (who changed what, when and why). The CV text and the PDF are never returned.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Id of the application (a GUID from list_applications).",
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "get_budget_status",
+    "description": "Today's screening budget (UTC day): spentUsd (what today's runs commit), dailyLimitUsd and runBudgetUsd (what a new run reserves). A new run fits while spentUsd + runBudgetUsd <= dailyLimitUsd. Fairness audits have their own budget and are not counted.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "get_fairness_audit",
+    "description": "Reads one fairness audit: configuration, progress, budget and cost, alarm thresholds, the statistical result per attribute (rates, medians, effects, raw and adjusted p-values, A/A noise, alarm, insufficient power) and the counterfactual pairs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Id of the fairness audit (a GUID from list_fairness_audits).",
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "get_posting",
+    "description": "Reads one job posting with its description and its ordered requirements (description, kind Mandatory or NiceToHave, weight 1 to 5).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Id of the job posting (a GUID from list_postings).",
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "get_screening_run",
+    "description": "Reads one screening run: status, progress, limits, turns, cost, error, every assessment (score, recommendation, rationale, needs human review, CV flags, evidence per requirement with CV quotes) and the shortlist proposal with its decision.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Id of the screening run (a GUID from list_screening_runs).",
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "list_applications",
+    "description": "Lists the applications of one job posting, newest first: id, reference number, CV name, stage, submission date, CV flags and the latest agent assessment (score, recommendation, needs human review). Optionally only one stage.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "postingId": {
+          "description": "Id of the job posting (a GUID from list_postings).",
+          "type": "string",
+          "format": "uuid"
+        },
+        "stage": {
+          "description": "Only applications in this pipeline stage. Leave empty for all stages.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "New",
+            "Assessed",
+            "Shortlisted",
+            "Interviewed",
+            "Offer",
+            "Rejected",
+            null
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "postingId"
+      ]
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "list_fairness_audits",
+    "description": "Lists the fairness audits, newest first: id, posting, status (Running, Completed, Incomplete, Failed), audited attributes, pairs per attribute, repetitions, dates and whether the alarm was raised.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "list_postings",
+    "description": "Lists the job postings of the recruiter panel, newest first: id, title, status (Draft, Published, Closed), dates and requirement count.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "list_screening_runs",
+    "description": "Lists screening runs, newest first: id, status, requested, total and assessed counts, whether a shortlist proposal exists, turns, cost in USD and dates. With a posting id the whole history of that posting, without it the 20 latest runs of all postings (with their posting id).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "postingId": {
+          "description": "Id of a job posting to list only its runs. Leave empty for the latest runs of all postings.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "default": null
+        }
+      }
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "pipeline_summary",
+    "description": "Counts the applications of one job posting per pipeline stage (New, Assessed, Shortlisted, Interviewed, Offer, Rejected), with the total.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "postingId": {
+          "description": "Id of the job posting (a GUID from list_postings).",
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "postingId"
+      ]
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "read_doc",
+    "description": "Reads one bundled document or one of its sections (with its subsections). A text that is too long is cut at a line and lists its subsections, so a narrower section can be read next.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Path of the document as returned by search_docs, for example \"docs/arc42/08-crosscutting-concepts.md\" or \"README.md\". A link target with an anchor (\"08-crosscutting-concepts.md#87-error-handling\") works too.",
+          "type": "string",
+          "maxLength": 300
+        },
+        "section": {
+          "description": "Optional section: its heading (\"8.7 Error Handling\"), its number (\"8.7\") or its anchor (\"87-error-handling\"). Leave empty for the whole document.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "search_docs",
+    "description": "Searches the ClippyJobs documentation (README, demo walkthrough and the arc42 architecture documentation) for sections that contain the words of the query, case-insensitively. Returns the best sections with path, heading, anchor and a short snippet; read one with read_doc.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "Words to look for, for example \"daily budget\" or \"rate limit token bucket\". At most 200 characters.",
+          "type": "string",
+          "maxLength": 200
+        },
+        "maxResults": {
+          "description": "How many sections to return, 1 to 10. Default 5.",
+          "type": "integer",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 10
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  }
+]

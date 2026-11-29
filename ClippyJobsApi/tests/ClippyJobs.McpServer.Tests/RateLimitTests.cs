@@ -1,0 +1,68 @@
+using System.Net;
+
+namespace ClippyJobs.McpServer.Tests;
+
+/// <summary>One token bucket per recruiter (the <c>sub</c> of the token): an empty bucket is <c>429</c> for that recruiter only.</summary>
+public class RateLimitTests
+{
+    private const string Alice = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJhbGljZSJ9.";
+    private const string Bob = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJib2IifQ.";
+
+    [Fact]
+    public async Task An_empty_bucket_stops_that_recruiter_only()
+    {
+        await using var factory = new LimitedFactory();
+
+        var alice = new List<HttpStatusCode>();
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            alice.Add(await InitializeAsync(factory, Alice));
+        }
+
+        var bob = await InitializeAsync(factory, Bob);
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests], alice);
+        Assert.Equal(HttpStatusCode.OK, bob);
+    }
+
+    [Fact]
+    public async Task The_sdk_client_sees_the_limit_as_an_error()
+    {
+        await using var factory = new LimitedFactory();
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            await InitializeAsync(factory, Alice);
+        }
+
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+        {
+            await using var client = await factory.ConnectAsync(Alice);
+        });
+    }
+
+    private static async Task<HttpStatusCode> InitializeAsync(McpServerFactory factory, string token)
+    {
+        using var client = factory.CreateHttpClient(McpServerFactory.ServiceKey, token);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp")
+        {
+            Content = new StringContent(
+                """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"raw","version":"1"}}}""",
+                System.Text.Encoding.UTF8,
+                "application/json"),
+        };
+        request.Headers.Accept.ParseAdd("application/json");
+        request.Headers.Accept.ParseAdd("text/event-stream");
+        using var response = await client.SendAsync(request, CancellationToken.None);
+        return response.StatusCode;
+    }
+
+    private sealed class LimitedFactory : McpServerFactory
+    {
+        protected override IReadOnlyDictionary<string, string> Settings { get; } = new Dictionary<string, string>
+        {
+            ["RateLimiting:McpTools:TokenLimit"] = "3",
+            ["RateLimiting:McpTools:TokensPerPeriod"] = "1",
+            ["RateLimiting:McpTools:ReplenishmentPeriodSeconds"] = "3600",
+        };
+    }
+}
