@@ -14,7 +14,7 @@ This documentation follows the [arc42](https://arc42.org) template. Implementati
 | 2 | [Architecture Constraints](02-architecture-constraints.md) | Technical and organisational constraints, assumptions, conventions |
 | 3 | [Context and Scope](03-context-and-scope.md) | Business and technical context, scope |
 | 4 | [Solution Strategy](04-solution-strategy.md) | Key decisions and approaches |
-| 5 | [Building Block View](05-building-block-view.md) | Containers, Core modules, IdP, agent and its tools |
+| 5 | [Building Block View](05-building-block-view.md) | Containers, Core modules, IdP, agent and its tools, MCP server |
 | 6 | [Runtime View](06-runtime-view.md) | Key scenarios |
 | 7 | [Deployment View](07-deployment-view.md) | Docker containers, configuration |
 | 8 | [Cross-cutting Concepts](08-crosscutting-concepts.md) | Domain model, persistence, auditing, security, threat model, logging, errors |

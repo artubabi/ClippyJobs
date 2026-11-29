@@ -207,3 +207,31 @@ The limit values are defined in [8.4.4](08-crosscutting-concepts.md#844-budget-l
 | The agent does not report completion in time | The run-timeout background service in the API marks the run `TimedOut` ([5.2.8](05-building-block-view.md#528-screening-api)). Later tool calls for this run are rejected (`409`). |
 | The agent submits an assessment that breaks the rules | `422` with field errors. The agent may correct it within the step limit. Repeated failures end the run with status `Failed`. |
 | A rate limit bucket is empty | `429`. Anonymous applications never start screening, so no agent cost is incurred. |
+
+## 6.7 MCP Tool Call
+
+An MCP client (the assistant of task 30) reads live data through the MCP server with the recruiter's token ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)). Each HTTP request carries one JSON-RPC message; the server keeps no session.
+
+```mermaid
+sequenceDiagram
+    participant C as MCP client
+    participant M as clippyjobs-mcp
+    participant Api as ClippyJobs.Api
+
+    C->>M: POST /mcp tools/call get_application {id}<br/>X-Service-Key, Authorization: Bearer (recruiter), X-Correlation-Id
+    M->>M: service key (constant time) and bearer present, else 401
+    M->>M: token bucket of the token's sub, else 429
+    M->>Api: GET /applications/{id} (Bearer forwarded, X-Correlation-Id)
+    Api->>Api: validate JWT + Recruiter policy
+    alt allowed
+        Api-->>M: 200 application
+        M->>M: remove CV text fields, wrap as data, cap the size
+        M-->>C: result {kind: clippyjobs.data, notice, data}
+    else agent token / unknown id
+        Api-->>M: 403 / 404 {code}
+        M-->>C: tool error {code: auth.forbidden / pipeline.application_not_found}
+    end
+    M->>M: log tool, outcome, duration, correlation id (no arguments, results or token)
+```
+
+The documentation tools answer from the files bundled into the image and make no API call.

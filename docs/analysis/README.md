@@ -13,7 +13,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | API | `ClippyJobsApi/src/ClippyJobs.Api/` (`GET /`, `GET /health`, `GET /me`) with JWT authentication and the `Recruiter`/`Agent` policies (task 06), plus `Core.Domain` (ports, `AuditLogEntry`, `Jobs`), `Core.Application` (`JobPostingService`), `Core.Infrastructure` (DbContext, repositories, audit interceptor), the shared `ClippyJobs.Common` library (Serilog, correlation id, error handling, task 03) and four test projects in `ClippyJobsApi/tests/` (tasks 01 and 04), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
 | App | `ClippyJobsApp/`: Angular 22 app (standalone, SCSS, Vitest via `ng test`, Prettier) with the public and recruiter shells, English/Polish translations (Transloco), HTTP error interceptor and notifications (task 05, see [arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)). nginx config proxies `/api/` → `api:8080` with the prefix stripped |
 | CI | `.github/workflows/ci.yml`: .NET build and test, Angular lint, format, typecheck, test and build, agent lint, type check and test (task 13), gitleaks (task 02) |
-| Infrastructure | `docker-compose.yml` with `mssql`, `migrator` (DbUp, `Dockerfile.migrator`), `api` (host port 5000), `agent` (no host port, task 13) and `app` (host port 8080). Variables in `.env.example` (task 04) |
+| Infrastructure | `docker-compose.yml` with `mssql`, `migrator` (DbUp, `Dockerfile.migrator`), `api` (host port 5000), `agent` (no host port, task 13), `mcp` (no host port, task 29) and `app` (host port 8080). Variables in `.env.example` (task 04) |
 | Database | `ClippyJobs.DbMigrator` with the audit table and the `idp` schema, `ClippyJobsDbContext`, `EfRepository<T>`, audit interceptor, `/health` (task 04). Integration tests run against Testcontainers SQL Server |
 | Identity | `ClippyJobs.IdentityProvider.Api`, `.Application`, `.Domain` and `.Infrastructure` (OpenIddict, `idp` schema, password and client credentials grants, provisioning) and the `idp` compose service. Sign-in, guard and logout in the app (task 06), layering in task 26 |
 | Job postings | `JobPosting` aggregate with requirements, recruiter endpoints under `/job-postings` ([arc42 5.2.4](../arc42/05-building-block-view.md#524-recruiter-api)), list and editor pages in the app (task 07) |
@@ -37,7 +37,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Recruiter dashboard | `GET /dashboard` (`DashboardQueryService`, `DashboardReader`), the daily budget rule extracted into `DailyBudgetService`, the agent status relay `IAgentClient.GetStatusAsync` (agent `GET /health`, 2 s, no retry) behind `AgentStatusService` and `GET /agent-status`, the dashboard page at `/recruiter` and the agent status chip on the screening panel, which rechecks every 30 s and disables Start when the agent cannot screen ([arc42 5.2.11](../arc42/05-building-block-view.md#5211-dashboard-api), [5.5](../arc42/05-building-block-view.md#dashboard-ui)) (task 23) |
 | Browser tab icon | The brand paperclip as tab, bookmark and home-screen icon, linked from `index.html` ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 24) |
 | Header alignment | The brand name defines the brand's baseline, and both shell headers align their text to it ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 25) |
-| Missing | Tasks 29 to 31: the MCP server, the AI assistant for the recruiter and the identity provider endpoint and command refactor. Tasks 01 to 28 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
+| MCP server | `ClippyJobs.McpServer` (compose service `mcp`, `Dockerfile.mcp`, `backend` network only): read-only MCP tools over the recruiter endpoints with the recruiter's forwarded token and over the bundled documentation, service key `MCP_SERVICE_API_KEY`, token bucket per recruiter, result and time limits, `GET /screening-runs` in the API, tests in `ClippyJobs.McpServer.Tests` ([arc42 5.7](../arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp), [ADR-017](../arc42/adr/ADR-017-read-only-mcp-server.md)) (task 29) |
+| Missing | Tasks 30 and 31: the AI assistant for the recruiter and the identity provider endpoint and command refactor. Tasks 01 to 29 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
 
 ## Task Order
 
@@ -71,7 +72,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 26 | [Identity provider layering and Common libraries](tasks/26-identity-provider-layering.md) | `feature/idp-layering` | 18 | IdP, API | Done |
 | 27 | [Remove `params` from the code](tasks/27-remove-params.md) | `feature/remove-params` | 18 | API | Done |
 | 28 | [Fairness audits from the web app](tasks/28-fairness-audits-in-web-app.md) | `feature/fairness-audits-in-web-app` | 23 | API, App | Done |
-| 29 | [MCP server](tasks/29-mcp-server.md) | `feature/mcp-server` | 23 | MCP | To do |
+| 29 | [MCP server](tasks/29-mcp-server.md) | `feature/mcp-server` | 23 | MCP | Done |
 | 30 | [AI assistant for the recruiter](tasks/30-ai-assistant.md) | `feature/ai-assistant` | 29 | API, Agent, App | To do |
 | 31 | [Identity provider: minimal endpoint and command services](tasks/31-idp-endpoints-and-commands.md) | `feature/idp-endpoints-and-commands` | 26 | IdP | To do |
 
@@ -168,6 +169,7 @@ ClippyJobsApi/
     ClippyJobs.IdentityProvider.Infrastructure/
     ClippyJobs.DbMigrator/
     ClippyJobs.SyntheticData/                     # CV generator, PDF renderer, demo catalogue, seeder, audit pair builder
+    ClippyJobs.McpServer/                         # clippyjobs-mcp: read-only MCP tools for AI clients
   tests/
     ClippyJobs.Core.Domain.Tests/
     ClippyJobs.Core.Application.Tests/
@@ -176,6 +178,7 @@ ClippyJobsApi/
     ClippyJobs.IdentityProvider.Application.Tests/
     ClippyJobs.Api.IntegrationTests/
     ClippyJobs.IdentityProvider.Tests/
+    ClippyJobs.McpServer.Tests/
     ClippyJobs.TestSupport/                       # shared SQL Server Testcontainers fixture
     ...
 ClippyJobsAgent/          # Python service clippyjobs-agent

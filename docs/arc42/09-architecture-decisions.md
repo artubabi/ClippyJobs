@@ -22,3 +22,4 @@ Key decisions are recorded as short ADRs (Status / Context / Decision / Conseque
 | [ADR-014](adr/ADR-014-common-libraries-abstractions-and-implementation.md) | Shared libraries in the abstractions + implementation style | Accepted |
 | [ADR-015](adr/ADR-015-one-active-application-per-cv-and-posting.md) | One active application per CV and posting | Accepted |
 | [ADR-016](adr/ADR-016-fairness-audit-runs-in-the-api.md) | The fairness audit runs in the API process | Accepted |
+| [ADR-017](adr/ADR-017-read-only-mcp-server.md) | A separate, read-only MCP server in .NET with the recruiter's token | Accepted |
