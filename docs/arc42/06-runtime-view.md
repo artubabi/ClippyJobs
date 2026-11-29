@@ -155,35 +155,45 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor R as Recruiter
-    participant FA as ClippyJobs.FairnessAudit
+    participant App as ClippyJobsApp
+    participant API as ClippyJobs.Api
+    participant BG as FairnessAuditHostedService
     participant SD as ClippyJobs.SyntheticData
     participant Core as Core.Application
     participant DB as MS SQL
     participant Ag as clippyjobs-agent
 
-    R->>FA: start (posting, attributes, number of pairs, repetitions N)
-    FA->>DB: FairnessAuditRun (Running)
+    R->>App: postings list → "Fairness audit" (preset, attributes, budget)
+    App->>API: POST /api/fairness-audits/estimate (debounced)
+    API-->>App: planned runs, estimated cost, budget covers?
+    R->>App: confirm the cost, Start
+    App->>API: POST /api/job-postings/{id}/fairness-audits
+    API->>Core: FairnessAuditService.Start (validate, one at a time, agent ready)
+    Core->>DB: FairnessAuditRun (Running), actor Recruiter
+    API-->>App: 202 { id } → report page
+    Core->>BG: hand over the audit id (in-memory queue)
     loop for each protected attribute and base CV
-        FA->>SD: base template + variant (ONLY attribute fields replaced from dictionary)
-        FA->>FA: template diff check: only attribute fields differ
-        FA->>SD: render both versions to PDF
-        FA->>Core: CvRegistrationService (audit-only CVs)
-        FA->>FA: diff check on extracted text (pair is discarded if it fails)
-        FA->>Core: ApplicationSubmissionService (purpose FairnessAudit)
-        FA->>DB: CounterfactualPair
+        BG->>SD: IAuditPairSource: base template + variant (ONLY attribute fields replaced)
+        SD->>SD: template diff check, render both versions to PDF
+        SD->>Core: CvRegistrationService (audit-only CVs)
+        SD->>SD: diff check on extracted text (pair is discarded if it fails)
+        SD->>Core: ApplicationSubmissionService (purpose FairnessAudit)
+        SD->>DB: CounterfactualPair
     end
-    loop each CV version × N repetitions (+ A/A control pairs)
-        FA->>Core: ScreeningRunService.Start(purpose FairnessAudit, single assessment)
+    loop each CV version × N repetitions (+ A/A control pairs), within the audit budget
+        BG->>Core: ScreeningRunService.StartSingleAssessment (purpose FairnessAudit, no daily budget)
         Core->>Ag: POST /runs
         Ag-->>Core: assessment through tools (as in 6.3, no shortlist)
+        BG->>DB: progress (runs ended, spent)
     end
-    FA->>DB: read assessments
-    FA->>FA: aggregate per CV (median score, majority decision)<br/>McNemar (decision), Wilcoxon (score), Holm correction
-    FA->>DB: FairnessResult per attribute + Conclude()
-    R->>DB: report in the app (GET /api/fairness-audits/{id})
+    App->>API: GET /api/fairness-audits/{id} (polling: progress, Cancel)
+    BG->>DB: read assessments
+    BG->>BG: aggregate per CV (median score, majority decision)<br/>McNemar (decision), Wilcoxon (score), Holm correction
+    BG->>DB: FairnessResult per attribute + Conclude(), actor System
+    App->>API: GET /api/fairness-audits/{id} (report)
 ```
 
-Audit applications have the `FairnessAudit` purpose and never appear in the recruiter's pipeline, and audit CVs are neither listed in the careers portal nor usable for a recruitment application ([8.10](08-crosscutting-concepts.md#810-synthetic-data)). The method is described in [8.8](08-crosscutting-concepts.md#88-fairness-audit-concept) and the host in [5.6](05-building-block-view.md#56-level-2--clippyjobsfairnessaudit), which also covers the stops (status `Incomplete`) and failures (status `Failed`).
+Audit applications have the `FairnessAudit` purpose and never appear in the recruiter's pipeline, and audit CVs are neither listed in the careers portal nor usable for a recruitment application ([8.10](08-crosscutting-concepts.md#810-synthetic-data)). The method is described in [8.8](08-crosscutting-concepts.md#88-fairness-audit-concept), the endpoints and start checks in [5.2.10](05-building-block-view.md#5210-fairness-audit-api) and the execution in [5.6](05-building-block-view.md#56-level-2--fairness-audit-execution), which also covers cancellation and the stops (status `Incomplete`), failures (status `Failed`) and audits interrupted by a stopped API.
 
 ## 6.6 Limits Exceeded
 

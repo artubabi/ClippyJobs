@@ -22,7 +22,7 @@ flowchart LR
 | Partner | Input to the system | Output from the system |
 |---------|---------------------|------------------------|
 | Candidate (anonymous, no account) | Choice of a published posting and of a predefined CV by name | Published postings, names of the available CVs, application number |
-| Recruiter (`Recruiter` role) | Job postings, screening requests (posting + number of CVs), decisions (shortlist acceptance, pipeline moves, rejection) | Pipeline, original CV, agent assessments and justifications, CV flags, fairness audit reports |
+| Recruiter (`Recruiter` role) | Job postings, screening requests (posting + number of CVs), fairness audit requests (posting, size, attributes, budget), decisions (shortlist acceptance, pipeline moves, rejection) | Pipeline, original CV, agent assessments and justifications, CV flags, fairness audit reports |
 | Anthropic API | Model responses (text, tool calls), token usage | System prompt, posting requirements, **sanitised** CVs inside a data block |
 
 Out of scope:

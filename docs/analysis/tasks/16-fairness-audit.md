@@ -12,6 +12,8 @@
 ## Goal
 A console application builds counterfactual CV pairs that differ only in one protected attribute, has the agent assess every version several times, compares the decisions statistically against an A/A noise baseline and stores a report that the recruiter can read in the app.
 
+> **Superseded in part:** the console host and its compose profile were replaced by audits started from the web app and run inside the API ([task 28](28-fairness-audits-in-web-app.md), [ADR-016](../../arc42/adr/ADR-016-fairness-audit-runs-in-the-api.md)). The recipe below records the original delivery.
+
 ## Scope
 - In: statistics library (test-first), pair generation, audit orchestration, domain entities, report endpoints and UI, compose profile.
 - Out: changes to the agent itself.
