@@ -1,10 +1,12 @@
+import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { EMPTY, catchError, exhaustMap, retry, switchMap, takeWhile, tap, timer } from 'rxjs';
+import { EMPTY, catchError, exhaustMap, retry, switchMap, takeWhile, tap } from 'rxjs';
 import { formatDateTime } from '../../../../core/i18n/format-date';
 import { LanguageService } from '../../../../core/i18n/language.service';
+import { visibleInterval } from '../../../../core/refresh/visible-interval';
 import { SheetComponent } from '../../../../shared/sheet/sheet.component';
 import { FairnessApiService } from '../fairness-api.service';
 import {
@@ -21,6 +23,8 @@ import {
 } from '../fairness.models';
 import { FAIRNESS_URL } from '../fairness.urls';
 
+const INTERRUPTED_ERROR = 'interrupted';
+
 @Component({
   selector: 'app-fairness-detail',
   imports: [RouterLink, TranslocoPipe, SheetComponent],
@@ -30,12 +34,15 @@ import { FAIRNESS_URL } from '../fairness.urls';
 export class FairnessDetailComponent {
   private readonly api = inject(FairnessApiService);
   private readonly language = inject(LanguageService);
+  private readonly document = inject(DOCUMENT);
 
   readonly auditId = input.required<string>();
 
   protected readonly listUrl = FAIRNESS_URL;
   protected readonly audit = signal<FairnessAudit | undefined>(undefined);
   protected readonly failed = signal(false);
+  protected readonly cancelling = signal(false);
+  protected readonly cancelFailed = signal(false);
   private readonly reload = signal(0);
 
   protected readonly controlPairs = computed(
@@ -54,8 +61,8 @@ export class FairnessDetailComponent {
           }
         }),
         switchMap(({ id }) =>
-          // A running audit is polled until it ends, a failed poll is retried a few times first.
-          timer(0, POLL_INTERVAL_MS).pipe(
+          // A running audit is polled until it ends, paused while the tab is hidden; a failed poll is retried a few times first.
+          visibleInterval(this.document, POLL_INTERVAL_MS).pipe(
             exhaustMap(() => this.api.get(id).pipe(retry({ count: 3, delay: POLL_INTERVAL_MS }))),
             takeWhile((audit) => isActive(audit.status), true),
             catchError(() => {
@@ -71,6 +78,28 @@ export class FairnessDetailComponent {
 
   protected retry() {
     this.reload.update((value) => value + 1);
+  }
+
+  protected cancel(auditId: string) {
+    this.cancelling.set(true);
+    this.cancelFailed.set(false);
+    this.api.cancel(auditId).subscribe({
+      next: () => this.retry(),
+      error: () => {
+        this.cancelling.set(false);
+        this.cancelFailed.set(true);
+      },
+    });
+  }
+
+  protected progressPercent(audit: FairnessAudit) {
+    const { assessmentsDone, assessmentsPlanned } = audit.progress;
+    return assessmentsPlanned === 0 ? 0 : Math.round((assessmentsDone / assessmentsPlanned) * 100);
+  }
+
+  /** Errors the API stores as a code are translated, older free-text errors are shown as they are. */
+  protected errorKey(error: string) {
+    return error === INTERRUPTED_ERROR ? 'fairness.detail.interrupted' : null;
   }
 
   protected verdict(result: FairnessResult) {

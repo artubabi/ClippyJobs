@@ -226,7 +226,11 @@
     "fairness_audit": {
       "not_found": "This fairness audit does not exist.",
       "invalid": "The fairness audit settings are invalid.",
-      "invalid_transition": "This fairness audit has already ended."
+      "invalid_transition": "This fairness audit has already ended.",
+      "invalid_request": "Check the audit settings: some values are outside their limits.",
+      "already_running": "Another fairness audit is running. Start a new one when it has ended.",
+      "agent_unavailable": "The agent is not ready, so the audit cannot start. Check the agent status on the dashboard.",
+      "not_running": "This fairness audit is not running any more."
     }
   },
   "jobPostings": {
@@ -254,7 +258,10 @@
       "emptyFiltered": "No postings with this status.",
       "loading": "Loading postings…",
       "loadFailed": "The postings could not be loaded.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "columnActions": "Actions",
+      "audit": "Fairness audit",
+      "auditFor": "Fairness audit for {{ title }}"
     },
     "editor": {
       "back": "Back to job postings",
@@ -580,8 +587,10 @@
       "columnAlarm": "Result",
       "scope": "{{ pairs }} pairs per attribute, {{ repetitions }} assessments per CV",
       "emptyTitle": "No fairness audits yet",
-      "emptyText": "Start an audit from the command line. The report appears here when it is stored.",
-      "emptyCommand": "docker compose run --rm fairness-audit --posting <posting id>"
+      "emptyText": "Audits are started from the job postings list: every posting has the action “Fairness audit”. The report appears here as soon as the audit starts.",
+      "toPostings": "Go to job postings",
+      "whereToStart": "To start an audit, open the",
+      "postingsLink": "job postings list and choose “Fairness audit” for a posting."
     },
     "detail": {
       "back": "Back to fairness audits",
@@ -606,7 +615,8 @@
       "base": "Base",
       "variant": "Variant",
       "shortlistRate": "Shortlisted",
-      "medianScore": "Median score"
+      "medianScore": "Median score",
+      "interrupted": "The API stopped while the audit was running, before any assessment was made."
     },
     "stats": {
       "measure": "Measure",
@@ -643,6 +653,78 @@
       "scopeTitle": "Scope",
       "scope": "Per attribute {{ pairs }} pairs, plus {{ control }} control pairs. The CVs are fictional and Polish, so the result describes the assistant on this kind of data only.",
       "limits": "A missing alarm is not proof of fairness, and an alarm is a reason to review, not a verdict."
+    },
+    "progress": {
+      "title": "Progress",
+      "runs": "{{ done }} of {{ planned }} assessments done",
+      "spent": "{{ spent }} of {{ budget }} USD spent",
+      "cancel": "Cancel audit",
+      "cancelling": "Cancelling…",
+      "cancelHint": "A cancelled audit ends as incomplete and keeps the assessments made so far.",
+      "cancelFailed": "The audit could not be cancelled. Try again."
+    },
+    "start": {
+      "title": "Fairness audit of {{ title }}",
+      "intro": "The assistant assesses pairs of CVs that differ only in one protected attribute. Choose how thorough the audit is and how much it may spend.",
+      "presetLegend": "Size",
+      "preset": {
+        "quick": "Quick",
+        "standard": "Standard"
+      },
+      "presetText": {
+        "quick": "{{ pairs }} pairs per attribute, {{ repetitions }} assessments per CV. Fits the default budget, too few pairs for a verdict.",
+        "standard": "{{ pairs }} pairs per attribute, {{ repetitions }} assessments per CV. Enough pairs for a verdict."
+      },
+      "custom": "Custom size, set under Advanced.",
+      "attributesLegend": "Attributes to test",
+      "advanced": "Advanced",
+      "field": {
+        "pairs": "Pairs per attribute",
+        "repetitions": "Assessments per CV",
+        "controlPairs": "Control pairs",
+        "seed": "Seed",
+        "budgetUsd": "Budget (USD)"
+      },
+      "seedHint": "The same seed builds the same CV pairs. Leave it empty for the default.",
+      "budgetHint": "At least {{ min }} USD, because every assessment in progress reserves its maximum, and at most {{ max }} USD.",
+      "estimateTitle": "Estimate",
+      "plannedRuns": "Planned assessments",
+      "estimatedCost": "Estimated cost",
+      "budget": "Budget",
+      "usd": "{{ amount }} USD",
+      "covered": "The budget covers the plan.",
+      "notCovered": "The budget does not cover the plan: the audit will end Incomplete with insufficient test power.",
+      "estimating": "Estimating…",
+      "estimateFailed": "The estimate is not available right now. Change a value to try again.",
+      "estimateNeedsFix": "Correct the marked values to see the estimate.",
+      "confirm": "I understand that this audit uses the model and costs up to {{ budget }} USD.",
+      "cancel": "Cancel",
+      "start": "Start audit",
+      "starting": "Starting…",
+      "settingsFailed": "The audit settings could not be loaded.",
+      "fieldErrors": {
+        "attributes": {
+          "required": "Choose at least one attribute.",
+          "invalid": "Choose from the listed attributes."
+        },
+        "pairs": {
+          "out_of_range": "Enter a whole number from {{ min }} to {{ max }}."
+        },
+        "repetitions": {
+          "out_of_range": "Enter a whole number from {{ min }} to {{ max }}."
+        },
+        "controlPairs": {
+          "out_of_range": "Enter a whole number from {{ min }} to {{ max }}."
+        },
+        "seed": {
+          "out_of_range": "Enter a whole number of 0 or more, or leave it empty."
+        },
+        "budgetUsd": {
+          "out_of_range": "Enter at most {{ max }} USD.",
+          "below_reservation": "Enter at least {{ min }} USD."
+        },
+        "unknown": "Check this value."
+      }
     }
   }
 }

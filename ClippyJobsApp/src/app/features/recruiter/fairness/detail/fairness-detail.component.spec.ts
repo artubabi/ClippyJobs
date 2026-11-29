@@ -121,6 +121,72 @@ describe('FairnessDetailComponent', () => {
     controller.expectNone('/api/fairness-audits/audit-1');
   });
 
+  function runningAudit() {
+    return testAudit({
+      status: 'Running',
+      finishedAt: null,
+      results: [],
+      pairs: [],
+      progress: { assessmentsDone: 120, assessmentsPlanned: 300, spentUsd: 1.2, budgetUsd: 5 },
+    });
+  }
+
+  it('shows the progress of a running audit with runs done and money spent', async () => {
+    await answer(runningAudit());
+
+    const bar = element.querySelector('[role="progressbar"]')!;
+    expect(bar.getAttribute('aria-valuenow')).toBe('120');
+    expect(bar.getAttribute('aria-valuemax')).toBe('300');
+    expect(element.querySelector<HTMLElement>('.progress-bar')!.style.width).toBe('40%');
+    const figures = element.querySelector('.progress-figures')?.textContent ?? '';
+    expect(figures).toContain('120 of 300 assessments done');
+    expect(figures).toContain('1.20 of 5.00 USD spent');
+    expect(element.querySelector('.progress button')?.textContent?.trim()).toBe('Cancel audit');
+  });
+
+  it('cancels a running audit and shows how it ended at once', async () => {
+    await answer(runningAudit());
+
+    element.querySelector<HTMLButtonElement>('.progress button')!.click();
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLButtonElement>('.progress button')!.disabled).toBe(true);
+    const cancel = controller.expectOne('/api/fairness-audits/audit-1/cancel');
+    expect(cancel.request.method).toBe('POST');
+    cancel.flush(null, { status: 204, statusText: 'No Content' });
+    await answer(testAudit({ status: 'Incomplete' }));
+
+    expect(element.querySelector('.status')?.textContent?.trim()).toBe('Incomplete');
+    expect(element.querySelector('.progress')).toBeNull();
+  });
+
+  it('says so when the cancellation fails', async () => {
+    await answer(runningAudit());
+
+    element.querySelector<HTMLButtonElement>('.progress button')!.click();
+    controller
+      .expectOne('/api/fairness-audits/audit-1/cancel')
+      .flush({ code: 'fairness_audit.not_running' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.progress [role="alert"]')?.textContent).toContain(
+      'could not be cancelled',
+    );
+  });
+
+  it('shows no progress block once the audit has ended', async () => {
+    await answer();
+
+    expect(element.querySelector('.progress')).toBeNull();
+  });
+
+  it('explains the interrupted error in words', async () => {
+    await answer(testAudit({ status: 'Failed', error: 'interrupted', results: [] }));
+
+    expect(element.querySelector('.error-detail')?.textContent).toContain(
+      'The API stopped while the audit was running',
+    );
+  });
+
   it('offers a retry when the audit cannot be loaded', async () => {
     await vi.advanceTimersByTimeAsync(0);
     for (let attempt = 0; attempt < 4; attempt++) {

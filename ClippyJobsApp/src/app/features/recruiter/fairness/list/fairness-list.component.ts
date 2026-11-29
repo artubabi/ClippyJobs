@@ -7,6 +7,7 @@ import { LanguageService } from '../../../../core/i18n/language.service';
 import { SheetComponent } from '../../../../shared/sheet/sheet.component';
 import { FairnessApiService } from '../fairness-api.service';
 import { FairnessAuditSummary } from '../fairness.models';
+import { JOB_POSTINGS_URL } from '../../job-postings/job-postings.urls';
 import { fairnessAuditUrl } from '../fairness.urls';
 
 @Component({
@@ -19,6 +20,7 @@ export class FairnessListComponent {
   private readonly api = inject(FairnessApiService);
   private readonly language = inject(LanguageService);
 
+  protected readonly postingsUrl = JOB_POSTINGS_URL;
   protected readonly audits = signal<FairnessAuditSummary[] | undefined>(undefined);
   protected readonly failed = signal(false);
 

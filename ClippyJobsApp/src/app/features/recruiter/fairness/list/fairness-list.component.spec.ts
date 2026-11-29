@@ -52,11 +52,20 @@ describe('FairnessListComponent', () => {
     expect(element.querySelector('.alarm')?.textContent?.trim()).toBe('No alarm');
   });
 
-  it('explains how to start an audit when there is none', () => {
+  it('points to the job postings list to start an audit when there is none', () => {
     answer([]);
 
     expect(element.querySelector('.empty-title')?.textContent).toContain('No fairness audits yet');
-    expect(element.querySelector('code')?.textContent).toContain('fairness-audit --posting');
+    expect(element.querySelector('.empty')?.textContent).toContain('“Fairness audit”');
+    expect(element.querySelector('.empty a')?.getAttribute('href')).toBe('/recruiter/job-postings');
+    expect(element.querySelector('code')).toBeNull();
+  });
+
+  it('says where audits are started above the list', () => {
+    answer();
+
+    expect(element.querySelector('.where')?.textContent).toContain('To start an audit');
+    expect(element.querySelector('.where a')?.getAttribute('href')).toBe('/recruiter/job-postings');
   });
 
   it('offers a retry when loading fails', () => {

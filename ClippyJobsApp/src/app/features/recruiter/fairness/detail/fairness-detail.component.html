@@ -56,7 +56,62 @@
     </dl>
 
     @if (current.status === 'Running') {
-      <p class="live" role="status">{{ 'fairness.detail.running' | transloco }}</p>
+      <section class="progress" aria-labelledby="progress-title">
+        <h2 id="progress-title" class="visually-hidden">
+          {{ 'fairness.progress.title' | transloco }}
+        </h2>
+        <p class="live" role="status">{{ 'fairness.detail.running' | transloco }}</p>
+        <div
+          class="progress-track"
+          role="progressbar"
+          aria-labelledby="progress-runs"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="current.progress.assessmentsPlanned"
+          [attr.aria-valuenow]="current.progress.assessmentsDone"
+        >
+          <span class="progress-bar" [style.width.%]="progressPercent(current)"></span>
+        </div>
+        <p class="progress-figures">
+          <span id="progress-runs">
+            {{
+              'fairness.progress.runs'
+                | transloco
+                  : {
+                      done: current.progress.assessmentsDone,
+                      planned: current.progress.assessmentsPlanned,
+                    }
+            }}
+          </span>
+          <span>
+            {{
+              'fairness.progress.spent'
+                | transloco
+                  : {
+                      spent: usd(current.progress.spentUsd),
+                      budget: usd(current.progress.budgetUsd),
+                    }
+            }}
+          </span>
+        </p>
+        <div class="progress-actions">
+          <button
+            type="button"
+            class="button secondary"
+            [disabled]="cancelling()"
+            aria-describedby="cancel-hint"
+            (click)="cancel(current.id)"
+          >
+            {{
+              (cancelling() ? 'fairness.progress.cancelling' : 'fairness.progress.cancel')
+                | transloco
+            }}
+          </button>
+          <p class="hint" id="cancel-hint">{{ 'fairness.progress.cancelHint' | transloco }}</p>
+        </div>
+        @if (cancelFailed()) {
+          <p class="field-error" role="alert">{{ 'fairness.progress.cancelFailed' | transloco }}</p>
+        }
+      </section>
     }
     @if (failed()) {
       <div class="poll-error" role="alert">
@@ -74,7 +129,7 @@
       @if (current.error) {
         <p class="error-detail">
           <span class="error-label">{{ 'fairness.detail.errorLabel' | transloco }}</span>
-          {{ current.error }}
+          {{ errorKey(current.error) ? (errorKey(current.error)! | transloco) : current.error }}
         </p>
       }
     }
