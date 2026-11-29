@@ -76,8 +76,9 @@ class _Transcript:
         return self.result.num_turns if self.result else 0
 
     @property
-    def cost(self) -> float:
-        return (self.result.total_cost_usd or 0.0) if self.result else 0.0
+    def cost(self) -> float | None:
+        """None without a result message: the CLI was stopped, its spend is not reported."""
+        return (self.result.total_cost_usd or 0.0) if self.result else None
 
     @property
     def final_text(self) -> str:
@@ -111,6 +112,8 @@ class AssistantService:
     ) -> AssistantReply:
         canary = f"cj-{secrets.token_hex(12)}"
         _, _, timeout_seconds = self._settings.assistant_limits
+        if request.timeout_seconds is not None:
+            timeout_seconds = min(timeout_seconds, request.timeout_seconds)
         options = build_assistant_options(
             self._settings, canary, request.language, recruiter_token, correlation_id
         )
@@ -188,8 +191,11 @@ class AssistantService:
         ]
         return [canary, recruiter_token, *(key.get_secret_value() for key in keys if key)]
 
-    @staticmethod
-    def _log(correlation_id: str, outcome: str, turns: int, cost: float, started: float) -> None:
+    def _log(
+        self, correlation_id: str, outcome: str, turns: int, cost: float | None, started: float
+    ) -> None:
+        # The only record of assistant spend: an unknown cost is null, never 0, next to its cap.
+        _, max_cost, _ = self._settings.assistant_limits
         _logger.info(
             "assistant_question_finished",
             extra={
@@ -198,18 +204,19 @@ class AssistantService:
                 "outcome": outcome,
                 "turns": turns,
                 "costUsd": cost,
+                "maxCostUsd": max_cost,
                 "durationMs": round((time.monotonic() - started) * 1000),
             },
         )
 
 
-def _spent(error: Exception) -> tuple[int, float]:
+def _spent(error: Exception) -> tuple[int, float | None]:
     if not isinstance(error, ResultError):
-        return 0, 0.0
+        return 0, None
     turns, cost = error.data.get("num_turns"), error.data.get("total_cost_usd")
     return (
         turns if isinstance(turns, int) and not isinstance(turns, bool) and turns >= 0 else 0,
         float(cost)
         if isinstance(cost, int | float) and not isinstance(cost, bool) and cost >= 0
-        else 0.0,
+        else None,
     )

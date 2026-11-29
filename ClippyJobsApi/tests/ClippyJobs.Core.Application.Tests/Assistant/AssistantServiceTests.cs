@@ -68,6 +68,7 @@ public class AssistantServiceTests
         var (question, token) = Assert.Single(assistant.Calls);
         Assert.Equal(Token, token);
         Assert.Equal("pl", question.Language);
+        Assert.Equal(90 - AssistantOptions.AgentMarginSeconds, question.TimeoutSeconds);
         Assert.Equal(["user", "assistant", "user"], question.Messages.Select(message => message.Role));
         Assert.Equal(AnswerMarker, answer.Answer);
         Assert.Equal("/recruiter/pipeline", Assert.Single(answer.Sources).Target);
@@ -125,6 +126,48 @@ public class AssistantServiceTests
             Service(new FakeAssistant { Failure = failure }).AskAsync(Question(), Token, CancellationToken.None));
 
         Assert.Equal((code, status), (exception.Code, exception.StatusCode));
+    }
+
+    [Theory]
+    [InlineData(5, false)]
+    [InlineData(6, true)]
+    [InlineData(115, true)]
+    [InlineData(116, false)]
+    [InlineData(120, false)]
+    public void The_wait_for_the_agent_stays_above_the_agents_limit_and_below_nginx(int seconds, bool valid)
+    {
+        var options = new AssistantOptions { RequestTimeoutSeconds = seconds };
+
+        var ok = System.ComponentModel.DataAnnotations.Validator.TryValidateObject(
+            options, new System.ComponentModel.DataAnnotations.ValidationContext(options), [], validateAllProperties: true);
+
+        Assert.Equal(valid, ok);
+        Assert.True(!valid || options.AgentTimeoutSeconds is > 0 and < AssistantOptions.NginxReadTimeoutSeconds);
+    }
+
+    [Theory]
+    [InlineData(21, 2000)]
+    [InlineData(20, 2001)]
+    [InlineData(0, 2000)]
+    public void The_conversation_limits_cannot_exceed_what_the_agent_accepts(int messages, int length)
+    {
+        var options = new AssistantOptions { MaxMessages = messages, MaxMessageLength = length };
+
+        Assert.False(System.ComponentModel.DataAnnotations.Validator.TryValidateObject(
+            options, new System.ComponentModel.DataAnnotations.ValidationContext(options), [], validateAllProperties: true));
+    }
+
+    [Fact]
+    public async Task A_failed_question_logs_its_cost_as_unknown_not_zero()
+    {
+        var logger = new CapturingLogger();
+
+        await Assert.ThrowsAsync<FriendlyException>(() =>
+            Service(new FakeAssistant { Failure = AssistantFailure.Timeout }, logger: logger).AskAsync(Question(), Token, CancellationToken.None));
+
+        var line = Assert.Single(logger.Lines);
+        Assert.Contains("assistant.timeout", line, StringComparison.Ordinal);
+        Assert.DoesNotContain(" 0 USD", line, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -18,6 +18,8 @@ class AssistantMessage(CamelModel):
 class AssistantRequest(CamelModel):
     messages: list[AssistantMessage] = Field(min_length=1, max_length=MAX_MESSAGES)
     language: Literal["en", "pl"]
+    # The API sends how long it still waits, so the agent stops first (arc42 8.4.4).
+    timeout_seconds: int | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
     def _ends_with_a_question(self) -> "AssistantRequest":
@@ -48,7 +50,8 @@ class AssistantReply(CamelModel):
     sources: list[Source]
     limit: LimitReached | None = None
     turns: int
-    cost_usd: float
+    # None when the CLI ended without a result (a time-out), so the spend is not known.
+    cost_usd: float | None
 
 
 class AssistantErrorCode(StrEnum):
@@ -72,7 +75,9 @@ class AssistantFailure(Exception):
         AssistantErrorCode.FAILED: 502,
     }
 
-    def __init__(self, code: AssistantErrorCode, turns: int = 0, cost_usd: float = 0.0) -> None:
+    def __init__(
+        self, code: AssistantErrorCode, turns: int = 0, cost_usd: float | None = None
+    ) -> None:
         super().__init__(code.value)
         self.code = code
         self.turns = turns

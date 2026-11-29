@@ -15,7 +15,7 @@ public class HttpAssistantClientTests
 {
     private const string ServiceKey = "service-key-service-key-service-key";
 
-    private static readonly AssistantQuestion Question = new([new AssistantMessage("user", "What does Assessed mean?")], "pl");
+    private static readonly AssistantQuestion Question = new([new AssistantMessage("user", "What does Assessed mean?")], "pl", 85);
 
     private sealed class StubHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
@@ -118,6 +118,7 @@ public class HttpAssistantClientTests
         Assert.Null(request.Headers.Authorization);
         using var json = JsonDocument.Parse(body);
         Assert.Equal("pl", json.RootElement.GetProperty("language").GetString());
+        Assert.Equal(85, json.RootElement.GetProperty("timeoutSeconds").GetInt32());
         Assert.Equal("user", json.RootElement.GetProperty("messages")[0].GetProperty("role").GetString());
         Assert.Equal("An agent assessed it.", answer.Answer);
         Assert.Equal("doc", Assert.Single(answer.Sources).Kind);

@@ -2,12 +2,16 @@ namespace ClippyJobs.Core.Domain.Assistant;
 
 public sealed record AssistantMessage(string Role, string Content);
 
-public sealed record AssistantQuestion(IReadOnlyList<AssistantMessage> Messages, string Language);
+/// <summary><paramref name="TimeoutSeconds"/> is the time limit the agent must keep (arc42 8.4.4).</summary>
+public sealed record AssistantQuestion(IReadOnlyList<AssistantMessage> Messages, string Language, int TimeoutSeconds);
 
 public sealed record AssistantSource(string Kind, string Label, string Target);
 
-/// <summary>The agent's answer to one question (arc42 5.3). <paramref name="Limit"/> names the limit that ended it early, if any.</summary>
-public sealed record AssistantAnswer(string Answer, IReadOnlyList<AssistantSource> Sources, string? Limit, int Turns, decimal CostUsd);
+/// <summary>
+/// The agent's answer to one question (arc42 5.3). <paramref name="Limit"/> names the limit that ended it early, if any;
+/// <paramref name="CostUsd"/> is null when the agent could not know it (a time-out).
+/// </summary>
+public sealed record AssistantAnswer(string Answer, IReadOnlyList<AssistantSource> Sources, string? Limit, int Turns, decimal? CostUsd);
 
 public enum AssistantFailure
 {

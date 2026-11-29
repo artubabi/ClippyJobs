@@ -9,6 +9,7 @@ _FIELDS = (
     "runId",
     "turns",
     "costUsd",
+    "maxCostUsd",
     "status",
     "error",
     "outcome",

@@ -193,6 +193,57 @@ async def test_a_timeout_before_any_text_is_a_timeout_error(settings: Settings) 
     assert (failure.value.code, failure.value.status) == (AssistantErrorCode.TIMEOUT, 504)
 
 
+async def test_a_timeout_logs_the_cost_as_unknown_with_its_cap_never_as_zero(
+    settings: Settings, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    quick = settings.model_copy(update={"assistant_timeout_seconds": 1})
+
+    answer = await ask(quick, Script([init(), say("Partial.")], hang=True))
+
+    finished = next(
+        vars(r) for r in caplog.records if getattr(r, "event", "") == "assistant_question_finished"
+    )
+    assert answer.cost_usd is None
+    assert (finished["outcome"], finished["costUsd"], finished["maxCostUsd"]) == (
+        "limit_timeout",
+        None,
+        0.25,
+    )
+
+
+async def test_the_api_can_shorten_the_time_limit_of_a_question(settings: Settings) -> None:
+    script = Script([init(), say("Found a little.")], hang=True)
+    shortened = AssistantRequest.model_validate(
+        {"messages": [{"role": "user", "content": QUESTION}], "language": "en", "timeoutSeconds": 1}
+    )
+
+    answer = await AssistantService(settings, script).ask(
+        shortened, "token-of-the-recruiter-1", "c"
+    )
+
+    assert answer.limit == LimitReached.TIMEOUT
+    assert settings.assistant_limits[2] == 60
+
+
+async def test_the_api_cannot_lengthen_the_time_limit(settings: Settings) -> None:
+    quick = settings.model_copy(update={"assistant_timeout_seconds": 1})
+    longer = AssistantRequest.model_validate(
+        {
+            "messages": [{"role": "user", "content": QUESTION}],
+            "language": "en",
+            "timeoutSeconds": 3600,
+        }
+    )
+
+    with pytest.raises(AssistantFailure) as failure:
+        await AssistantService(quick, Script([init()], hang=True)).ask(
+            longer, "token-1234567890", "c"
+        )
+
+    assert failure.value.code == AssistantErrorCode.TIMEOUT
+
+
 @pytest.mark.parametrize("status", ["failed", "needs-auth", "pending"])
 async def test_an_mcp_server_that_does_not_connect_stops_the_question(
     settings: Settings, status: str

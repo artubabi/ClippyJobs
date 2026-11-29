@@ -83,7 +83,7 @@ public partial class NginxSecurityHeadersTests
         var locations = Locations();
 
         var chat = locations["= /api/assistant/chat"];
-        Assert.Contains("proxy_read_timeout 120s;", chat, StringComparison.Ordinal);
+        Assert.Contains($"proxy_read_timeout {ClippyJobs.Core.Application.Assistant.AssistantOptions.NginxReadTimeoutSeconds}s;", chat, StringComparison.Ordinal);
         Assert.Contains("rewrite ^/api/(.*)$ /$1 break;", chat, StringComparison.Ordinal);
         Assert.DoesNotContain("content-security-policy.conf", chat, StringComparison.Ordinal);
         Assert.Single(locations, location => location.Value.Contains("proxy_read_timeout", StringComparison.Ordinal));

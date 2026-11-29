@@ -38,6 +38,7 @@ public class HttpAssistantClient(
             {
                 messages = question.Messages.Select(message => new { role = message.Role, content = message.Content }),
                 language = question.Language,
+                timeoutSeconds = question.TimeoutSeconds,
             }),
         };
         request.Headers.Add(HttpAgentClient.ServiceKeyHeader, apiKey);
@@ -122,5 +123,5 @@ public class HttpAssistantClient(
 
     private sealed record AgentSource(string? Kind, string? Label, string? Target);
 
-    private sealed record AgentAnswer(string? Answer, IReadOnlyList<AgentSource>? Sources, string? Limit, int Turns, decimal CostUsd);
+    private sealed record AgentAnswer(string? Answer, IReadOnlyList<AgentSource>? Sources, string? Limit, int Turns, decimal? CostUsd);
 }

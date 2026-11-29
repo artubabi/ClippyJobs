@@ -47,7 +47,8 @@ public class AssistantService(
                 AssistantFailure.Timeout => (AssistantErrorCodes.Timeout, 504),
                 _ => (AssistantErrorCodes.AgentUnavailable, 502),
             };
-            Log(code, started, 0, 0m);
+            // The API does not learn the spend of a failed question; the agent's own log line records it.
+            Log(code, started, 0, null);
             throw new FriendlyException(code, status);
         }
 
@@ -104,12 +105,15 @@ public class AssistantService(
         }
 
         errors.ThrowIfAny(AssistantErrorCodes.InvalidRequest);
-        return new AssistantQuestion([.. messages.Select(message => new AssistantMessage(message!.Role!, message.Content!))], request.Language!);
+        return new AssistantQuestion(
+            [.. messages.Select(message => new AssistantMessage(message!.Role!, message.Content!))],
+            request.Language!,
+            limits.AgentTimeoutSeconds);
     }
 
-    private void Log(string outcome, long started, int turns, decimal costUsd) =>
+    private void Log(string outcome, long started, int turns, decimal? costUsd) =>
         logger.LogInformation(
-            "Assistant question ended with {AssistantOutcome} after {DurationMs} ms, {Turns} turns, {CostUsd} USD",
+            "Assistant question ended with {AssistantOutcome} after {DurationMs} ms, {Turns} turns, {CostUsd} USD (null: not known to the API)",
             outcome,
             (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
             turns,

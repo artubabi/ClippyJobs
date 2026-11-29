@@ -169,6 +169,19 @@ public class AssistantEndpointsTests(ClippyJobsApiFactory factory)
         last.Dispose();
     }
 
+    [Theory]
+    [InlineData("120")]
+    [InlineData("5")]
+    public void A_wait_outside_the_time_out_chain_stops_the_api_at_start_up(string seconds)
+    {
+        using var misconfigured = factory.WithWebHostBuilder(builder => builder.UseSetting("Assistant:RequestTimeoutSeconds", seconds));
+
+        var exception = Record.Exception(() => misconfigured.CreateClient());
+
+        Assert.NotNull(exception);
+        Assert.Contains("RequestTimeoutSeconds", exception.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_question_creates_no_run_and_uses_no_screening_budget()
     {

@@ -57,7 +57,10 @@ public static class DependencyInjection
 
         services.Configure<AgentServiceOptions>(configuration.GetSection("AgentService"));
         services.AddAgentClient();
-        services.Configure<AssistantOptions>(configuration.GetSection(AssistantOptions.SectionName));
+        services.AddOptions<AssistantOptions>()
+            .Bind(configuration.GetSection(AssistantOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.AddAssistantClient();
 
         return services;
