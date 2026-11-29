@@ -77,7 +77,7 @@ Two facts shape the design:
 ## Implementation Notes
 - Ports live in `Core.Domain/Fairness` (`IAuditPairSource`), as the dependency-inversion rule of [arc42 2.4](../../arc42/02-architecture-constraints.md#24-conventions) requires; the queue is the concrete in-process `FairnessAuditDispatcher` in `Core.Application` (no port needed, the API only consumes it).
 - An extra read endpoint `GET /fairness-audits/settings` gives the dialog its default budget and limits, which are settings of the API.
-- The dialog preselects **Quick**, which the default budget covers; **Standard** is the audit of [8.8](../../arc42/08-crosscutting-concepts.md#88-fairness-audit-concept).
+- The dialog preselects **Quick** (3 pairs per attribute, 1 repetition, 1 control pair: 20 runs). With the in-flight reservations of the budget rule ([8.4.4](../../arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)) only about 24 runs fit the default budget of 5 USD, so Quick is that small; **Standard** is the audit of [8.8](../../arc42/08-crosscutting-concepts.md#88-fairness-audit-concept).
 - `EstimateAsync` is the synchronous `Estimate`, because it needs no I/O.
 - The API also receives the `CvLimits__*` mapping, because it now registers the audit CVs that the console host registered before.
 

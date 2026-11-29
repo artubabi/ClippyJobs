@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { EMPTY, catchError, exhaustMap, retry, switchMap, takeWhile, tap } from 'rxjs';
 import { formatDateTime } from '../../../../core/i18n/format-date';
+import { ApiError } from '../../../../core/http/api-error';
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { visibleInterval } from '../../../../core/refresh/visible-interval';
 import { SheetComponent } from '../../../../shared/sheet/sheet.component';
@@ -24,6 +25,7 @@ import {
 import { FAIRNESS_URL } from '../fairness.urls';
 
 const INTERRUPTED_ERROR = 'interrupted';
+const NOT_RUNNING = 'fairness_audit.not_running';
 
 @Component({
   selector: 'app-fairness-detail',
@@ -85,9 +87,14 @@ export class FairnessDetailComponent {
     this.cancelFailed.set(false);
     this.api.cancel(auditId).subscribe({
       next: () => this.retry(),
-      error: () => {
+      error: (error: unknown) => {
         this.cancelling.set(false);
-        this.cancelFailed.set(true);
+        // The audit ended between the last poll and the click: show how it ended instead of an error.
+        if (error instanceof ApiError && error.code === NOT_RUNNING) {
+          this.retry();
+        } else {
+          this.cancelFailed.set(true);
+        }
       },
     });
   }

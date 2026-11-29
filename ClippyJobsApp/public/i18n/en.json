@@ -690,6 +690,8 @@
       "estimateTitle": "Estimate",
       "plannedRuns": "Planned assessments",
       "estimatedCost": "Estimated cost",
+      "requiredBudget": "Budget needed",
+      "requiredHint": "The budget needed is higher than the estimated cost, because every assessment in progress reserves the maximum one may cost.",
       "budget": "Budget",
       "usd": "{{ amount }} USD",
       "covered": "The budget covers the plan.",

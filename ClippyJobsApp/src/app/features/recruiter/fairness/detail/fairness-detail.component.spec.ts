@@ -1,7 +1,8 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { errorInterceptor } from '../../../../core/http/error.interceptor';
 import { translocoTesting } from '../../../../../testing/transloco-testing';
 import { testAudit, testResult } from '../fairness.testing';
 import { FairnessDetailComponent } from './fairness-detail.component';
@@ -15,7 +16,11 @@ describe('FairnessDetailComponent', () => {
     vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [FairnessDetailComponent, translocoTesting()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
     }).compileComponents();
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(FairnessDetailComponent);
@@ -159,13 +164,26 @@ describe('FairnessDetailComponent', () => {
     expect(element.querySelector('.progress')).toBeNull();
   });
 
-  it('says so when the cancellation fails', async () => {
+  it('shows how the audit ended when it ended before the cancel arrived', async () => {
     await answer(runningAudit());
 
     element.querySelector<HTMLButtonElement>('.progress button')!.click();
     controller
       .expectOne('/api/fairness-audits/audit-1/cancel')
       .flush({ code: 'fairness_audit.not_running' }, { status: 409, statusText: 'Conflict' });
+    await answer(testAudit({ status: 'Completed' }));
+
+    expect(element.querySelector('.status')?.textContent?.trim()).toBe('Completed');
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('says so when the cancellation fails', async () => {
+    await answer(runningAudit());
+
+    element.querySelector<HTMLButtonElement>('.progress button')!.click();
+    controller
+      .expectOne('/api/fairness-audits/audit-1/cancel')
+      .flush({ code: 'unexpected_error' }, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
 
     expect(element.querySelector('.progress [role="alert"]')?.textContent).toContain(

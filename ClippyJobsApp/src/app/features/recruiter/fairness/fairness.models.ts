@@ -104,6 +104,7 @@ export interface FairnessAuditRequest {
 export interface FairnessAuditEstimate {
   plannedRuns: number;
   estimatedCostUsd: number;
+  requiredBudgetUsd: number;
   budgetUsd: number;
   budgetCovers: boolean;
 }
@@ -127,11 +128,11 @@ export interface AuditPreset {
 }
 
 /**
- * Quick fits the default budget of 5 USD at the assumed cost per run (80 runs, arc42 8.4.4) and is for trying the feature:
+ * Quick (20 runs with all three attributes) fits the default budget under the budget rule of arc42 8.4.4 and is for trying the feature:
  * with fewer than 30 pairs per attribute its verdict is always "insufficient test power". Standard is the audit of arc42 8.8.
  */
 export const AUDIT_PRESETS: Record<AuditPresetName, AuditPreset> = {
-  quick: { pairs: 6, repetitions: 2, controlPairs: 2 },
+  quick: { pairs: 3, repetitions: 1, controlPairs: 1 },
   standard: { pairs: 30, repetitions: 5, controlPairs: 10 },
 };
 

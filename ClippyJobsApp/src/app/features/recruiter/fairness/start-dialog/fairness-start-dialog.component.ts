@@ -123,6 +123,8 @@ export class FairnessStartDialogComponent {
       .pipe(
         filter(() => this.settings() !== undefined),
         tap(() => {
+          // Any change can change the cost, so the recruiter confirms it again.
+          this.confirmation.setValue(false);
           this.estimating.set(true);
           this.startErrorKey.set(undefined);
         }),

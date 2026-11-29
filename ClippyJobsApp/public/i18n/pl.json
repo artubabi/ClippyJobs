@@ -690,6 +690,8 @@
       "estimateTitle": "Szacunek",
       "plannedRuns": "Planowane oceny",
       "estimatedCost": "Szacowany koszt",
+      "requiredBudget": "Potrzebny budżet",
+      "requiredHint": "Potrzebny budżet jest wyższy niż szacowany koszt, bo każda trwająca ocena rezerwuje maksimum, jakie może kosztować.",
       "budget": "Budżet",
       "usd": "{{ amount }} USD",
       "covered": "Budżet pokrywa plan.",

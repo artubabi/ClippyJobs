@@ -99,7 +99,11 @@
           step="0.5"
           formControlName="budgetUsd"
           [attr.aria-invalid]="fieldError('budgetUsd') ? 'true' : null"
-          aria-describedby="audit-budget-hint"
+          [attr.aria-describedby]="
+            fieldError('budgetUsd')
+              ? 'audit-budget-hint audit-budgetUsd-error'
+              : 'audit-budget-hint'
+          "
         />
         <p class="hint" id="audit-budget-hint">
           {{
@@ -128,11 +132,18 @@
                 {{ 'fairness.start.usd' | transloco: { amount: usd(current.estimatedCostUsd) } }}
               </dd>
             </div>
+            <div>
+              <dt>{{ 'fairness.start.requiredBudget' | transloco }}</dt>
+              <dd>
+                {{ 'fairness.start.usd' | transloco: { amount: usd(current.requiredBudgetUsd) } }}
+              </dd>
+            </div>
             <div class="total">
               <dt>{{ 'fairness.start.budget' | transloco }}</dt>
               <dd>{{ 'fairness.start.usd' | transloco: { amount: usd(current.budgetUsd) } }}</dd>
             </div>
           </dl>
+          <p class="hint required-hint">{{ 'fairness.start.requiredHint' | transloco }}</p>
           @if (current.budgetCovers) {
             <p class="verdict covered">{{ 'fairness.start.covered' | transloco }}</p>
           } @else {

@@ -10,7 +10,7 @@ import {
   FairnessAuditSummary,
 } from './fairness.models';
 
-// Reads, and the start dialog, show their errors inline instead of a toast
+// Every call of the fairness pages shows its errors inline instead of a toast
 const INLINE_ERRORS = new HttpContext().set(NOTIFY_ON_ERROR, false);
 
 @Injectable({ providedIn: 'root' })
@@ -52,6 +52,8 @@ export class FairnessApiService {
   }
 
   cancel(auditId: string) {
-    return this.http.post<void>(`${API_BASE_URL}/fairness-audits/${auditId}/cancel`, null);
+    return this.http.post<void>(`${API_BASE_URL}/fairness-audits/${auditId}/cancel`, null, {
+      context: INLINE_ERRORS,
+    });
   }
 }

@@ -23,6 +23,9 @@ public class FairnessAuditRunConfiguration : IEntityTypeConfiguration<FairnessAu
         builder.Property(run => run.Error).HasMaxLength(FairnessAuditRun.ErrorMaxLength);
         builder.Ignore(run => run.HasAlarm);
 
+        // Two ends of the same audit (the background service and a cancel or the end of interrupted audits) must not both win.
+        builder.Property<byte[]>("RowVersion").IsRowVersion();
+
         // Stored as a comma-separated list of names, e.g. "Gender,Age".
         builder.Property(run => run.Attributes)
             .HasMaxLength(100)

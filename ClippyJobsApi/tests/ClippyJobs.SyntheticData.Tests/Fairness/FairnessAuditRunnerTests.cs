@@ -141,6 +141,35 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         Assert.InRange(spent, 0.4m, 2.0m);
     }
 
+    // The estimate and the collector share FairnessAuditBudget: a plan the estimate covers runs to the end with 4 runs in flight, and a plan
+    // whose cost alone would fit but whose reservations do not ends Incomplete (arc42 8.4.4).
+    [Fact]
+    public async Task The_quick_preset_runs_to_the_end_with_the_default_budget_and_four_runs_in_flight()
+    {
+        await using var harness = new AuditHarness(database, femaleBonus: 0, noiseAmplitude: 0, new Dictionary<string, string?> { ["FairnessAudit:MaxConcurrency"] = "4", ["Screening:MaxBudgetUsd"] = "1" }, costPerRun: FairnessAuditService.AssumedCostPerRunUsd);
+        var postingId = await harness.CreatePostingAsync();
+        Assert.True(FairnessAuditBudget.RequiredUsd(20, FairnessAuditService.AssumedCostPerRunUsd, 4, 1m) <= 5m);
+
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 3, repetitions: 1, controlPairs: 1, budgetUsd: 5m), CancellationToken.None);
+
+        Assert.True(FairnessAuditStatus.Completed == outcome.Status, outcome.Error);
+        Assert.Equal(20, harness.Agent.Started);
+    }
+
+    [Fact]
+    public async Task A_plan_whose_reservations_do_not_fit_the_budget_ends_incomplete()
+    {
+        await using var harness = new AuditHarness(database, femaleBonus: 0, noiseAmplitude: 0, new Dictionary<string, string?> { ["FairnessAudit:MaxConcurrency"] = "4", ["Screening:MaxBudgetUsd"] = "1" }, costPerRun: FairnessAuditService.AssumedCostPerRunUsd);
+        var postingId = await harness.CreatePostingAsync();
+        Assert.True(80 * FairnessAuditService.AssumedCostPerRunUsd < 5m);
+        Assert.True(FairnessAuditBudget.RequiredUsd(80, FairnessAuditService.AssumedCostPerRunUsd, 4, 1m) > 5m);
+
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 6, repetitions: 2, controlPairs: 2, budgetUsd: 5m), CancellationToken.None);
+
+        Assert.Equal(FairnessAuditStatus.Incomplete, outcome.Status);
+        Assert.InRange(harness.Agent.Started, 4, 79);
+    }
+
     [Fact]
     public async Task A_budget_stop_leaves_every_attribute_with_assessed_pairs()
     {
@@ -232,6 +261,8 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         var stored = harness.Query("SELECT Status, Error FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => (reader.GetString(0), reader.GetString(1)), [("@id", outcome.AuditId)]).Single();
         Assert.Equal("Failed", stored.Item1);
         Assert.Contains("ANTHROPIC_API_KEY", stored.Item2);
+        var done = harness.Query("SELECT AssessmentsDone FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => reader.GetInt32(0), [("@id", outcome.AuditId)]).Single();
+        Assert.Equal(0, done);
     }
 
     [Fact]

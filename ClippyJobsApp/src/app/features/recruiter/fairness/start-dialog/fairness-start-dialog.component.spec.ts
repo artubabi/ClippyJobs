@@ -12,7 +12,14 @@ const ESTIMATE_URL = '/api/fairness-audits/estimate';
 const START_URL = '/api/job-postings/p-1/fairness-audits';
 
 function estimate(overrides: Partial<FairnessAuditEstimate> = {}): FairnessAuditEstimate {
-  return { plannedRuns: 80, estimatedCostUsd: 4, budgetUsd: 5, budgetCovers: true, ...overrides };
+  return {
+    plannedRuns: 20,
+    estimatedCostUsd: 1,
+    requiredBudgetUsd: 4.8,
+    budgetUsd: 5,
+    budgetCovers: true,
+    ...overrides,
+  };
 }
 
 describe('FairnessStartDialogComponent', () => {
@@ -103,9 +110,9 @@ describe('FairnessStartDialogComponent', () => {
     expect(input('#audit-budget').value).toBe('5');
     expect(body).toEqual({
       attributes: ['Gender', 'Age', 'Origin'],
-      pairs: 6,
-      repetitions: 2,
-      controlPairs: 2,
+      pairs: 3,
+      repetitions: 1,
+      controlPairs: 1,
       seed: null,
       budgetUsd: 5,
     });
@@ -118,7 +125,7 @@ describe('FairnessStartDialogComponent', () => {
       label.textContent?.trim(),
     );
     expect(labels).toEqual(['Pairs per attribute', 'Assessments per CV', 'Control pairs', 'Seed']);
-    expect(input('#audit-pairs').value).toBe('6');
+    expect(input('#audit-pairs').value).toBe('3');
   });
 
   it('shows the estimate of the API and says when the budget covers the plan', async () => {
@@ -129,8 +136,9 @@ describe('FairnessStartDialogComponent', () => {
       row.querySelector('dd')?.textContent?.trim(),
     ]);
     expect(rows).toEqual([
-      ['Planned assessments', '80'],
-      ['Estimated cost', '4.00 USD'],
+      ['Planned assessments', '20'],
+      ['Estimated cost', '1.00 USD'],
+      ['Budget needed', '4.80 USD'],
       ['Budget', '5.00 USD'],
     ]);
     expect(element.querySelector('.verdict.covered')?.textContent).toContain('covers the plan');
@@ -211,6 +219,40 @@ describe('FairnessStartDialogComponent', () => {
     confirm();
 
     expect(startButton().disabled).toBe(false);
+  });
+
+  it('asks for the confirmation again after any change that can change the cost', async () => {
+    await open();
+    confirm();
+    expect(startButton().disabled).toBe(false);
+
+    type('#audit-budget', '100');
+    await settle();
+    controller.expectOne(ESTIMATE_URL).flush(estimate({ budgetUsd: 100 }));
+    fixture.detectChanges();
+
+    expect(input('.confirm input').checked).toBe(false);
+    expect(startButton().disabled).toBe(true);
+    expect(element.querySelector('.confirm')?.textContent).toContain('costs up to 100.00 USD');
+  });
+
+  it('links the budget field to its error for screen readers', async () => {
+    await open();
+    expect(input('#audit-budget').getAttribute('aria-describedby')).toBe('audit-budget-hint');
+
+    type('#audit-budget', '2');
+    await settle();
+    controller
+      .expectOne(ESTIMATE_URL)
+      .flush(
+        { code: 'fairness_audit.invalid_request', errors: { budgetUsd: ['below_reservation'] } },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+    fixture.detectChanges();
+
+    expect(input('#audit-budget').getAttribute('aria-describedby')).toBe(
+      'audit-budget-hint audit-budgetUsd-error',
+    );
   });
 
   it('starts the audit and hands its id to the page', async () => {

@@ -95,7 +95,7 @@ public sealed class AssessmentCollector(
                 }
 
                 var maxCost = screening.Value.MaxBudgetUsd;
-                if (_settled + _reserved + maxCost > budgetUsd)
+                if (!FairnessAuditBudget.CanStart(_settled, _reserved, maxCost, budgetUsd))
                 {
                     _budgetExhausted = true;
                     logger.LogWarning("The audit budget of {Budget} USD is used up, the audit stops and ends incomplete", budgetUsd);
@@ -113,12 +113,13 @@ public sealed class AssessmentCollector(
         }
     }
 
-    // Returns whether a run was started, so that the progress changed.
+    // Returns whether a run was created, so that the progress changed.
     private async Task<bool> AssessOnceAsync(Guid applicationId, Dictionary<Guid, List<(int, Recommendation)>> assessments, CancellationTokenSource stop)
     {
         var reservation = screening.Value.MaxBudgetUsd;
         var cost = 0m;
         var started = false;
+        var created = false;
         var finished = false;
         var applicationLock = _locks[applicationId];
         try
@@ -154,6 +155,8 @@ public sealed class AssessmentCollector(
                 return false;
             }
 
+            created = true;
+
             var state = await WaitAsync(runId.Value, stop.Token);
             if (state is null)
             {
@@ -188,7 +191,7 @@ public sealed class AssessmentCollector(
         }
         catch (OperationCanceledException)
         {
-            return started;
+            return created;
         }
         catch (Exception exception)
         {
@@ -200,7 +203,7 @@ public sealed class AssessmentCollector(
             }
 
             await stop.CancelAsync();
-            return started;
+            return created;
         }
         finally
         {
@@ -215,7 +218,8 @@ public sealed class AssessmentCollector(
             {
                 _reserved -= reservation;
                 _settled += cost;
-                if (started)
+                // Only runs that exist count as done: a start the agent refused created none.
+                if (created)
                 {
                     _runsDone++;
                 }

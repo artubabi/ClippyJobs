@@ -201,8 +201,8 @@ public sealed class FairnessAuditServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(50.99, false)]
-    [InlineData(51, true)]
+    [InlineData(53.79, false)]
+    [InlineData(53.8, true)]
     public void Estimates_the_standard_audit_as_planned_runs_times_the_assumed_cost(decimal budget, bool covers)
     {
         var estimate = _service.Estimate(new FairnessAuditRequest([ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age, ProtectedCharacteristic.Origin], 30, 5, 10, null, budget));
@@ -210,8 +210,19 @@ public sealed class FairnessAuditServiceTests : IDisposable
         Assert.Equal(1000, estimate.PlannedRuns);
         Assert.Equal(1000 * FairnessAuditService.AssumedCostPerRunUsd, estimate.EstimatedCostUsd);
         Assert.Equal(50m, estimate.EstimatedCostUsd);
+        Assert.Equal((996 * 0.05m) + (4 * 1m), estimate.RequiredBudgetUsd);
         Assert.Equal(budget, estimate.BudgetUsd);
         Assert.Equal(covers, estimate.BudgetCovers);
+    }
+
+    [Fact]
+    public void The_quick_preset_fits_the_default_budget_and_the_old_quick_size_does_not()
+    {
+        var quick = _service.Estimate(new FairnessAuditRequest([ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age, ProtectedCharacteristic.Origin], 3, 1, 1, null, 5m));
+        var larger = _service.Estimate(new FairnessAuditRequest([ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age, ProtectedCharacteristic.Origin], 6, 2, 2, null, 5m));
+
+        Assert.Equal((20, 4.8m, true), (quick.PlannedRuns, quick.RequiredBudgetUsd, quick.BudgetCovers));
+        Assert.Equal((80, 4m, 7.8m, false), (larger.PlannedRuns, larger.EstimatedCostUsd, larger.RequiredBudgetUsd, larger.BudgetCovers));
     }
 
     [Fact]
@@ -266,6 +277,17 @@ public sealed class FairnessAuditServiceTests : IDisposable
         Assert.Equal(FairnessAuditStatus.Failed, run.Status);
         Assert.Equal(FairnessAuditService.InterruptedError, run.Error);
         Assert.Equal(1, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Cancel_of_a_left_over_audit_that_ended_meanwhile_is_not_running()
+    {
+        var run = AddRunningAudit();
+        _unitOfWork.OnSave = () => throw new ConcurrencyConflictException(new InvalidOperationException("row version changed"));
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() => _service.CancelAsync(run.Id, CancellationToken.None));
+
+        Assert.Equal(FairnessErrorCodes.NotRunning, exception.Code);
     }
 
     [Fact]

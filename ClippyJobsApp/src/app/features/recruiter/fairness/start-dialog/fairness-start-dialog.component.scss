@@ -208,6 +208,10 @@ legend {
   }
 }
 
+.required-hint {
+  margin-bottom: var(--space-3);
+}
+
 .verdict {
   padding-left: var(--space-3);
   font-weight: 600;

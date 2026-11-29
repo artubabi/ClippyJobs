@@ -44,9 +44,8 @@ public class FairnessAuditService(
         request.Validate(AuditOptions, ScreeningOptions);
         var plannedRuns = FairnessAuditRun.PlannedAssessments(request.DistinctAttributes.Count, request.Pairs, request.ControlPairs, request.Repetitions);
         var estimatedCost = plannedRuns * AssumedCostPerRunUsd;
-
-        // The last run still reserves its maximum, so the budget covers the plan only with that reservation on top of the estimate.
-        return new FairnessAuditEstimateDto(plannedRuns, estimatedCost, request.BudgetUsd, estimatedCost + ScreeningOptions.MaxBudgetUsd <= request.BudgetUsd);
+        var required = FairnessAuditBudget.RequiredUsd(plannedRuns, AssumedCostPerRunUsd, AuditOptions.MaxConcurrency, ScreeningOptions.MaxBudgetUsd);
+        return new FairnessAuditEstimateDto(plannedRuns, estimatedCost, required, request.BudgetUsd, required <= request.BudgetUsd);
     }
 
     public async Task<Guid> StartAsync(Guid postingId, FairnessAuditRequest request, CancellationToken cancellationToken)
@@ -97,11 +96,22 @@ public class FairnessAuditService(
             throw new ConflictException(FairnessErrorCodes.NotRunning);
         }
 
-        // An audit this process does not run is left over from another process: nothing would ever end it, so it ends now.
-        if (!dispatcher.TryCancel(auditId))
+        if (dispatcher.TryCancel(auditId))
+        {
+            return;
+        }
+
+        // An audit this process does not run is left over from another process: nothing would ever end it, so it ends now. It may also have
+        // ended since it was read (the background service, or the end of interrupted audits at start-up): the row version of the audit
+        // detects that, and the recruiter gets the same answer as for any audit that is no longer running.
+        try
         {
             await EndInterruptedAsync(run, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is ConcurrencyConflictException or UniqueConstraintViolationException)
+        {
+            throw new ConflictException(FairnessErrorCodes.NotRunning);
         }
     }
 

@@ -322,6 +322,35 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
     }
 
     [Fact]
+    public async Task Two_ends_of_the_same_audit_do_not_both_win()
+    {
+        var postingId = await CreatePostingAsync();
+        Guid auditId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var run = FairnessAuditRun.Create(postingId, [ProtectedCharacteristic.Gender], 2, 1, 0, 42, 5m, scope.ServiceProvider.GetRequiredService<IClock>());
+            await scope.ServiceProvider.GetRequiredService<IFairnessAuditRepository>().AddAsync(run, CancellationToken.None);
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
+            auditId = run.Id;
+        }
+
+        await using var stale = factory.Services.CreateAsyncScope();
+        var staleRun = (await stale.ServiceProvider.GetRequiredService<IFairnessAuditRepository>().GetByIdAsync(auditId, CancellationToken.None))!;
+        await using (var winner = factory.Services.CreateAsyncScope())
+        {
+            var run = (await winner.ServiceProvider.GetRequiredService<IFairnessAuditRepository>().GetByIdAsync(auditId, CancellationToken.None))!;
+            run.Conclude(FairnessThresholds.Default, 0.5m, incomplete: false, winner.ServiceProvider.GetRequiredService<IClock>());
+            await winner.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
+        }
+
+        staleRun.Fail(FairnessAuditService.InterruptedError, 0, stale.ServiceProvider.GetRequiredService<IClock>());
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => stale.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None));
+
+        var audit = await GetAuditAsync(auditId);
+        Assert.Equal("Completed", audit.GetProperty("status").GetString());
+    }
+
+    [Fact]
     public async Task Ends_an_audit_that_a_stopped_api_left_running()
     {
         Guid auditId;

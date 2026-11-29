@@ -73,8 +73,11 @@ public sealed record FairnessAuditProgressDto(int AssessmentsDone, int Assessmen
 
 public sealed record FairnessAuditStartedDto(Guid Id);
 
-/// <summary>What an audit would cost: planned runs × the assumed cost per run (arc42 8.4.4), and whether the budget covers it.</summary>
-public sealed record FairnessAuditEstimateDto(int PlannedRuns, decimal EstimatedCostUsd, decimal BudgetUsd, bool BudgetCovers);
+/// <summary>
+/// What an audit would cost (planned runs × the assumed cost per run), the budget it needs under the budget rule with the reservations of the runs
+/// in flight, and whether the given budget covers it (arc42 8.4.4).
+/// </summary>
+public sealed record FairnessAuditEstimateDto(int PlannedRuns, decimal EstimatedCostUsd, decimal RequiredBudgetUsd, decimal BudgetUsd, bool BudgetCovers);
 
 /// <summary>The defaults and limits of the start dialog.</summary>
 public sealed record FairnessAuditSettingsDto(
