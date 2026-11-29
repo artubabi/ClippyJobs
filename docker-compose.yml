@@ -149,6 +149,36 @@ services:
       - idp
     restart: unless-stopped
 
+  mcp:
+    build:
+      context: .
+      dockerfile: ClippyJobsApi/Dockerfile.mcp
+    image: clippyjobs-mcp
+    container_name: clippyjobs-mcp
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      Mcp__ApiBaseUrl: http://api:8080/
+      Mcp__ServiceApiKey: ${MCP_SERVICE_API_KEY:-}
+      Mcp__MaxResultCharacters: ${MCP_MAX_RESULT_CHARACTERS:-32000}
+      Mcp__RequestTimeoutSeconds: ${MCP_REQUEST_TIMEOUT_SECONDS:-30}
+      RateLimiting__McpTools__TokenLimit: ${RATE_LIMIT_MCP_BURST:-30}
+      RateLimiting__McpTools__TokensPerPeriod: ${RATE_LIMIT_MCP_REFILL:-1}
+      RateLimiting__McpTools__ReplenishmentPeriodSeconds: ${RATE_LIMIT_MCP_PERIOD_SECONDS:-2}
+    networks:
+      - backend
+    volumes:
+      - logs:/app/logs
+    depends_on:
+      - api
+    healthcheck:
+      test: ["CMD", "dotnet", "ClippyJobs.McpServer.dll", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
   app:
     build:
       context: ./ClippyJobsApp
@@ -175,7 +205,7 @@ networks:
     ipam:
       config:
         - subnet: 172.29.250.0/24
-  # No route to the host or the Internet: mssql, migrator, api, idp and agent talk to each other here.
+  # No route to the host or the Internet: mssql, migrator, api, idp, agent and mcp talk to each other here.
   backend:
     internal: true
   # Outbound Internet for the agent only (Anthropic API).

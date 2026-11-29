@@ -1,0 +1,35 @@
+# Build context: the repository root (docker-compose.yml), because the image also bundles the documentation
+# (README.md, docs/demo.md, docs/arc42) for the documentation tools. Dockerfile.mcp.dockerignore limits the context.
+# ---- build ----
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
+WORKDIR /src
+
+# Same SDK as local builds (pinned in global.json; keep the image tag in sync)
+COPY ClippyJobsApi/global.json ClippyJobsApi/
+COPY ClippyJobsApi/Directory.Build.props ClippyJobsApi/
+
+COPY ClippyJobsApi/src/ClippyJobs.McpServer/ClippyJobs.McpServer.csproj ClippyJobsApi/src/ClippyJobs.McpServer/
+COPY ClippyJobsApi/src/ClippyJobs.Common/ClippyJobs.Common.csproj ClippyJobsApi/src/ClippyJobs.Common/
+RUN dotnet restore ClippyJobsApi/src/ClippyJobs.McpServer/ClippyJobs.McpServer.csproj
+
+COPY ClippyJobsApi/.editorconfig ClippyJobsApi/
+COPY ClippyJobsApi/src/ClippyJobs.McpServer/ ClippyJobsApi/src/ClippyJobs.McpServer/
+COPY ClippyJobsApi/src/ClippyJobs.Common/ ClippyJobsApi/src/ClippyJobs.Common/
+COPY README.md ./
+COPY docs/demo.md docs/
+COPY docs/arc42/ docs/arc42/
+RUN dotnet publish ClippyJobsApi/src/ClippyJobs.McpServer/ClippyJobs.McpServer.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false \
+    && test -f /app/publish/docs-bundle/README.md \
+    && test -f /app/publish/docs-bundle/docs/demo.md \
+    && test -f /app/publish/docs-bundle/docs/arc42/README.md
+
+# ---- runtime ----
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+
+RUN mkdir logs && chown $APP_UID logs
+
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "ClippyJobs.McpServer.dll"]

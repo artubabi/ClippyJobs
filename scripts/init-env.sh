@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prepares .env for docker compose: copies .env.example when .env is missing and fills every
 # empty secret (database passwords, RS256 key, recruiter login and password hash, agent client
-# secret and service key). Values that are already set are never overwritten.
+# secret, agent and MCP service keys). Values that are already set are never overwritten.
 # Needs: bash, openssl and Docker (the password hash comes from the IdP image, so no local .NET SDK).
 set -euo pipefail
 
@@ -92,6 +92,7 @@ fi
 set_if_empty AGENT_CLIENT_ID gen_client_id
 set_if_empty AGENT_CLIENT_SECRET gen_secret
 set_if_empty AGENT_SERVICE_API_KEY gen_service_key
+set_if_empty MCP_SERVICE_API_KEY gen_service_key
 
 echo
 if [[ -n "$(value_of RECRUITER_PASSWORD)" ]]; then

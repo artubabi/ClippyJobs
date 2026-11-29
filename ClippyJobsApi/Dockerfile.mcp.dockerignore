@@ -1,0 +1,12 @@
+# Context of Dockerfile.mcp is the repository root: send only what the image needs.
+*
+!ClippyJobsApi/global.json
+!ClippyJobsApi/Directory.Build.props
+!ClippyJobsApi/.editorconfig
+!ClippyJobsApi/src/ClippyJobs.McpServer/
+!ClippyJobsApi/src/ClippyJobs.Common/
+!README.md
+!docs/demo.md
+!docs/arc42/
+**/bin/
+**/obj/
