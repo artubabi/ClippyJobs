@@ -14,6 +14,9 @@ public class ScreeningRunQueryService(
     IApplicationRepository applications,
     IOptions<ScreeningOptions> options)
 {
+    public const int DefaultRecentRunCount = 20;
+    public const int MaxRecentRunCount = 100;
+
     public async Task<EligibleCountDto> GetEligibleCountAsync(Guid postingId, CancellationToken cancellationToken)
     {
         await EnsurePostingAsync(postingId, cancellationToken);
@@ -30,6 +33,19 @@ public class ScreeningRunQueryService(
             .. summaries
                 .OrderByDescending(summary => summary.CreatedAt)
                 .Select(summary => new ScreeningRunSummaryDto(summary.RunId, summary.Status, summary.RequestedCount, summary.TotalCount, summary.AssessedCount, summary.HasProposal, summary.Turns, summary.CostUsd, summary.CreatedAt, summary.FinishedAt)),
+        ];
+    }
+
+    public async Task<IReadOnlyList<RecentScreeningRunDto>> ListRecentAsync(int? limit, CancellationToken cancellationToken)
+    {
+        var count = Math.Clamp(limit ?? DefaultRecentRunCount, 1, MaxRecentRunCount);
+        var summaries = await reader.ListRecentRunsAsync(count, cancellationToken);
+        return
+        [
+            .. summaries
+                .OrderByDescending(summary => summary.CreatedAt)
+                .Take(count)
+                .Select(summary => new RecentScreeningRunDto(summary.RunId, summary.JobPostingId, summary.Status, summary.RequestedCount, summary.TotalCount, summary.AssessedCount, summary.HasProposal, summary.Turns, summary.CostUsd, summary.CreatedAt, summary.FinishedAt)),
         ];
     }
 

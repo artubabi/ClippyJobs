@@ -83,6 +83,8 @@ public class ShortlistReviewServiceTests
     {
         public Task<IReadOnlyList<ScreeningRunSummary>> ListRunsByPostingAsync(Guid jobPostingId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task<IReadOnlyList<ScreeningRunSummary>> ListRecentRunsAsync(int count, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<ScreeningApplicationInfo>> GetApplicationInfoAsync(IReadOnlyCollection<Guid> applicationIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ScreeningApplicationInfo>>([.. info.Where(item => applicationIds.Contains(item.ApplicationId))]);
     }

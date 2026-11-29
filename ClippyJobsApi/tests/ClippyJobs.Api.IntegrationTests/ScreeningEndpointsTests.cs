@@ -214,6 +214,36 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
     }
 
     [Fact]
+    public async Task The_recent_runs_of_all_postings_list_the_newest_first_with_their_posting()
+    {
+        var first = await CreatePostingAsync();
+        var second = await CreatePostingAsync();
+        await ApplyAsync(first.Id, StrongCv);
+        await ApplyAsync(second.Id, SecondCv);
+        var older = await StartOkAsync(first.Id, 1);
+        var newer = await StartOkAsync(second.Id, 1);
+        using var recruiter = Recruiter();
+
+        using var response = await recruiter.GetAsync("/screening-runs?limit=100", CancellationToken.None);
+
+        // Other tests share the database, so their runs may be listed too.
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var items = (await ReadAsync(response)).EnumerateArray().ToList();
+        var created = items.Select(item => item.GetProperty("createdAt").GetDateTimeOffset()).ToList();
+        Assert.Equal(created.OrderByDescending(value => value), created);
+        var ids = items.Select(item => item.GetProperty("id").GetString()).ToList();
+        Assert.True(ids.IndexOf(newer.ToString()) is >= 0 and var newerIndex && newerIndex < ids.IndexOf(older.ToString()), "the newer run is listed before the older one");
+        var newest = items.Single(item => item.GetProperty("id").GetString() == newer.ToString());
+        Assert.Equal(second.Id.ToString(), newest.GetProperty("jobPostingId").GetString());
+        Assert.Equal(first.Id.ToString(), items.Single(item => item.GetProperty("id").GetString() == older.ToString()).GetProperty("jobPostingId").GetString());
+        Assert.Equal("Running", newest.GetProperty("status").GetString());
+        Assert.Equal(1, newest.GetProperty("totalCount").GetInt32());
+
+        using var limited = await recruiter.GetAsync("/screening-runs?limit=1", CancellationToken.None);
+        Assert.Single((await ReadAsync(limited)).EnumerateArray());
+    }
+
+    [Fact]
     public async Task An_unknown_posting_or_run_is_not_found()
     {
         using var recruiter = Recruiter();
@@ -310,6 +340,7 @@ public class ScreeningEndpointsTests(ClippyJobsApiFactory factory)
     [InlineData("GET", "/job-postings/00000000-0000-0000-0000-000000000001/screening-runs")]
     [InlineData("GET", "/job-postings/00000000-0000-0000-0000-000000000001/screening-eligible-count")]
     [InlineData("GET", "/screening-runs/00000000-0000-0000-0000-000000000001")]
+    [InlineData("GET", "/screening-runs")]
     public async Task Only_recruiters_may_use_the_screening_endpoints(string method, string url)
     {
         using var anonymous = factory.CreateClient();
