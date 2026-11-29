@@ -96,13 +96,13 @@ async def test_a_missing_or_malformed_recruiter_token_is_an_invalid_request(
 
 
 async def test_an_invalid_body_is_refused_without_echoing_the_question(settings: Settings) -> None:
-    secret_question = "SECRET-QUESTION-5d1e"
+    question_marker = "QUESTION-MARKER-5d1e"
     bodies = [
         {"messages": [], "language": "en"},
-        {"messages": [{"role": "system", "content": secret_question}], "language": "en"},
-        {"messages": [{"role": "user", "content": secret_question}], "language": "de"},
-        {"messages": [{"role": "assistant", "content": secret_question}], "language": "en"},
-        {"messages": [{"role": "user", "content": secret_question * 200}], "language": "en"},
+        {"messages": [{"role": "system", "content": question_marker}], "language": "en"},
+        {"messages": [{"role": "user", "content": question_marker}], "language": "de"},
+        {"messages": [{"role": "assistant", "content": question_marker}], "language": "en"},
+        {"messages": [{"role": "user", "content": question_marker * 200}], "language": "en"},
         {"messages": [{"role": "user", "content": "q"}] * 21, "language": "en"},
     ]
     calls: list[ClaudeAgentOptions] = []
@@ -117,7 +117,7 @@ async def test_an_invalid_body_is_refused_without_echoing_the_question(settings:
             422,
             {"code": "assistant.invalid_request"},
         )
-        assert secret_question not in response.text
+        assert question_marker not in response.text
     assert calls == []
 
 
