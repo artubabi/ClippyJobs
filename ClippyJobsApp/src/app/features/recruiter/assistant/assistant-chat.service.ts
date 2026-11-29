@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ApiError } from '../../../core/http/api-error';
 import { LanguageService } from '../../../core/i18n/language.service';
@@ -30,6 +31,7 @@ export class AssistantChatService {
   private readonly api = inject(AssistantApiService);
   private readonly language = inject(LanguageService);
   private nextId = 1;
+  private inFlight: Subscription | undefined;
 
   readonly open = signal(false);
   readonly entries = signal<ChatEntry[]>([]);
@@ -41,11 +43,15 @@ export class AssistantChatService {
 
   constructor() {
     const auth = inject(AuthService);
+    // Sign-out (also by token expiry) is the change from signed in to signed out.
+    let signedIn = auth.isAuthenticated();
     effect(() => {
-      if (!auth.isAuthenticated()) {
+      const now = auth.isAuthenticated();
+      if (signedIn && !now) {
         this.clear();
         this.open.set(false);
       }
+      signedIn = now;
     });
   }
 
@@ -59,21 +65,27 @@ export class AssistantChatService {
     this.failedQuestion.set(undefined);
     this.entries.update((entries) => [...entries, this.entry('user', content)]);
     this.pending.set(true);
+    // An answer that stopped at a limit before any text has no content; the API refuses empty messages.
     const messages = this.entries()
+      .filter((entry) => entry.content.trim() !== '')
       .slice(-MAX_MESSAGES)
       .map(({ role, content: text }) => ({ role, content: text.slice(0, MAX_MESSAGE_LENGTH) }));
     // The history must start with a question, as the API expects it to end with one.
     while (messages.length > 0 && messages[0].role !== 'user') {
       messages.shift();
     }
-    this.api.ask({ messages, language: this.language.active() }).subscribe({
+    this.inFlight = this.api.ask({ messages, language: this.language.active() }).subscribe({
       next: (response) => this.answered(response),
       error: (error: unknown) => this.failed(error),
     });
     return true;
   }
 
+  /** Also cancels a question in flight, so its answer can never land in a later conversation. */
   clear() {
+    this.inFlight?.unsubscribe();
+    this.inFlight = undefined;
+    this.pending.set(false);
     this.entries.set([]);
     this.error.set(undefined);
     this.failedQuestion.set(undefined);

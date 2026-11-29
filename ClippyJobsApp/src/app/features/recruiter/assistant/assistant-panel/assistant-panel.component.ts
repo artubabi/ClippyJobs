@@ -29,6 +29,7 @@ export class AssistantPanelComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly input = viewChild.required<ElementRef<HTMLTextAreaElement>>('questionField');
   private readonly log = viewChild.required<ElementRef<HTMLElement>>('conversation');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly chat = inject(AssistantChatService);
   protected readonly examples = EXAMPLE_AREAS;
@@ -48,14 +49,18 @@ export class AssistantPanelComponent {
       }
     });
 
-    // New entries scroll into view, and the input gets the focus back once an answer is in.
+    // New entries scroll into view. The input gets the focus back once an answer is in, but only
+    // when the focus was in the panel (or fell to the body while the input was disabled): the
+    // panel is not modal, and the live region announces the answer anyway.
     effect(() => {
       this.chat.entries();
       const pending = this.chat.pending();
       queueMicrotask(() => {
         const log = this.log().nativeElement;
         log.scrollTop = log.scrollHeight;
-        if (!pending) {
+        const active = document.activeElement;
+        const inPanel = active === document.body || this.host.nativeElement.contains(active);
+        if (!pending && inPanel) {
           this.input().nativeElement.focus();
         }
       });

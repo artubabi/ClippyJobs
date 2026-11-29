@@ -4,7 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { translocoTesting } from '../../../../testing/transloco-testing';
-import { AuthService } from '../../../core/auth/auth.service';
+import { AuthService, TOKEN_STORAGE_KEY } from '../../../core/auth/auth.service';
+import { fakeToken, secondsFromNow } from '../../../../testing/fake-token';
 import { errorInterceptor } from '../../../core/http/error.interceptor';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
@@ -22,7 +23,16 @@ const ANSWER: ChatResponse = {
   limit: null,
 };
 
+function signIn() {
+  sessionStorage.setItem(
+    TOKEN_STORAGE_KEY,
+    fakeToken({ exp: secondsFromNow(3600), role: 'Recruiter' }),
+  );
+}
+
 describe('AssistantChatService', () => {
+  afterEach(() => sessionStorage.clear());
+
   function setup() {
     TestBed.configureTestingModule({
       imports: [translocoTesting()],
@@ -141,7 +151,38 @@ describe('AssistantChatService', () => {
     expect(chat.error()).toBeUndefined();
   });
 
+  it('sends no empty answer back, so a limit without text does not break the next question', () => {
+    const { chat, http } = setup();
+    chat.ask('Everything at once?');
+    http.expectOne(URL).flush({ answer: '', sources: [], limit: 'budget' });
+    expect(chat.entries().map((entry) => entry.content)).toEqual(['Everything at once?', '']);
+
+    chat.ask('Only the first posting?');
+
+    expect(http.expectOne(URL).request.body.messages).toEqual([
+      { role: 'user', content: 'Everything at once?' },
+      { role: 'user', content: 'Only the first posting?' },
+    ]);
+  });
+
+  it('cancels a question in flight on sign-out and never shows its answer later', () => {
+    signIn();
+    const { chat, http } = setup();
+    chat.ask('Who applied?');
+    const request = http.expectOne(URL);
+
+    TestBed.inject(AuthService).logout();
+    TestBed.tick();
+
+    expect(request.cancelled).toBe(true);
+    expect(chat.pending()).toBe(false);
+    expect(chat.entries()).toEqual([]);
+    expect(chat.ask('Next recruiter asks')).toBe(true);
+    http.expectOne(URL);
+  });
+
   it('forgets the conversation and closes the panel on sign-out', () => {
+    signIn();
     const { chat, http } = setup();
     chat.open.set(true);
     chat.ask('Something');

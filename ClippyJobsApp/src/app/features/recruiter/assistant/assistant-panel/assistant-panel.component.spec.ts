@@ -99,6 +99,32 @@ describe('AssistantPanelComponent', () => {
     expect(textarea().disabled).toBe(false);
   });
 
+  it('gives the input the focus back only when the focus was in the panel', async () => {
+    const { fixture, element, http, type, pressEnter, textarea } = await render();
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    try {
+      await type('First?');
+      await pressEnter();
+      http.expectOne(URL).flush({ answer: 'One.', sources: [], limit: null });
+      await fixture.whenStable();
+      await Promise.resolve();
+      expect(document.activeElement).toBe(textarea());
+
+      await type('Second?');
+      await pressEnter();
+      outside.focus();
+      http.expectOne(URL).flush({ answer: 'Two.', sources: [], limit: null });
+      await fixture.whenStable();
+      await Promise.resolve();
+
+      expect(document.activeElement).toBe(outside);
+      expect(element.querySelectorAll('.answer')).toHaveLength(2);
+    } finally {
+      outside.remove();
+    }
+  });
+
   it('offers example questions per area and sends one in the language of the UI', async () => {
     const { fixture, element, http } = await render();
     TestBed.inject(TranslocoService).setActiveLang('pl');
