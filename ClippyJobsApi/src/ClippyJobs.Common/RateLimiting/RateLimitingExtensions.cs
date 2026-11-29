@@ -25,7 +25,7 @@ public static class RateLimitingExtensions
             context => RouteGuidPartition.KeyFor(context.Request.RouteValues[routeValueName], context.Connection.RemoteIpAddress),
             policies);
 
-    private static IServiceCollection AddTokenBucketPolicies(
+    public static IServiceCollection AddTokenBucketPolicies(
         this IServiceCollection services,
         IConfiguration configuration,
         Func<HttpContext, string> partitionKey,
