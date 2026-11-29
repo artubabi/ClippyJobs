@@ -19,6 +19,21 @@ public class ArchitectureTests
         Assert.DoesNotContain(references, r => r!.Contains("EntityFramework", StringComparison.Ordinal) || r.Contains("OpenIddict", StringComparison.Ordinal) || r.Contains("AspNetCore", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Application_project_references_only_the_dependency_injection_and_options_abstractions_as_packages()
+    {
+        var csproj = Path.Combine(FindApiRoot(), "src", "ClippyJobs.IdentityProvider.Application", "ClippyJobs.IdentityProvider.Application.csproj");
+
+        var packages = XDocument.Load(csproj)
+            .Descendants()
+            .Where(e => e.Name.LocalName is "PackageReference" or "FrameworkReference")
+            .Select(e => (string?)e.Attribute("Include"))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(["Microsoft.Extensions.DependencyInjection.Abstractions", "Microsoft.Extensions.Options"], packages);
+    }
+
     [Theory]
     [InlineData("ClippyJobs.IdentityProvider.Domain")]
     [InlineData("ClippyJobs.IdentityProvider.Application")]
