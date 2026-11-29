@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ClippyJobs.Api;
 using ClippyJobs.Api.Authentication;
 using ClippyJobs.Common.Abstractions;
 using ClippyJobs.Core.Application.Fairness;
@@ -10,6 +11,7 @@ using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClippyJobs.Api.IntegrationTests;
 
@@ -330,10 +332,12 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
             auditId = run.Id;
         }
 
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<FairnessAuditService>().EndInterruptedAsync(CancellationToken.None);
-        }
+        // A second instance of the background service plays the next start of the API, with its own (empty) dispatcher.
+        using var dispatcher = new FairnessAuditDispatcher();
+        using var service = new FairnessAuditHostedService(factory.Services.GetRequiredService<IServiceScopeFactory>(), dispatcher, NullLogger<FairnessAuditHostedService>.Instance);
+        await service.StartAsync(CancellationToken.None);
+        await WaitUntilAsync(() => Query("SELECT Status FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => reader.GetString(0), auditId).Single() != "Running");
+        await service.StopAsync(CancellationToken.None);
 
         var audit = await GetAuditAsync(auditId);
         Assert.Equal("Failed", audit.GetProperty("status").GetString());
