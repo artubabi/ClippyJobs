@@ -7,6 +7,7 @@ model is a script. No API key and no network are needed.
 
 import json
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import TracebackType
@@ -25,6 +26,8 @@ class Say:
 
 
 Turn = list[ToolUse | Say]
+# A turn may also be computed from the request, e.g. to repeat something from the system prompt.
+ScriptedTurn = Turn | Callable[[dict[str, Any]], Turn]
 
 
 def _event(name: str, data: dict[str, Any]) -> bytes:
@@ -41,7 +44,7 @@ def _tool_results(message: dict[str, Any]) -> list[dict[str, Any]]:
 class FakeAnthropic:
     """Answers the n-th model call with the n-th scripted turn, then with `Done` forever."""
 
-    def __init__(self, turns: list[Turn], repeat_last: bool = False) -> None:
+    def __init__(self, turns: list[ScriptedTurn], repeat_last: bool = False) -> None:
         self._turns = turns
         self._repeat_last = repeat_last
         self.requests: list[dict[str, Any]] = []
@@ -81,10 +84,12 @@ class FakeAnthropic:
     def _turn_for(self, body: dict[str, Any]) -> Turn:
         answered = sum(1 for message in body["messages"] if message["role"] == "assistant")
         if answered < len(self._turns):
-            return self._turns[answered]
-        if self._repeat_last and self._turns:
-            return self._turns[-1]
-        return [Say("Done")]
+            turn = self._turns[answered]
+        elif self._repeat_last and self._turns:
+            turn = self._turns[-1]
+        else:
+            return [Say("Done")]
+        return turn(body) if callable(turn) else turn
 
     def _handler(self) -> type[BaseHTTPRequestHandler]:
         outer = self

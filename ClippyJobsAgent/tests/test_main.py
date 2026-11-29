@@ -13,6 +13,7 @@ def test_secrets_are_removed_from_the_environment_the_cli_inherits(
         "AGENT_CLIENT_ID": "agent",
         "AGENT_CLIENT_SECRET": "secret",
         "AGENT_SERVICE_API_KEY": "k" * 32,
+        "MCP_SERVICE_API_KEY": "m" * 32,
         "IDP_URL": "http://idp",
     }
     for name, value in values.items():
@@ -26,5 +27,6 @@ def test_secrets_are_removed_from_the_environment_the_cli_inherits(
         "AGENT_CLIENT_ID",
         "AGENT_CLIENT_SECRET",
         "AGENT_SERVICE_API_KEY",
+        "MCP_SERVICE_API_KEY",
     ):
         assert name not in os.environ

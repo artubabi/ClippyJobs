@@ -1,4 +1,5 @@
 import json
+import secrets
 from collections.abc import Iterator
 from uuid import UUID
 
@@ -17,6 +18,7 @@ RUN_ID = UUID("11111111-1111-1111-1111-111111111111")
 APPLICATION_ID = UUID("22222222-2222-2222-2222-222222222222")
 CANARY = "canary-9f3a7c21"
 SERVICE_KEY = "service-key-for-tests-0123456789abcdef"
+MCP_KEY = "mcp-service-key-for-tests-0123456789ab"
 
 
 @pytest.fixture
@@ -29,6 +31,8 @@ def settings() -> Settings:
             "agent_client_id": "agent",
             "agent_client_secret": "secret",
             "agent_service_api_key": SERVICE_KEY,
+            "mcp_service_api_key": MCP_KEY,
+            "clippyjobs_mcp_url": "http://mcp.test/mcp",
         }
     )
 
@@ -56,3 +60,8 @@ def make_run(mode: ScreeningMode = ScreeningMode.SHORTLIST) -> RunContext:
 def make_request(mode: ScreeningMode = ScreeningMode.SHORTLIST, **limits: float) -> RunRequest:
     body = {"runId": str(RUN_ID), "mode": mode.value, "canaryToken": CANARY, **limits}
     return RunRequest.model_validate(json.loads(json.dumps(body)))
+
+
+def sentinel_token() -> str:
+    """A stand-in for the recruiter's token, made at run time (no token literal in the repo)."""
+    return f"sentinel.{secrets.token_urlsafe(24)}"
