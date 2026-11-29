@@ -19,8 +19,14 @@ class Settings(BaseSettings):
     idp_url: str = Field(min_length=1)
     agent_client_id: str = Field(min_length=1)
     agent_client_secret: SecretStr = Field(min_length=1)
+    # The assistant (arc42 5.3): its only tool source is the MCP server of arc42 5.7.
+    mcp_service_api_key: SecretStr | None = None
+    clippyjobs_mcp_url: str = Field(default="http://mcp:8080/mcp", min_length=1)
+    assistant_max_turns: int = Field(default=8, gt=0)
+    assistant_max_budget_usd: float = Field(default=0.25, gt=0)
+    assistant_timeout_seconds: int = Field(default=60, gt=0)
 
-    @field_validator("agent_service_api_key")
+    @field_validator("agent_service_api_key", "mcp_service_api_key")
     @classmethod
     def _service_key_is_long_enough(cls, value: SecretStr | None) -> SecretStr | None:
         if value is not None and len(value.get_secret_value()) < MIN_SERVICE_KEY_LENGTH:
@@ -31,3 +37,17 @@ class Settings(BaseSettings):
     def is_configured(self) -> bool:
         """Runs are accepted only with a model key and a service key."""
         return self.anthropic_api_key is not None and self.agent_service_api_key is not None
+
+    @property
+    def assistant_is_configured(self) -> bool:
+        """Questions are accepted only when runs are, and with the key of the MCP server."""
+        return self.is_configured and self.mcp_service_api_key is not None
+
+    @property
+    def assistant_limits(self) -> tuple[int, float, int]:
+        """Turns, budget and seconds of one question, never above the limits of a run."""
+        return (
+            min(self.assistant_max_turns, self.agent_max_turns),
+            min(self.assistant_max_budget_usd, self.agent_max_budget_usd),
+            min(self.assistant_timeout_seconds, self.agent_run_timeout_seconds),
+        )

@@ -23,3 +23,4 @@ Key decisions are recorded as short ADRs (Status / Context / Decision / Conseque
 | [ADR-015](adr/ADR-015-one-active-application-per-cv-and-posting.md) | One active application per CV and posting | Accepted |
 | [ADR-016](adr/ADR-016-fairness-audit-runs-in-the-api.md) | The fairness audit runs in the API process | Accepted |
 | [ADR-017](adr/ADR-017-read-only-mcp-server.md) | A separate, read-only MCP server in .NET with the recruiter's token | Accepted |
+| [ADR-018](adr/ADR-018-ai-assistant-read-only-advisor.md) | The AI assistant is a read-only advisor in the agent service | Accepted |

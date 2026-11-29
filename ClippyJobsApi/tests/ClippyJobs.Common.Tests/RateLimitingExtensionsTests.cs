@@ -45,6 +45,24 @@ public class RateLimitingExtensionsTests
         Assert.Null(exception);
     }
 
+    [Fact]
+    public void A_keyed_bucket_limits_each_key_on_its_own_and_validates_its_settings()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["RateLimiting:Public:TokenLimit"] = "2",
+        }).Build();
+        using var limiter = RateLimitingExtensions.CreateKeyedTokenBucket(configuration, Policy);
+
+        var first = Enumerable.Range(0, 3).Select(_ => limiter.AttemptAcquire("sub:a").IsAcquired).ToList();
+        var other = limiter.AttemptAcquire("sub:b").IsAcquired;
+
+        Assert.Equal([true, true, false], first);
+        Assert.True(other);
+        var invalid = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["RateLimiting:Public:TokenLimit"] = "0" }).Build();
+        Assert.Throws<InvalidOperationException>(() => RateLimitingExtensions.CreateKeyedTokenBucket(invalid, Policy));
+    }
+
     private static RateLimiterOptions Resolve(Dictionary<string, string?> settings)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();

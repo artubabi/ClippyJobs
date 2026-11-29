@@ -207,10 +207,11 @@ The limit values are defined in [8.4.4](08-crosscutting-concepts.md#844-budget-l
 | The agent does not report completion in time | The run-timeout background service in the API marks the run `TimedOut` ([5.2.8](05-building-block-view.md#528-screening-api)). Later tool calls for this run are rejected (`409`). |
 | The agent submits an assessment that breaks the rules | `422` with field errors. The agent may correct it within the step limit. Repeated failures end the run with status `Failed`. |
 | A rate limit bucket is empty | `429`. Anonymous applications never start screening, so no agent cost is incurred. |
+| An assistant question reaches a per-question limit | The turn and budget limits stop the CLI, the time limit stops the question in the agent; the answer is what was written until then with `limit` (`turns`, `budget`, `timeout`), or `504 assistant.timeout` when nothing was written ([5.2.12](05-building-block-view.md#5212-assistant-api)). |
 
 ## 6.7 MCP Tool Call
 
-An MCP client (the assistant of task 30) reads live data through the MCP server with the recruiter's token ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)). Each HTTP request carries one JSON-RPC message; the server keeps no session.
+An MCP client (the agent's assistant mode, [6.8](#68-ai-assistant-question)) reads live data through the MCP server with the recruiter's token ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)). Each HTTP request carries one JSON-RPC message; the server keeps no session.
 
 ```mermaid
 sequenceDiagram
@@ -235,3 +236,46 @@ sequenceDiagram
 ```
 
 The documentation tools answer from the files bundled into the image and make no API call.
+
+
+## 6.8 AI Assistant Question
+
+The recruiter asks the assistant in the panel ([5.5](05-building-block-view.md#assistant-ui)). The API forwards the question with the recruiter's token ([5.2.12](05-building-block-view.md#5212-assistant-api)), the agent answers with the read-only tools of the MCP server only ([5.3](05-building-block-view.md#assistant-mode)), each tool call is the flow of [6.7](#67-mcp-tool-call). Nothing of the conversation is stored.
+
+```mermaid
+sequenceDiagram
+    actor R as Recruiter
+    participant App as ClippyJobsApp
+    participant Api as ClippyJobs.Api
+    participant Ag as clippyjobs-agent
+    participant CLI as Claude Code CLI
+    participant M as clippyjobs-mcp
+    participant LLM as Anthropic API
+
+    R->>App: question (history of this tab, UI language)
+    App->>Api: POST /api/assistant/chat (Bearer, X-Correlation-Id)
+    Api->>Api: Recruiter policy, Assistant bucket of the sub (429 + Retry-After), validation (422)
+    Api->>Ag: GET /health (agent status, 2 s): not Ready → 502
+    Api->>Ag: POST /assistant (X-Service-Key, X-Recruiter-Token, X-Correlation-Id)
+    Ag->>CLI: options: allowed = 14 read-only MCP tools, token and MCP key only in the CLI environment
+    CLI->>M: initialize, tools/list (X-Service-Key, Authorization: Bearer token)
+    alt MCP server not connected
+        Ag-->>Api: 502 assistant.tools_unavailable
+    else connected
+        loop at most ASSISTANT_MAX_TURNS, ASSISTANT_MAX_BUDGET_USD, ASSISTANT_TIMEOUT_SECONDS
+            CLI->>LLM: system prompt (canary), conversation, tool results
+            LLM-->>CLI: tool call or reply
+            CLI->>M: tools/call (read only, flow 6.7)
+            M-->>CLI: {kind: clippyjobs.data, ...}
+        end
+        Ag->>Ag: parse {answer, sources}, drop sources off the allow-list or not returned by a doc tool
+        alt canary, token, key or JWT in the answer
+            Ag-->>Api: 502 assistant.answer_withheld (logged without content)
+        else
+            Ag-->>Api: 200 {answer, sources, limit, turns, costUsd}
+        end
+    end
+    Api->>Api: log outcome, duration, turns, cost (no question, answer or token)
+    Api-->>App: 200 {answer, sources, limit} or the error code
+    App-->>R: answer, page links, cited sections, limit note
+```

@@ -101,6 +101,10 @@ services:
       RateLimiting__AgentTools__TokenLimit: ${RATE_LIMIT_AGENT_TOOLS_BURST:-30}
       RateLimiting__AgentTools__TokensPerPeriod: ${RATE_LIMIT_AGENT_TOOLS_REFILL:-2}
       RateLimiting__AgentTools__ReplenishmentPeriodSeconds: ${RATE_LIMIT_AGENT_TOOLS_PERIOD_SECONDS:-1}
+      RateLimiting__Assistant__TokenLimit: ${RATE_LIMIT_ASSISTANT_BURST:-5}
+      RateLimiting__Assistant__TokensPerPeriod: ${RATE_LIMIT_ASSISTANT_REFILL:-1}
+      RateLimiting__Assistant__ReplenishmentPeriodSeconds: ${RATE_LIMIT_ASSISTANT_PERIOD_SECONDS:-120}
+      Assistant__RequestTimeoutSeconds: ${ASSISTANT_API_TIMEOUT_SECONDS:-90}
       FairnessAudit__DefaultBudgetUsd: ${FAIRNESS_AUDIT_BUDGET_USD:-5.00}
       FairnessAudit__MaxBudgetUsd: ${FAIRNESS_AUDIT_MAX_BUDGET_USD:-100.00}
       FairnessAudit__MaxConcurrency: ${FAIRNESS_AUDIT_MAX_CONCURRENCY:-4}
@@ -141,12 +145,18 @@ services:
       AGENT_CLIENT_ID: ${AGENT_CLIENT_ID:?Set AGENT_CLIENT_ID in .env}
       AGENT_CLIENT_SECRET: ${AGENT_CLIENT_SECRET:?Set AGENT_CLIENT_SECRET in .env}
       AGENT_SERVICE_API_KEY: ${AGENT_SERVICE_API_KEY:-}
+      CLIPPYJOBS_MCP_URL: http://mcp:8080/mcp
+      MCP_SERVICE_API_KEY: ${MCP_SERVICE_API_KEY:-}
+      ASSISTANT_MAX_TURNS: ${ASSISTANT_MAX_TURNS:-}
+      ASSISTANT_MAX_BUDGET_USD: ${ASSISTANT_MAX_BUDGET_USD:-}
+      ASSISTANT_TIMEOUT_SECONDS: ${ASSISTANT_TIMEOUT_SECONDS:-}
     networks:
       - backend
       - egress
     depends_on:
       - api
       - idp
+      - mcp
     restart: unless-stopped
 
   mcp:

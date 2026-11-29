@@ -63,6 +63,16 @@ public static class RateLimitingExtensions
         return services;
     }
 
+    /// <summary>
+    /// A token bucket per key for a limit that needs the authenticated caller, which the rate limiter middleware
+    /// (it runs before authentication) does not know. The host acquires a lease itself, e.g. in an endpoint filter.
+    /// </summary>
+    public static PartitionedRateLimiter<string> CreateKeyedTokenBucket(IConfiguration configuration, RateLimitPolicy policy)
+    {
+        var settings = ReadSettings(configuration, policy);
+        return PartitionedRateLimiter.Create<string, string>(key => RateLimitPartition.GetTokenBucketLimiter(key, _ => BucketOptions(settings)));
+    }
+
     private static TokenBucketRateLimiterOptions BucketOptions(TokenBucketSettings settings) => new()
     {
         TokenLimit = settings.TokenLimit,

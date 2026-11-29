@@ -106,7 +106,7 @@ async def test_missing_model_key_degrades_health_and_refuses_runs_with_503(
         health = await client.get("/health")
         run = await client.post("/runs", json=BODY, headers=HEADERS)
 
-    assert health.json() == {"status": "ok", "model": "unconfigured"}
+    assert health.json() == {"status": "ok", "model": "unconfigured", "assistant": "unconfigured"}
     assert (run.status_code, run.json()) == (503, {"code": "agent.not_configured"})
     assert calls == []
 

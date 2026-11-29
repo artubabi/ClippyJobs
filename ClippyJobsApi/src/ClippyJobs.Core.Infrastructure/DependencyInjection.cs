@@ -7,6 +7,9 @@ using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
 using ClippyJobs.Core.Infrastructure.Agent;
+using ClippyJobs.Core.Infrastructure.Assistant;
+using ClippyJobs.Core.Application.Assistant;
+using ClippyJobs.Core.Domain.Assistant;
 using ClippyJobs.Core.Infrastructure.Auditing;
 using ClippyJobs.Core.Infrastructure.Cv;
 using ClippyJobs.Core.Infrastructure.Persistence;
@@ -54,9 +57,27 @@ public static class DependencyInjection
 
         services.Configure<AgentServiceOptions>(configuration.GetSection("AgentService"));
         services.AddAgentClient();
+        services.AddOptions<AssistantOptions>()
+            .Bind(configuration.GetSection(AssistantOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddAssistantClient();
 
         return services;
     }
+
+    /// <summary>
+    /// The assistant's client: no resilience handler (a retried question costs twice) and no default HTTP logging,
+    /// which would put the raw header values, the recruiter's token among them, into the log state at Trace level.
+    /// </summary>
+    public static IHttpClientBuilder AddAssistantClient(this IServiceCollection services) =>
+        services.AddHttpClient<IAssistantClient, HttpAssistantClient>((serviceProvider, client) =>
+            {
+                SetAgentAddress(serviceProvider, client);
+                client.Timeout = TimeSpan.FromSeconds(serviceProvider.GetRequiredService<IOptions<AssistantOptions>>().Value.RequestTimeoutSeconds);
+                client.MaxResponseContentBufferSize = HttpAssistantClient.MaxResponseBytes;
+            })
+            .RemoveAllLoggers();
 
     /// <summary>Registers the typed agent client with its resilience pipeline. Public so tests can run the real pipeline.</summary>
     public static IHttpClientBuilder AddAgentClient(this IServiceCollection services)

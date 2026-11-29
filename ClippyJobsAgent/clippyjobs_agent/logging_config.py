@@ -3,7 +3,19 @@ import logging
 import sys
 from datetime import UTC, datetime
 
-_FIELDS = ("event", "correlationId", "runId", "turns", "costUsd", "status", "error")
+_FIELDS = (
+    "event",
+    "correlationId",
+    "runId",
+    "turns",
+    "costUsd",
+    "maxCostUsd",
+    "status",
+    "error",
+    "outcome",
+    "durationMs",
+    "droppedSources",
+)
 
 
 class JsonFormatter(logging.Formatter):

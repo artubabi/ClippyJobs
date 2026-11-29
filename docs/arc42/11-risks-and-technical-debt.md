@@ -20,6 +20,7 @@
 | R12 | **Spam applications** through the anonymous portal (rate limit bypassed with many IPs) | Medium / low | Token bucket per IP, one active application per CV and posting ([ADR-015](adr/ADR-015-one-active-application-per-cv-and-posting.md)), no automatic screening, recruiter review |
 | R13 | **Full CV processed by the agent** (personal data reaches the model) | Low / medium | Isolated environment assumption ([2.3](02-architecture-constraints.md#23-assumptions)), synthetic data only. Real data would require PII redaction before the agent. |
 | R14 | **Package licence changes** (a free package becomes commercial) | Medium / medium | Free-licence constraint ([2.1](02-architecture-constraints.md#21-technical-constraints)), pinned versions, licence check on upgrades |
+| R15 | **The assistant gives wrong or overreaching advice** (a misread assessment, a hint whom to reject, an answer from memory) | Medium / medium | Read-only tools with the recruiter's token, refusal rules, sources the recruiter can check, the notice that it only advises, decisions behind the `Recruiter` policy and the domain rules ([8.4.8](08-crosscutting-concepts.md#848-ai-assistant)). Real-model behaviour is checked only by the opt-in live test. |
 
 ## 11.2 Technical Debt (deliberate simplifications)
 
@@ -34,3 +35,4 @@
 | D7 | No interview scheduling | Interviews are organised outside the system. The recruiter only records the `Interviewed` stage. |
 | D8 | Compose networks separate only the agent and the MCP server: `app`, `api` and `idp` have Internet access through `default` | A compromised front-end container could call out. Acceptable for the local demo ([7.1](07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment)). |
 | D9 | The Content Security Policy allows inline styles (`style-src 'unsafe-inline'`) and nginx sends no `Strict-Transport-Security`, because the demo serves plain HTTP | Style injection is possible if markup is ever injected, scripts stay blocked. Acceptable for the local demo ([8.4.6](08-crosscutting-concepts.md#846-browser-security-headers)). |
+| D10 | The assistant returns its complete answer in one response (no streaming) and keeps no conversation on the server ([ADR-018](adr/ADR-018-ai-assistant-read-only-advisor.md)) | The recruiter waits up to the time limit of a question with only a typing indicator, and a conversation is lost with the browser tab |

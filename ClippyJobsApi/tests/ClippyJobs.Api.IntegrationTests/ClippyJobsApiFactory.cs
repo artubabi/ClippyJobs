@@ -1,6 +1,7 @@
 using ClippyJobs.TestSupport;
 using ClippyJobs.Common.Abstractions.Exceptions;
 using ClippyJobs.Core.Domain.Screening;
+using ClippyJobs.Core.Domain.Assistant;
 using ClippyJobs.Api.Endpoints;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
@@ -29,6 +30,8 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
 
     public FakeAgentClient Agent { get; } = new();
 
+    public FakeAssistantClient Assistant { get; } = new();
+
     public HttpClient CreateAuthenticatedClient(IReadOnlyList<string> roles)
     {
         var client = CreateClient();
@@ -45,6 +48,7 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:ClippyJobs", Database.ConnectionString);
         builder.UseSetting("RateLimiting:PublicSubmissions:TokenLimit", "1000");
+        builder.UseSetting("RateLimiting:Assistant:TokenLimit", "1000"); // every test token has the same sub
         builder.UseSetting("Screening:DailyBudgetUsd", "100000");
         builder.UseSetting("FairnessAudit:PollIntervalSeconds", "0.05");
         builder.UseSetting("FairnessAudit:RunWaitMinutes", "1");
@@ -57,6 +61,8 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
         {
             services.RemoveAll<IAgentClient>();
             services.AddSingleton<IAgentClient>(Agent);
+            services.RemoveAll<IAssistantClient>();
+            services.AddSingleton<IAssistantClient>(Assistant);
             services.AddSerilog(logger => logger.MinimumLevel.Verbose().Enrich.FromLogContext().WriteTo.Sink(LogSink));
             services.AddTransient<IStartupFilter, TestEndpointsStartupFilter>();
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>

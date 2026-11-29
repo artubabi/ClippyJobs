@@ -1,4 +1,5 @@
 using ClippyJobs.Core.Application.Applications;
+using ClippyJobs.Core.Application.Assistant;
 using ClippyJobs.Core.Application.Candidates;
 using ClippyJobs.Core.Application.Dashboard;
 using ClippyJobs.Core.Application.Fairness;
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.AddTransient<AssessmentCollector>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<DashboardQueryService>();
+        services.AddScoped<AssistantService>();
         return services;
     }
 }

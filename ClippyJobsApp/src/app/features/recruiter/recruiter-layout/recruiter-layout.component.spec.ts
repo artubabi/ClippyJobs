@@ -102,6 +102,28 @@ describe('RecruiterLayoutComponent', () => {
     expect(element.querySelector('.sign-out')?.textContent?.trim()).toBe('Wyloguj się');
   });
 
+  it('opens and closes the assistant panel from the header and returns the focus to the button', async () => {
+    const { fixture, element } = await render();
+    const button = element.querySelector<HTMLButtonElement>('.assistant-toggle')!;
+    expect(button.textContent?.trim()).toBe('Assistant');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(element.querySelector('app-assistant-panel')).toBeNull();
+
+    button.click();
+    await fixture.whenStable();
+
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.getAttribute('aria-controls')).toBe('assistant-panel');
+    expect(element.querySelector('#assistant-panel')).not.toBeNull();
+
+    element.querySelector<HTMLButtonElement>('app-assistant-panel .close')!.click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-assistant-panel')).toBeNull();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(button);
+  });
+
   // jsdom cannot measure layout, so the test checks the structure and styles the shared baseline relies on.
   it('aligns the brand and the title on one text baseline and centres the controls', async () => {
     const { element } = await render();
@@ -115,6 +137,7 @@ describe('RecruiterLayoutComponent', () => {
 
     const actions = header.querySelector(':scope > .actions')!;
     expect(getComputedStyle(actions).alignSelf).toBe('center');
+    expect(actions.querySelector('.assistant-toggle')).not.toBeNull();
     expect(actions.querySelector('app-language-switcher')).not.toBeNull();
     expect(actions.querySelector('.sign-out')).not.toBeNull();
   });

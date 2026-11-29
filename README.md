@@ -4,7 +4,7 @@
 
 ClippyJobs is a demonstration recruiting system. Candidates apply to published job postings through an anonymous careers portal, using one of the synthetic demo CVs. Recruiters sign in to a panel where they manage postings, follow applications through a pipeline and ask an AI screening agent to assess CVs and propose a shortlist.
 
-The agent only advises. It reads sanitised CV text through a small set of run-scoped tools and cannot reject or move anybody: a human recruiter makes every decision, and every change is audited. A separate fairness audit measures whether protected attributes change the agent's scores. All data is fictional. Goals, context and design are in the [architecture documentation](docs/arc42/README.md) (start with [introduction and goals](docs/arc42/01-introduction-and-goals.md)).
+The agent only advises. It reads sanitised CV text through a small set of run-scoped tools and cannot reject or move anybody: a human recruiter makes every decision, and every change is audited. In the panel, an AI assistant answers the recruiter's questions about the system and its live data, read-only and with links to the pages and the documentation. A separate fairness audit measures whether protected attributes change the agent's scores. All data is fictional. Goals, context and design are in the [architecture documentation](docs/arc42/README.md) (start with [introduction and goals](docs/arc42/01-introduction-and-goals.md)).
 
 ## Prerequisites
 
@@ -26,7 +26,7 @@ scripts/init-env.sh        # PowerShell 7: scripts/init-env.ps1
 docker compose up --build
 ```
 
-`scripts/init-env.sh` copies [`.env.example`](.env.example) to `.env` when it is missing and fills every empty secret: the SQL Server passwords, the RS256 key of the identity provider, the recruiter login and password (and its hash), the agent client id and secret, the agent service key and the MCP service key (`MCP_SERVICE_API_KEY`). Values that are already set are kept, so it is safe to run again. It prints the recruiter login and password at the end (they are also stored in `.env`). Optional settings (agent, screening and rate limits, fairness audit, CV limits, MCP server limits) are listed with their defaults, commented out, in `.env.example`: remove the `# ` to change one and run `docker compose up -d <service>`. The meaning of every variable is in [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets).
+`scripts/init-env.sh` copies [`.env.example`](.env.example) to `.env` when it is missing and fills every empty secret: the SQL Server passwords, the RS256 key of the identity provider, the recruiter login and password (and its hash), the agent client id and secret, the agent service key and the MCP service key (`MCP_SERVICE_API_KEY`). Values that are already set are kept, so it is safe to run again. It prints the recruiter login and password at the end (they are also stored in `.env`). Optional settings (agent, AI assistant, screening and rate limits, fairness audit, CV limits, MCP server limits) are listed with their defaults, commented out, in `.env.example`: remove the `# ` to change one and run `docker compose up -d <service>`. The meaning of every variable is in [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets).
 
 To enable the agent, put your key into `.env` before starting, or afterwards run `docker compose up -d agent` (it recreates the container; a plain `restart` would keep the old environment):
 
@@ -38,7 +38,7 @@ The first start builds all images, migrates the database and seeds the demo data
 
 ### What needs an Anthropic API key
 
-Everything except the agent works without a key: careers portal, sign-in, postings, pipeline, rejection with audit history. Without `ANTHROPIC_API_KEY` the `agent` container starts in degraded mode and refuses runs. The recruiter dashboard and the screening panel then show the agent as "not configured" and the panel disables Start (if a start still reaches the API, it answers `screening.agent_unavailable`, HTTP 502), and a fairness audit is refused at the start (`fairness_audit.agent_unavailable`, HTTP 502). Details: [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets) and [5.2.8](docs/arc42/05-building-block-view.md#528-screening-api). Runs with a key cost real money, within the limits of [arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits).
+Everything except the agent works without a key: careers portal, sign-in, postings, pipeline, rejection with audit history. Without `ANTHROPIC_API_KEY` the `agent` container starts in degraded mode and refuses runs. The recruiter dashboard and the screening panel then show the agent as "not configured" and the panel disables Start (if a start still reaches the API, it answers `screening.agent_unavailable`, HTTP 502), a fairness audit is refused at the start (`fairness_audit.agent_unavailable`, HTTP 502), and the AI assistant answers that it is not available (`assistant.agent_unavailable`, HTTP 502). Details: [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets) and [5.2.8](docs/arc42/05-building-block-view.md#528-screening-api). Runs with a key cost real money, within the limits of [arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits).
 
 ## URLs
 
@@ -53,7 +53,11 @@ Ports and the role of each container: [arc42 7.1](docs/arc42/07-deployment-view.
 
 ## MCP server
 
-The `mcp` container (`clippyjobs-mcp`) offers the live data of the recruiter panel and this documentation as read-only tools to AI clients over the Model Context Protocol, at `http://mcp:8080/mcp` inside the compose network only (no host port). A client sends `X-Service-Key: <MCP_SERVICE_API_KEY>` and the signed-in recruiter's token as `Authorization: Bearer`, and sees exactly what the recruiter sees; no tool changes anything. Without `MCP_SERVICE_API_KEY` (at least 32 characters) only this container stops, so run `scripts/init-env.sh` again on an older `.env`. The documentation is copied into the image, so rebuild it (`docker compose up -d --build mcp`) after a documentation change. Tools, authentication and limits: [arc42 5.7](docs/arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp).
+The `mcp` container (`clippyjobs-mcp`) offers the live data of the recruiter panel and this documentation as read-only tools to AI clients over the Model Context Protocol, at `http://mcp:8080/mcp` inside the compose network only (no host port). A client (the [AI assistant](#ai-assistant) is the first) sends `X-Service-Key: <MCP_SERVICE_API_KEY>` and the signed-in recruiter's token as `Authorization: Bearer`, and sees exactly what the recruiter sees; no tool changes anything. Without `MCP_SERVICE_API_KEY` (at least 32 characters) only this container stops and the assistant is unavailable, so run `scripts/init-env.sh` again on an older `.env`. The documentation is copied into the image, so rebuild it (`docker compose up -d --build mcp`) after a documentation change. Tools, authentication and limits: [arc42 5.7](docs/arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp).
+
+## AI assistant
+
+The "Assistant" button in the header of the recruiter panel opens a side panel where you ask questions such as "How many applications wait for screening?", "Why is Start disabled?" or "What did the latest fairness audit find?" in English or Polish. The assistant reads only through the MCP server with your own token, so it sees exactly what you see, and it cannot change anything: it refuses to decide whom to reject or hire, to rank by protected attributes, to show CV text or secrets, and anything outside ClippyJobs. Answers link the pages of the panel and cite the documentation. The conversation is kept only in the browser tab and is gone after signing out. It needs `ANTHROPIC_API_KEY`, `AGENT_SERVICE_API_KEY` and `MCP_SERVICE_API_KEY` (all three filled by `scripts/init-env.sh` except the model key), and every question costs real money within its limits and a rate limit per recruiter ([arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Design: [ADR-018](docs/arc42/adr/ADR-018-ai-assistant-read-only-advisor.md), [arc42 5.3](docs/arc42/05-building-block-view.md#assistant-mode), [5.5](docs/arc42/05-building-block-view.md#assistant-ui) and [8.4.8](docs/arc42/08-crosscutting-concepts.md#848-ai-assistant).
 
 ## Demo
 
@@ -71,7 +75,7 @@ In the recruiter panel, choose "Fairness audit" on a posting in "Job postings". 
 | Angular (`ClippyJobsApp/`) | `npm ci`, then `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test:ci`, `npm run build` |
 | Agent (`ClippyJobsAgent/`) | `uv sync --frozen`, then `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy --strict .`, `uv run pytest` |
 
-The tests never call the real model, except the opt-in live test described in [arc42 8.5.3](docs/arc42/08-crosscutting-concepts.md#853-verification). The same checks run in CI ([arc42 7.4](docs/arc42/07-deployment-view.md#74-ci)). To work on the Angular app against a running stack, see [`ClippyJobsApp/README.md`](ClippyJobsApp/README.md).
+The tests never call the real model, except the opt-in live tests described in [arc42 8.5.3](docs/arc42/08-crosscutting-concepts.md#853-verification). The same checks run in CI ([arc42 7.4](docs/arc42/07-deployment-view.md#74-ci)). To work on the Angular app against a running stack, see [`ClippyJobsApp/README.md`](ClippyJobsApp/README.md).
 
 ## Documentation
 

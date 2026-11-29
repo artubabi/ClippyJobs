@@ -68,13 +68,25 @@ public partial class NginxSecurityHeadersTests
         var locations = Locations();
 
         var serving = locations.Where(location => location.Value.Contains("proxy_pass", StringComparison.Ordinal) || location.Value.Contains("try_files", StringComparison.Ordinal) || location.Value.Contains("return 301", StringComparison.Ordinal)).ToList();
-        Assert.Equal(6, serving.Count);
+        Assert.Equal(7, serving.Count);
         Assert.All(serving, location => Assert.Contains("include /etc/nginx/security-headers.conf;", location.Value, StringComparison.Ordinal));
         var spa = serving.Where(location => location.Value.Contains("try_files", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, spa.Count);
         var proxied = serving.Where(location => location.Value.Contains("proxy_pass", StringComparison.Ordinal)).ToList();
         Assert.All(proxied, location => Assert.Contains("proxy_hide_header X-Content-Type-Options;", location.Value, StringComparison.Ordinal));
         Assert.All(spa, location => Assert.Contains("include /etc/nginx/content-security-policy.conf;", location.Value, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Only_the_assistant_chat_waits_longer_and_it_gets_no_content_security_policy()
+    {
+        var locations = Locations();
+
+        var chat = locations["= /api/assistant/chat"];
+        Assert.Contains($"proxy_read_timeout {ClippyJobs.Core.Application.Assistant.AssistantOptions.NginxReadTimeoutSeconds}s;", chat, StringComparison.Ordinal);
+        Assert.Contains("rewrite ^/api/(.*)$ /$1 break;", chat, StringComparison.Ordinal);
+        Assert.DoesNotContain("content-security-policy.conf", chat, StringComparison.Ordinal);
+        Assert.Single(locations, location => location.Value.Contains("proxy_read_timeout", StringComparison.Ordinal));
     }
 
     [Fact]
