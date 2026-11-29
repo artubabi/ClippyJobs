@@ -20,9 +20,9 @@ The IdP `Api` project only maps endpoints and starts the host, like `ClippyJobs.
 After [task 26](26-identity-provider-layering.md) the IdP has Domain, Application and Infrastructure, but three classes in `Api` still hold logic:
 - `IdpCommands`: the `hash <password>` helper creates `IdentityPasswordHasher` directly (no DI, no port) and `generate-key` calls `RSA.Create` itself.
 - `TokenEndpoint.HandleAsync` reads the OpenIddict request, branches on the grant type, calls `UserAuthenticationService`, `ClientTokenService` and `TokenGrantFactory`, builds the result and handles `invalid_grant`. That orchestration is a use case, not HTTP translation.
-- `TokenPrincipal.Create` builds the `ClaimsPrincipal` and uses `OpenIddict.Abstractions` and `Microsoft.IdentityModel.Tokens`. That is why it does **not** go to `IdentityProvider.Domain`: Domain depends on `Common.Abstractions` only and has no packages (2.4, ADR-014). It goes behind a port in Infrastructure, which already uses OpenIddict.
+- `TokenPrincipal.Create` builds the `ClaimsPrincipal` and uses `OpenIddict.Abstractions` and `Microsoft.IdentityModel.Tokens`. That is why it does **not** go to `IdentityProvider.Domain`: Domain depends on `Common.Abstractions` only and has no packages (2.4, ADR-014), and Application has no persistence or protocol package (it references only the `Microsoft.Extensions` DI and options abstractions). It goes behind a port in Infrastructure, which already uses OpenIddict.
 
-Core's endpoints are the model: a mapping extension per group, handlers that take an Application service and translate its result ([5.2](../../arc42/05-building-block-view.md#52-level-2--clippyjobscore)).
+Core's endpoints are the model: a mapping extension per group (`ClippyJobsApi/src/ClippyJobs.Api/Endpoints`), handlers that take an Application service and translate its result; the API host delegates to `Core.Application` and contains no domain logic ([5.1](../../arc42/05-building-block-view.md#51-level-1--system-containers)).
 
 ## Recipe (Application logic test-first)
 
@@ -52,15 +52,15 @@ Core's endpoints are the model: a mapping extension per group, handlers that tak
 8. arc42 5.4: the element table (Application: the token use case and the command services; Infrastructure: the principal factory and the key generator behind their ports; Api: endpoint mapping only) and the sentence that says the principal is built in the Api project. Check 5.1 and the glossary for names that changed. Update `docs/analysis/README.md` (layout, baseline). Task 26's text describes the state at its time and stays as it is.
 
 ## Acceptance Criteria
-- [ ] `ClippyJobs.IdentityProvider.Api` contains no business logic: the endpoint calls one Application service, and `IdpCommands` only dispatches to Application services.
-- [ ] `TokenPrincipal` is gone from Api and its code lives in `OpenIddictTokenPrincipalFactory` in Infrastructure behind `ITokenPrincipalFactory`. Domain and Application still reference no package.
-- [ ] No class creates `IdentityPasswordHasher` or calls `RSA.Create` outside Infrastructure.
-- [ ] The existing IdP integration suite passes with unchanged expectations, including the `invalid_grant` response, the claims of user and client tokens and the timing check for unknown logins.
-- [ ] `hash <password>` and `generate-key` print exactly what they printed before, and still run without a database.
-- [ ] arc42 5.4 and `docs/analysis` match the code.
+- [x] `ClippyJobs.IdentityProvider.Api` contains no business logic: the endpoint calls one Application service, and `IdpCommands` only dispatches to Application services.
+- [x] `TokenPrincipal` is gone from Api and its code lives in `OpenIddictTokenPrincipalFactory` in Infrastructure behind `ITokenPrincipalFactory`. Domain still references no package, and Application no persistence or protocol package (unchanged: only the `Microsoft.Extensions` DI and options abstractions).
+- [x] No class creates `IdentityPasswordHasher` or generates an RSA key outside Infrastructure. (`OpenIddictSetup.LoadSigningCredentials` still calls `RSA.Create()` to *load* the configured key; that is OpenIddict configuration and out of scope.)
+- [x] The existing IdP integration suite passes with unchanged expectations, including the `invalid_grant` response, the claims of user and client tokens and the timing check for unknown logins.
+- [x] `hash <password>` and `generate-key` print exactly what they printed before, and still run without a database.
+- [x] arc42 5.4 and `docs/analysis` match the code.
 
 ## Tests
 - Application (fakes for the ports): `TokenService` password grant success, wrong password, unknown login (the dummy hash is still verified), client credentials success, unsupported grant type; `PasswordHashService` (a hash that verifies); `SigningKeyService` (one line, `\n` escapes, loadable as a signing key).
 - Infrastructure: `OpenIddictTokenPrincipalFactory` produces the `sub` and `role` claims, the audience, the lifetime and the access-token destination for a user grant and a client grant (the assertions of the old `TokenPrincipal` tests move here); `RsaSigningKeyGenerator` yields a valid 2048-bit PEM.
 - Api: the request mapper (password grant, client credentials), the endpoint result mapping (sign-in and forbid with the same error and description), the command dispatch (`hash`, `generate-key`, unknown arguments), and the existing integration suite unchanged.
-- Architecture: Domain and Application project files have no package references (the existing tests stay), and a test that the `Api` project has no reference to `IdpDbContext` or the repositories (it composes services, it does not use them).
+- Architecture: Domain has no package reference and Application no persistence or protocol package (the existing tests stay), and a test that the `Api` project has no reference to `IdpDbContext` or the repositories (it composes services, it does not use them).
