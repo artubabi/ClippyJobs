@@ -1,0 +1,4 @@
+# Synthetic alg:none test tokens with made-up subjects in an earlier commit of PR #36 (MCP server tests), not secrets. The current tests build them at run time.
+f196d50ef233fda2d49b0f1402593630f62fca1e:ClippyJobsApi/tests/ClippyJobs.McpServer.Tests/HygieneTests.cs:jwt:41
+f196d50ef233fda2d49b0f1402593630f62fca1e:ClippyJobsApi/tests/ClippyJobs.McpServer.Tests/HygieneTests.cs:jwt:102
+f196d50ef233fda2d49b0f1402593630f62fca1e:ClippyJobsApi/tests/ClippyJobs.McpServer.Tests/RateLimitTests.cs:jwt:8
