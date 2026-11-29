@@ -14,7 +14,7 @@ public static class TokenEndpoints
 
     public static IEndpointRouteBuilder MapTokenEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost(OpenIddictSetup.TokenEndpointPath, HandleAsync).RequireRateLimiting(RateLimitPolicy);
+        app.MapPost(OpenIddictSetup.TokenEndpointPath, HandleAsync).AllowAnonymous().RequireRateLimiting(RateLimitPolicy);
         return app;
     }
 
