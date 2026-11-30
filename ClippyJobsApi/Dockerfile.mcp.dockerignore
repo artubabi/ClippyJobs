@@ -3,7 +3,7 @@
 !ClippyJobsApi/global.json
 !ClippyJobsApi/Directory.Build.props
 !ClippyJobsApi/.editorconfig
-!ClippyJobsApi/src/ClippyJobs.McpServer/
+!ClippyJobsApi/src/ClippyJobs.McpServer.Api/
 !ClippyJobsApi/src/ClippyJobs.Common/
 !README.md
 !docs/demo.md

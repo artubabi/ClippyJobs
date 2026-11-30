@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <RootNamespace>ClippyJobs.McpServer</RootNamespace>
-    <AssemblyName>ClippyJobs.McpServer</AssemblyName>
+    <RootNamespace>ClippyJobs.McpServer.Api</RootNamespace>
+    <AssemblyName>ClippyJobs.McpServer.Api</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

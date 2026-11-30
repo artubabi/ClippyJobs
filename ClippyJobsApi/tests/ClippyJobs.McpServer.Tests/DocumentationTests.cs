@@ -158,7 +158,7 @@ public class DocumentationTests
     [InlineData("docs/../appsettings.json")]
     [InlineData("docs/arc42/../../README.md")]
     [InlineData("appsettings.json")]
-    [InlineData("ClippyJobs.McpServer.dll")]
+    [InlineData("ClippyJobs.McpServer.Api.dll")]
     [InlineData("%2e%2e/%2e%2e/etc/passwd")]
     [InlineData("docs/arc42/adr/../../../../../../etc/passwd")]
     [InlineData("")]

@@ -115,7 +115,7 @@ public class HygieneTests
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            var candidate = Path.Combine(directory.FullName, "src", "ClippyJobs.McpServer", folder, file);
+            var candidate = Path.Combine(directory.FullName, "src", "ClippyJobs.McpServer.Api", folder, file);
             if (File.Exists(candidate))
             {
                 return candidate;
