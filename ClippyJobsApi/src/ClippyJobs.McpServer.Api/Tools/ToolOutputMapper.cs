@@ -1,4 +1,4 @@
-using ClippyJobs.McpServer.Application;
+using ClippyJobs.McpServer.Domain;
 using ModelContextProtocol.Protocol;
 
 namespace ClippyJobs.McpServer.Api.Tools;

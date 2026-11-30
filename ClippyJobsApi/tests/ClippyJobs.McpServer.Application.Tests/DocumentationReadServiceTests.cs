@@ -1,4 +1,4 @@
-using System.Text.Json;
+using ClippyJobs.McpServer.Domain;
 using ClippyJobs.McpServer.Domain.Documentation;
 using Microsoft.Extensions.Options;
 
@@ -6,92 +6,88 @@ namespace ClippyJobs.McpServer.Application.Tests;
 
 public class DocumentationReadServiceTests
 {
-    private const string Arc42 = """
-        # Error handling
-
-        ## 8.7 Error Handling
-
-        | Code | Status | Description |
-        |------|--------|-------------|
-        | `cv.encrypted` | 422 | The PDF is encrypted. |
-
-        ## Budget rules
-
-        What counts towards the daily budget.
-        """;
+    private readonly FakeIndex _index = new();
+    private readonly RecordingWriter _writer = new();
 
     [Fact]
-    public void A_query_without_a_word_of_two_letters_is_an_invalid_argument()
+    public void A_query_without_searchable_words_is_an_invalid_argument()
     {
-        var output = Service().Search("a", 5);
+        _index.Searchable = false;
+
+        Assert.Equal("error:search_docs:invalid_arguments", Service().Search("a").Text);
+    }
+
+    [Fact]
+    public void A_query_over_the_maximum_length_is_an_invalid_argument()
+    {
+        Assert.Equal("error:search_docs:invalid_arguments", Service().Search(new string('a', IDocumentationIndex.MaxQueryLength + 1)).Text);
+    }
+
+    [Fact]
+    public void A_search_writes_the_hits_of_the_index()
+    {
+        var output = Service().Search("budget");
+
+        Assert.Equal("typed:search_docs", output.Text);
+        var result = Assert.IsType<DocumentSearchResult>(Assert.Single(_writer.Typed));
+        Assert.Equal("budget", result.Query);
+        Assert.Equal("A", Assert.Single(result.Results).Heading);
+    }
+
+    [Fact]
+    public void An_unknown_document_is_written_with_the_available_documents()
+    {
+        _index.Reading = new DocumentRead(DocumentReadOutcome.UnknownDocument, null, null, ["a.md"]);
+
+        Assert.Equal("error:read_doc:docs.unknown_path", Service().Read("nope.md").Text);
+    }
+
+    [Fact]
+    public void An_unknown_section_is_written_with_the_sections_of_the_document()
+    {
+        _index.Reading = new DocumentRead(DocumentReadOutcome.UnknownSection, null, "a.md", ["One"]);
+
+        Assert.Equal("error:read_doc:docs.unknown_section", Service().Read("a.md", "9.9").Text);
+    }
+
+    [Fact]
+    public void An_excerpt_that_does_not_fit_is_asked_again_with_a_smaller_budget()
+    {
+        _writer.RefuseTypedTimes = 2;
+
+        var output = Service().Read("a.md");
+
+        Assert.False(output.IsError);
+        Assert.Equal([30_000, 22_500, 16_875], _index.Budgets);
+    }
+
+    [Fact]
+    public void An_excerpt_that_never_fits_ends_at_the_floor_of_the_budget()
+    {
+        _writer.RefuseTypedTimes = int.MaxValue;
+
+        var output = Service().Read("a.md");
 
         Assert.True(output.IsError);
-        Assert.Equal("invalid_arguments", Code(output));
+        Assert.Equal(1000, _index.Budgets[^1]);
     }
 
     [Fact]
-    public void A_search_returns_path_heading_anchor_and_snippet()
+    public void An_error_code_is_trimmed_validated_and_explained_by_the_index()
     {
-        var output = Service().Search("daily budget", 5);
+        _index.Explanation = new ErrorCodeExplanation("cv.encrypted", [new ErrorCodeEntry("422", "d", "p", "s", "a")], []);
 
-        var hit = JsonDocument.Parse(output.Text).RootElement.GetProperty("data").GetProperty("results")[0];
-        Assert.Equal("docs/arc42/08.md", hit.GetProperty("path").GetString());
-        Assert.Equal("Budget rules", hit.GetProperty("heading").GetString());
-    }
-
-    [Fact]
-    public void An_unknown_path_lists_the_available_documents()
-    {
-        var output = Service().Read("nope.md", null);
-
-        Assert.Equal("docs.unknown_path", Code(output));
-        Assert.Contains("docs/arc42/08.md", output.Text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void An_anchor_in_the_path_selects_the_section()
-    {
-        var output = Service().Read("docs/arc42/08.md#budget-rules", null);
-
-        var data = JsonDocument.Parse(output.Text).RootElement.GetProperty("data");
-        Assert.Equal("Budget rules", data.GetProperty("section").GetString());
-    }
-
-    [Fact]
-    public void An_unknown_section_lists_the_sections_of_the_document()
-    {
-        var output = Service().Read("docs/arc42/08.md", "9.9");
-
-        Assert.Equal("docs.unknown_section", Code(output));
-    }
-
-    [Fact]
-    public void An_error_code_is_explained_from_the_tables()
-    {
-        var output = Service().ExplainErrorCode(" cv.encrypted ");
-
-        var entry = JsonDocument.Parse(output.Text).RootElement.GetProperty("data").GetProperty("entries")[0];
-        Assert.Equal("422", entry.GetProperty("status").GetString());
+        Assert.Equal("typed:explain_error_code", Service().ExplainErrorCode(" cv.encrypted ").Text);
+        Assert.Equal("cv.encrypted", Assert.IsType<ErrorCodeExplanation>(Assert.Single(_writer.Typed)).Code);
     }
 
     [Theory]
     [InlineData("Not A Code", "invalid_arguments")]
     [InlineData("screening.does_not_exist", "docs.unknown_error_code")]
-    public void A_bad_or_unknown_error_code_is_a_tool_error(string code, string expected)
+    public void A_bad_or_unknown_error_code_is_a_failure(string code, string expected)
     {
-        Assert.Equal(expected, Code(Service().ExplainErrorCode(code)));
+        Assert.Equal($"error:explain_error_code:{expected}", Service().ExplainErrorCode(code).Text);
     }
 
-    private static DocumentationReadService Service()
-    {
-        var limits = Options.Create(new ToolLimits());
-        var library = new DocumentationLibrary([MarkdownDocument.Parse("docs/arc42/08.md", Arc42)]);
-        return new DocumentationReadService(library, new ToolOutputFactory(limits), limits);
-    }
-
-    private static string? Code(ToolOutput output)
-    {
-        Assert.True(output.IsError);
-        return JsonDocument.Parse(output.Text).RootElement.GetProperty("error").GetProperty("code").GetString();
-    }
+    private DocumentationReadService Service() => new(_index, _writer, Options.Create(new ToolLimits()));
 }

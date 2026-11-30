@@ -6,12 +6,6 @@ namespace ClippyJobs.McpServer.Api;
 public sealed class McpServerSettings
 {
     public const string SectionName = "Mcp";
-    public const int MinServiceApiKeyLength = 32;
-
-    [Required]
-    [MinLength(MinServiceApiKeyLength, ErrorMessage = "Mcp:ServiceApiKey (MCP_SERVICE_API_KEY) must be at least 32 characters.")]
-    public string ServiceApiKey { get; set; } = string.Empty;
-
     [Range(1, 600)]
     public int RequestTimeoutSeconds { get; set; } = 30;
 }

@@ -1,4 +1,10 @@
+using ClippyJobs.McpServer.Application;
 using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Documentation;
+using ClippyJobs.McpServer.Infrastructure.Api;
+using ClippyJobs.McpServer.Infrastructure.Documentation;
+using ClippyJobs.McpServer.Infrastructure.Json;
+using ClippyJobs.McpServer.Infrastructure.Security;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
@@ -17,9 +23,28 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(ApiClientSettings.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddOptions<ToolLimits>()
+            .Bind(configuration.GetSection(ToolLimits.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddOptions<ServiceKeySettings>()
+            .Bind(configuration.GetSection(ServiceKeySettings.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
 
+        services.AddSingleton<IServiceKeyVerifier, ServiceKeyVerifier>();
+        services.AddSingleton<IToolResultWriter, JsonToolResultWriter>();
+        services.AddSingleton<IResponseProjector, JsonResponseProjector>();
+        services.AddSingleton<IPipelineReader, JsonPipelineReader>();
+        services.AddSingleton<IDocumentationIndex>(_ => DocumentationLoader.Load(documentationRoot));
         services.AddTransient<ReadOnlyGuardHandler>();
-        services.AddSingleton(_ => DocumentationLoader.Load(documentationRoot));
+
+        services.AddTransient<ApiReader>();
+        services.AddTransient<PostingReadService>();
+        services.AddTransient<PipelineReadService>();
+        services.AddTransient<ScreeningReadService>();
+        services.AddTransient<FairnessReadService>();
+        services.AddTransient<DocumentationReadService>();
 
         services.AddHttpClient<IRecruiterApi, ClippyJobsApiClient>((provider, client) =>
             {

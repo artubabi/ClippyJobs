@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
-using ClippyJobs.McpServer.Application;
+using ClippyJobs.McpServer.Domain;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -21,6 +21,7 @@ public sealed class ToolCallFilter
         {
             var services = context.Services!;
             var logger = services.GetRequiredService<ILogger<ToolCallFilter>>();
+            var results = services.GetRequiredService<IToolResultWriter>();
             var tool = (context.MatchedPrimitive as McpServerTool)?.ProtocolTool.Name ?? "unknown";
 
             var httpContext = services.GetRequiredService<IHttpContextAccessor>().HttpContext;
@@ -31,7 +32,7 @@ public sealed class ToolCallFilter
                 if (calls > MaxToolCallsPerRequest)
                 {
                     logger.LogWarning("MCP tool {Tool} refused: more than {MaxToolCalls} tool calls in one request", tool, MaxToolCallsPerRequest);
-                    return ToolOutputFactory.Error(tool, "limit.tool_calls_per_request", $"At most {MaxToolCallsPerRequest} tool calls are allowed in one request.").ToResult();
+                    return results.Failure(tool, new ToolError("limit.tool_calls_per_request", $"At most {MaxToolCallsPerRequest} tool calls are allowed in one request.")).ToResult();
                 }
             }
 
@@ -44,12 +45,12 @@ public sealed class ToolCallFilter
             catch (Exception exception) when (exception is ArgumentException or JsonException or FormatException)
             {
                 logger.LogWarning("MCP tool {Tool} received invalid arguments ({ExceptionType})", tool, exception.GetType().Name);
-                return ToolOutputFactory.Error(tool, "invalid_arguments", "The arguments do not match the input schema of the tool.").ToResult();
+                return results.Failure(tool, new ToolError("invalid_arguments", "The arguments do not match the input schema of the tool.")).ToResult();
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 logger.LogError("MCP tool {Tool} failed with {ExceptionType} after {ElapsedMs} ms", tool, exception.GetType().Name, stopwatch.ElapsedMilliseconds);
-                return ToolOutputFactory.Error(tool, "internal_error", "The MCP server failed to run the tool.").ToResult();
+                return results.Failure(tool, new ToolError("internal_error", "The MCP server failed to run the tool.")).ToResult();
             }
 
             logger.LogInformation("MCP tool {Tool} finished: {Status} in {ElapsedMs} ms", tool, StatusOf(result), stopwatch.ElapsedMilliseconds);

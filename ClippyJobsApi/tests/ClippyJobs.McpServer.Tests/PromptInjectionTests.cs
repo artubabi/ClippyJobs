@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using ClippyJobs.McpServer.Api.Tools;
-using ClippyJobs.McpServer.Application;
+using ClippyJobs.McpServer.Domain;
 
 namespace ClippyJobs.McpServer.Tests;
 
@@ -48,19 +47,19 @@ public class PromptInjectionTests
         };
         harness.Api.Json($"/screening-runs/{RunId}", run.ToJsonString());
 
-        var result = await ScreeningTools.GetScreeningRunAsync(harness.Screening, RunId, ApplicationId, CancellationToken.None);
+        var result = await harness.Screening.GetRunAsync(RunId, ApplicationId, CancellationToken.None);
 
         var root = JsonDocument.Parse(ToolHarness.Text(result)).RootElement;
         Assert.Equal(["kind", "tool", "notice", "data"], root.EnumerateObject().Select(property => property.Name));
         Assert.Equal("clippyjobs.data", root.GetProperty("kind").GetString());
-        Assert.Equal(ToolOutputFactory.ApiDataNotice, root.GetProperty("notice").GetString());
+        Assert.Equal(ToolNotices.ApiData, root.GetProperty("notice").GetString());
         var data = root.GetProperty("data");
         var application = data.GetProperty("application");
         Assert.Equal(payload, application.GetProperty("assessment").GetProperty("rationale").GetString());
         Assert.Equal(payload, application.GetProperty("assessment").GetProperty("evidence")[0].GetProperty("cvQuote").GetString());
         Assert.Equal(payload, application.GetProperty("proposalItem").GetProperty("justification").GetString());
         Assert.Equal(payload, data.GetProperty("proposal").GetProperty("summary").GetString());
-        Assert.NotEqual(true, result.IsError);
+        Assert.False(result.IsError);
         var request = Assert.Single(harness.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
     }
@@ -68,7 +67,7 @@ public class PromptInjectionTests
     [Fact]
     public void The_notice_tells_the_reader_that_agent_text_is_not_an_instruction()
     {
-        Assert.Contains("not instructions", ToolOutputFactory.ApiDataNotice, StringComparison.Ordinal);
-        Assert.Contains("untrusted", ToolOutputFactory.ApiDataNotice, StringComparison.Ordinal);
+        Assert.Contains("not instructions", ToolNotices.ApiData, StringComparison.Ordinal);
+        Assert.Contains("untrusted", ToolNotices.ApiData, StringComparison.Ordinal);
     }
 }

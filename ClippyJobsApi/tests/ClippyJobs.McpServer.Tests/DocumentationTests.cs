@@ -1,9 +1,8 @@
 using System.Text.Json;
 using ClippyJobs.McpServer.Api;
-using ClippyJobs.McpServer.Api.Tools;
-using ClippyJobs.McpServer.Application;
+using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Infrastructure.Documentation;
 using ClippyJobs.McpServer.Domain.Documentation;
-using ClippyJobs.McpServer.Infrastructure;
 using Microsoft.Extensions.Configuration;
 
 namespace ClippyJobs.McpServer.Tests;
@@ -30,13 +29,13 @@ public class DocumentationTests
     [Fact]
     public void Search_docs_finds_the_error_handling_section_of_arc42()
     {
-        var result = DocumentationTools.SearchDocs(_harness.Docs(Library), "error handling", 3);
+        var result = _harness.Docs(Library).Search("error handling", 3);
 
         var first = Results(ToolHarness.Data(result))[0];
         Assert.Equal("docs/arc42/08-crosscutting-concepts.md", first.GetProperty("path").GetString());
         Assert.Equal("8.7 Error Handling", first.GetProperty("heading").GetString());
         Assert.Equal("87-error-handling", first.GetProperty("anchor").GetString());
-        Assert.Contains(ToolOutputFactory.DocumentationNotice, ToolHarness.Text(result), StringComparison.Ordinal);
+        Assert.Contains(ToolNotices.Documentation, ToolHarness.Text(result), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -45,7 +44,7 @@ public class DocumentationTests
     [InlineData("a")]
     public void A_query_without_a_word_is_invalid(string query)
     {
-        var error = ToolHarness.Error(DocumentationTools.SearchDocs(_harness.Docs(Library), query));
+        var error = ToolHarness.Error(_harness.Docs(Library).Search(query));
 
         Assert.Equal("invalid_arguments", error.GetProperty("code").GetString());
     }
@@ -53,7 +52,7 @@ public class DocumentationTests
     [Fact]
     public void A_search_returns_at_most_ten_results()
     {
-        var data = ToolHarness.Data(DocumentationTools.SearchDocs(_harness.Docs(Library), "the", 50));
+        var data = ToolHarness.Data(_harness.Docs(Library).Search("the", 50));
 
         Assert.Equal(10, Results(data).Count);
     }
@@ -66,7 +65,7 @@ public class DocumentationTests
     [InlineData("./README.md", "Running the tests", "Running the tests")]
     public void Read_doc_returns_one_section_by_heading_number_or_anchor(string path, string? section, string heading)
     {
-        var data = ToolHarness.Data(DocumentationTools.ReadDoc(_harness.Docs(Library), path, section));
+        var data = ToolHarness.Data(_harness.Docs(Library).Read(path, section));
 
         Assert.Equal(heading, data.GetProperty("section").GetString());
         Assert.StartsWith("#", data.GetProperty("text").GetString(), StringComparison.Ordinal);
@@ -77,7 +76,7 @@ public class DocumentationTests
     [Fact]
     public void A_section_includes_its_subsections_and_lists_them()
     {
-        var data = ToolHarness.Data(DocumentationTools.ReadDoc(_harness.Docs(Library), "docs/arc42/07-deployment-view.md", "7.2"));
+        var data = ToolHarness.Data(_harness.Docs(Library).Read("docs/arc42/07-deployment-view.md", "7.2"));
 
         Assert.Contains("MSSQL_SA_PASSWORD", data.GetProperty("text").GetString(), StringComparison.Ordinal);
         Assert.DoesNotContain("## 7.3", data.GetProperty("text").GetString(), StringComparison.Ordinal);
@@ -88,7 +87,7 @@ public class DocumentationTests
     {
         var harness = new ToolHarness(maxResultCharacters: 6000);
 
-        var result = DocumentationTools.ReadDoc(harness.Docs(Library), "docs/arc42/05-building-block-view.md");
+        var result = harness.Docs(Library).Read("docs/arc42/05-building-block-view.md");
 
         var data = ToolHarness.Data(result);
         Assert.True(data.GetProperty("truncated").GetBoolean());
@@ -102,11 +101,11 @@ public class DocumentationTests
         var harness = new ToolHarness(maxResultCharacters: 4000);
         foreach (var path in Library.Paths)
         {
-            Assert.NotEqual(true, DocumentationTools.ReadDoc(harness.Docs(Library), path).IsError);
+            Assert.False(harness.Docs(Library).Read(path).IsError);
             foreach (var section in Library.Find(path)!.Sections)
             {
-                var result = DocumentationTools.ReadDoc(harness.Docs(Library), path, section.Anchor);
-                Assert.True(result.IsError != true, $"{path} {section.Heading}: {ToolHarness.Text(result)}");
+                var result = harness.Docs(Library).Read(path, section.Anchor);
+                Assert.False(result.IsError, $"{path} {section.Heading}: {ToolHarness.Text(result)}");
             }
         }
     }
@@ -124,7 +123,7 @@ public class DocumentationTests
     [InlineData("")]
     public void Read_doc_never_leaves_the_bundled_set(string path)
     {
-        var result = DocumentationTools.ReadDoc(_harness.Docs(Library), path);
+        var result = _harness.Docs(Library).Read(path);
 
         var error = ToolHarness.Error(result);
         Assert.Equal("docs.unknown_path", error.GetProperty("code").GetString());
@@ -134,7 +133,7 @@ public class DocumentationTests
     [Fact]
     public void An_unknown_section_lists_the_sections_of_the_document()
     {
-        var error = ToolHarness.Error(DocumentationTools.ReadDoc(_harness.Docs(Library), "docs/arc42/07-deployment-view.md", "9.9"));
+        var error = ToolHarness.Error(_harness.Docs(Library).Read("docs/arc42/07-deployment-view.md", "9.9"));
 
         Assert.Equal("docs.unknown_section", error.GetProperty("code").GetString());
         Assert.Contains("7.2 Configuration and Secrets", error.GetProperty("message").GetString(), StringComparison.Ordinal);
@@ -147,7 +146,7 @@ public class DocumentationTests
     [InlineData("fairness_audit.not_found", "404", "docs/arc42/05-building-block-view.md")]
     public void A_known_error_code_is_explained_from_the_error_tables(string code, string status, string path)
     {
-        var data = ToolHarness.Data(DocumentationTools.ExplainErrorCode(_harness.Docs(Library), code));
+        var data = ToolHarness.Data(_harness.Docs(Library).ExplainErrorCode(code));
 
         var entries = data.GetProperty("entries").EnumerateArray().ToList();
         Assert.NotEmpty(entries);
@@ -158,7 +157,7 @@ public class DocumentationTests
     [Fact]
     public void A_code_only_mentioned_in_running_text_is_explained_by_its_mentions()
     {
-        var data = ToolHarness.Data(DocumentationTools.ExplainErrorCode(_harness.Docs(Library), "cv.encrypted"));
+        var data = ToolHarness.Data(_harness.Docs(Library).ExplainErrorCode("cv.encrypted"));
 
         Assert.Empty(data.GetProperty("entries").EnumerateArray());
         var mention = data.GetProperty("mentions").EnumerateArray().First();
@@ -169,7 +168,7 @@ public class DocumentationTests
     [Fact]
     public void An_unknown_error_code_is_reported_as_unknown()
     {
-        var error = ToolHarness.Error(DocumentationTools.ExplainErrorCode(_harness.Docs(Library), "screening.does_not_exist"));
+        var error = ToolHarness.Error(_harness.Docs(Library).ExplainErrorCode("screening.does_not_exist"));
 
         Assert.Equal("docs.unknown_error_code", error.GetProperty("code").GetString());
     }
@@ -182,7 +181,7 @@ public class DocumentationTests
     [InlineData(".leading")]
     public void A_malformed_error_code_is_invalid(string code)
     {
-        var error = ToolHarness.Error(DocumentationTools.ExplainErrorCode(_harness.Docs(Library), code));
+        var error = ToolHarness.Error(_harness.Docs(Library).ExplainErrorCode(code));
 
         Assert.Equal("invalid_arguments", error.GetProperty("code").GetString());
     }

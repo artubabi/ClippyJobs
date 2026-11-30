@@ -27,6 +27,7 @@
     <Project Path="tests/ClippyJobs.IdentityProvider.Tests/ClippyJobs.IdentityProvider.Tests.csproj" />
     <Project Path="tests/ClippyJobs.McpServer.Domain.Tests/ClippyJobs.McpServer.Domain.Tests.csproj" />
     <Project Path="tests/ClippyJobs.McpServer.Application.Tests/ClippyJobs.McpServer.Application.Tests.csproj" />
+    <Project Path="tests/ClippyJobs.McpServer.Infrastructure.Tests/ClippyJobs.McpServer.Infrastructure.Tests.csproj" />
     <Project Path="tests/ClippyJobs.McpServer.Tests/ClippyJobs.McpServer.Tests.csproj" />
     <Project Path="tests/ClippyJobs.SyntheticData.Tests/ClippyJobs.SyntheticData.Tests.csproj" />
     <Project Path="tests/ClippyJobs.TestSupport/ClippyJobs.TestSupport.csproj" />

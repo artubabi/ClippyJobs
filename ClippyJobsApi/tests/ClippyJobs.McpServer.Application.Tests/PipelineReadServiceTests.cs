@@ -1,4 +1,5 @@
-using System.Text.Json;
+using System.Net;
+using ClippyJobs.McpServer.Domain;
 
 namespace ClippyJobs.McpServer.Application.Tests;
 
@@ -6,64 +7,65 @@ public class PipelineReadServiceTests
 {
     private static readonly Guid PostingId = Guid.Parse("11111111-2222-3333-4444-555555555555");
 
-    [Fact]
-    public async Task The_summary_has_all_six_stages_in_pipeline_order_and_the_total()
-    {
-        var api = new FakeRecruiterApi()
-            .Json($"job-postings/{PostingId}", """{"title":"Backend","status":"Published"}""")
-            .Json("dashboard", $$"""{"pipeline":[{"jobPostingId":"{{PostingId}}","stages":[{"stage":"New","count":3},{"stage":"Offer","count":1}]},{"jobPostingId":"{{Guid.NewGuid()}}","stages":[{"stage":"New","count":9}]}]}""");
-
-        var data = Data(await Service(api).SummaryAsync(PostingId, CancellationToken.None));
-
-        Assert.Equal(4, data.GetProperty("total").GetInt32());
-        Assert.Equal(["New", "Assessed", "Shortlisted", "Interviewed", "Offer", "Rejected"], data.GetProperty("stages").EnumerateObject().Select(p => p.Name));
-        Assert.Equal(3, data.GetProperty("stages").GetProperty("New").GetInt32());
-        Assert.Equal(0, data.GetProperty("stages").GetProperty("Rejected").GetInt32());
-        Assert.Equal("Backend", data.GetProperty("title").GetString());
-    }
+    private readonly RecordingWriter _writer = new();
+    private readonly StubPipelineReader _pipeline = new();
 
     [Fact]
-    public async Task A_draft_without_a_dashboard_row_counts_zero()
+    public async Task The_summary_reads_the_posting_then_the_dashboard_and_writes_the_domain_summary()
     {
-        var api = new FakeRecruiterApi()
-            .Json($"job-postings/{PostingId}", """{"title":"Draft","status":"Draft"}""")
-            .Json("dashboard", """{"pipeline":[]}""");
-
-        var data = Data(await Service(api).SummaryAsync(PostingId, CancellationToken.None));
-
-        Assert.Equal(0, data.GetProperty("total").GetInt32());
-    }
-
-    [Fact]
-    public async Task An_unknown_posting_is_a_tool_error_and_the_dashboard_is_not_read()
-    {
-        var api = new FakeRecruiterApi().Fails($"job-postings/{PostingId}", System.Net.HttpStatusCode.NotFound, "job_posting.not_found");
+        var api = new FakeRecruiterApi().Ok($"job-postings/{PostingId}").Ok("dashboard");
+        _pipeline.Counts = new Dictionary<string, int> { ["New"] = 3 };
 
         var output = await Service(api).SummaryAsync(PostingId, CancellationToken.None);
 
-        Assert.True(output.IsError);
+        Assert.Equal([$"job-postings/{PostingId}", "dashboard"], api.Requests);
+        Assert.Equal("typed:pipeline_summary", output.Text);
+        var summary = Assert.IsType<PipelineSummary>(Assert.Single(_writer.Typed));
+        Assert.Equal(3, summary.Total);
+        Assert.Equal("Backend", summary.Title);
+    }
+
+    [Fact]
+    public async Task An_unknown_posting_stops_before_the_dashboard()
+    {
+        var api = new FakeRecruiterApi().Fails($"job-postings/{PostingId}", HttpStatusCode.NotFound, "job_posting.not_found");
+
+        var output = await Service(api).SummaryAsync(PostingId, CancellationToken.None);
+
+        Assert.Equal("error:pipeline_summary:job_posting.not_found", output.Text);
         Assert.Equal([$"job-postings/{PostingId}"], api.Requests);
     }
 
     [Fact]
-    public async Task A_stage_filter_goes_into_the_query()
+    public async Task A_failing_dashboard_is_the_error_of_the_tool()
     {
-        var api = new FakeRecruiterApi().Json($"job-postings/{PostingId}/applications?stage=Shortlisted", "[]");
+        var api = new FakeRecruiterApi().Ok($"job-postings/{PostingId}").Fails("dashboard", HttpStatusCode.ServiceUnavailable);
 
-        var output = await Service(api).ListApplicationsAsync(PostingId, Domain.ApplicationStage.Shortlisted, CancellationToken.None);
+        var output = await Service(api).SummaryAsync(PostingId, CancellationToken.None);
 
-        Assert.False(output.IsError);
+        Assert.Equal("error:pipeline_summary:upstream_error", output.Text);
     }
 
-    private static PipelineReadService Service(FakeRecruiterApi api)
+    [Fact]
+    public async Task A_stage_filter_goes_into_the_query_and_the_answer_is_projected_to_the_application_line()
     {
-        var results = FakeRecruiterApi.Results();
-        return new PipelineReadService(new ApiReader(api, results), results);
+        var api = new FakeRecruiterApi().Ok($"job-postings/{PostingId}/applications?stage=Shortlisted", "[]");
+
+        var output = await Service(api).ListApplicationsAsync(PostingId, ApplicationStage.Shortlisted, CancellationToken.None);
+
+        Assert.Equal("data:list_applications:ApplicationLine(clean([]))", output.Text);
     }
 
-    private static JsonElement Data(ToolOutput output)
+    [Fact]
+    public async Task An_application_is_projected_to_the_detail_without_cv_text()
     {
-        Assert.False(output.IsError, output.Text);
-        return JsonDocument.Parse(output.Text).RootElement.GetProperty("data");
+        var api = new FakeRecruiterApi().Ok("applications/" + PostingId, "{}");
+
+        var output = await Service(api).GetApplicationAsync(PostingId, CancellationToken.None);
+
+        Assert.Equal("data:get_application:ApplicationDetail(clean({}))", output.Text);
     }
+
+    private PipelineReadService Service(FakeRecruiterApi api) =>
+        new(new ApiReader(api, new StubProjector(), _writer), _pipeline, new StubProjector(), _writer);
 }

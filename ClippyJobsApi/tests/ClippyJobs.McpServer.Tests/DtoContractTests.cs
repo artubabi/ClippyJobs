@@ -9,8 +9,8 @@ using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
-using ClippyJobs.McpServer.Api.Tools;
 using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Infrastructure.Json;
 
 namespace ClippyJobs.McpServer.Tests;
 
@@ -60,7 +60,7 @@ public class DtoContractTests
             Assessment(Guid.NewGuid(), 0), true);
         harness.Api.Json($"/applications/{detail.Id}", JsonSerializer.Serialize(detail, ApiJson));
 
-        var result = await PipelineTools.GetApplicationAsync(harness.Pipeline, detail.Id, CancellationToken.None);
+        var result = await harness.Pipeline.GetApplicationAsync(detail.Id, CancellationToken.None);
 
         Assert.DoesNotContain(CvTextSentinel, ToolHarness.Text(result), StringComparison.Ordinal);
         var data = ToolHarness.Data(result);
@@ -77,7 +77,7 @@ public class DtoContractTests
         harness.Api.Json($"/screening-runs/{RunId}", JsonSerializer.Serialize(run, ApiJson));
         Assert.True(JsonSerializer.Serialize(run, ApiJson).Length > harness.Limits.Value.MaxResultCharacters, "the fixture must be larger than the limit");
 
-        var result = await ScreeningTools.GetScreeningRunAsync(harness.Screening, RunId, null, CancellationToken.None);
+        var result = await harness.Screening.GetRunAsync(RunId, null, CancellationToken.None);
 
         var data = ToolHarness.Data(result);
         Assert.Equal(50, data.GetProperty("assessments").GetArrayLength());
@@ -96,7 +96,7 @@ public class DtoContractTests
         harness.Api.Json($"/screening-runs/{RunId}", JsonSerializer.Serialize(run, ApiJson));
         var wanted = run.Assessments[33];
 
-        var data = ToolHarness.Data(await ScreeningTools.GetScreeningRunAsync(harness.Screening, RunId, wanted.ApplicationId, CancellationToken.None));
+        var data = ToolHarness.Data(await harness.Screening.GetRunAsync(RunId, wanted.ApplicationId, CancellationToken.None));
 
         var application = data.GetProperty("application");
         Assert.Equal(wanted.Rationale, application.GetProperty("assessment").GetProperty("rationale").GetString());
@@ -110,7 +110,7 @@ public class DtoContractTests
         var harness = new ToolHarness();
         harness.Api.Json($"/screening-runs/{RunId}", JsonSerializer.Serialize(Run(3), ApiJson));
 
-        var error = ToolHarness.Error(await ScreeningTools.GetScreeningRunAsync(harness.Screening, RunId, Guid.NewGuid(), CancellationToken.None));
+        var error = ToolHarness.Error(await harness.Screening.GetRunAsync(RunId, Guid.NewGuid(), CancellationToken.None));
 
         Assert.Equal("screening.application_not_found", error.GetProperty("code").GetString());
     }
@@ -124,9 +124,9 @@ public class DtoContractTests
         harness.Api.Json($"/fairness-audits/{auditId}", JsonSerializer.Serialize(audit, ApiJson));
         Assert.True(JsonSerializer.Serialize(audit, ApiJson).Length > harness.Limits.Value.MaxResultCharacters, "the fixture must be larger than the limit");
 
-        var summary = ToolHarness.Data(await FairnessTools.GetFairnessAuditAsync(harness.Fairness, auditId, 0, 0, CancellationToken.None));
-        var lastPage = ToolHarness.Data(await FairnessTools.GetFairnessAuditAsync(harness.Fairness, auditId, 200, 50, CancellationToken.None));
-        var fullPage = ToolHarness.Data(await FairnessTools.GetFairnessAuditAsync(harness.Fairness, auditId, 50, 50, CancellationToken.None));
+        var summary = ToolHarness.Data(await harness.Fairness.GetAuditAsync(auditId, PairPage.Of(0, 0), CancellationToken.None));
+        var lastPage = ToolHarness.Data(await harness.Fairness.GetAuditAsync(auditId, PairPage.Of(200, 50), CancellationToken.None));
+        var fullPage = ToolHarness.Data(await harness.Fairness.GetAuditAsync(auditId, PairPage.Of(50, 50), CancellationToken.None));
 
         Assert.Equal(3, summary.GetProperty("results").GetArrayLength());
         Assert.Equal(210, summary.GetProperty("pairCount").GetInt32());

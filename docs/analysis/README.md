@@ -37,7 +37,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Recruiter dashboard | `GET /dashboard` (`DashboardQueryService`, `DashboardReader`), the daily budget rule extracted into `DailyBudgetService`, the agent status relay `IAgentClient.GetStatusAsync` (agent `GET /health`, 2 s, no retry) behind `AgentStatusService` and `GET /agent-status`, the dashboard page at `/recruiter` and the agent status chip on the screening panel, which rechecks every 30 s and disables Start when the agent cannot screen ([arc42 5.2.11](../arc42/05-building-block-view.md#5211-dashboard-api), [5.5](../arc42/05-building-block-view.md#dashboard-ui)) (task 23) |
 | Browser tab icon | The brand paperclip as tab, bookmark and home-screen icon, linked from `index.html` ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 24) |
 | Header alignment | The brand name defines the brand's baseline, and both shell headers align their text to it ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 25) |
-| MCP server | `ClippyJobs.McpServer.Api`, `.Application`, `.Domain` and `.Infrastructure` (compose service `mcp`, `Dockerfile.mcp`, `backend` network only): read-only MCP tools over the recruiter endpoints with the recruiter's forwarded token and over the bundled documentation, service key `MCP_SERVICE_API_KEY`, token bucket per recruiter under a global ceiling, allow-list projections of CV-bearing DTOs, result and time limits, `GET /screening-runs` in the API, tests in `ClippyJobs.McpServer.Tests`, `.Domain.Tests` and `.Application.Tests`, layered like Core and the IdP in task 32 ([arc42 5.7](../arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp), [ADR-017](../arc42/adr/ADR-017-read-only-mcp-server.md)) (tasks 29, 32) |
+| MCP server | `ClippyJobs.McpServer.Api`, `.Application`, `.Domain` and `.Infrastructure` (compose service `mcp`, `Dockerfile.mcp`, `backend` network only): read-only MCP tools over the recruiter endpoints with the recruiter's forwarded token and over the bundled documentation, service key `MCP_SERVICE_API_KEY`, token bucket per recruiter under a global ceiling, allow-list projections of CV-bearing DTOs, result and time limits, `GET /screening-runs` in the API, tests in `ClippyJobs.McpServer.Tests`, `.Domain.Tests`, `.Application.Tests` and `.Infrastructure.Tests`, layered like Core and the IdP in task 32 ([arc42 5.7](../arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp), [ADR-017](../arc42/adr/ADR-017-read-only-mcp-server.md)) (tasks 29, 32) |
 | AI assistant | Assistant mode of the agent service (`POST /assistant`: the 14 read-only MCP tools only, the recruiter's token and the MCP key only in the CLI environment, per-question limits, `prompts/assistant.md`, output checks), `POST /assistant/chat` in the API (`AssistantService`, `HttpAssistantClient`, `Assistant` bucket per recruiter), a longer nginx read timeout for that path, and the assistant panel in the recruiter layout; nothing of a conversation is stored ([arc42 5.2.12](../arc42/05-building-block-view.md#5212-assistant-api), [5.3](../arc42/05-building-block-view.md#assistant-mode), [5.5](../arc42/05-building-block-view.md#assistant-ui), [8.4.8](../arc42/08-crosscutting-concepts.md#848-ai-assistant), [ADR-018](../arc42/adr/ADR-018-ai-assistant-read-only-advisor.md)) (task 30) |
 | Missing | Nothing. Tasks 01 to 32 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
 
@@ -174,10 +174,10 @@ ClippyJobsApi/
     ClippyJobs.IdentityProvider.Infrastructure/
     ClippyJobs.DbMigrator/
     ClippyJobs.SyntheticData/                     # CV generator, PDF renderer, demo catalogue, seeder, audit pair builder
-    ClippyJobs.McpServer.Api/                     # clippyjobs-mcp host: MCP endpoint, guard, tool adapters
-    ClippyJobs.McpServer.Application/             # tool use cases, result wrapper
-    ClippyJobs.McpServer.Domain/                  # ports, allow-lists, documentation search
-    ClippyJobs.McpServer.Infrastructure/          # API client, documentation loader
+    ClippyJobs.McpServer.Api/                     # clippyjobs-mcp host: MCP endpoint, guard, fluent tool catalog
+    ClippyJobs.McpServer.Application/             # thin tool use cases
+    ClippyJobs.McpServer.Domain/                  # ports and pure rules
+    ClippyJobs.McpServer.Infrastructure/          # API client, JSON, documentation, key check, DI
   tests/
     ClippyJobs.Core.Domain.Tests/
     ClippyJobs.Core.Application.Tests/
@@ -188,6 +188,7 @@ ClippyJobsApi/
     ClippyJobs.IdentityProvider.Tests/
     ClippyJobs.McpServer.Domain.Tests/
     ClippyJobs.McpServer.Application.Tests/
+    ClippyJobs.McpServer.Infrastructure.Tests/
     ClippyJobs.McpServer.Tests/                   # integration and contract suite
     ClippyJobs.TestSupport/                       # shared SQL Server Testcontainers fixture
     ...

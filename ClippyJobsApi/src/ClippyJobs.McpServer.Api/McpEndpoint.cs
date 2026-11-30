@@ -1,9 +1,5 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using System.Threading.RateLimiting;
 using ClippyJobs.Common.RateLimiting;
-using ClippyJobs.McpServer.Application;
 using ClippyJobs.McpServer.Domain;
 using ClippyJobs.McpServer.Infrastructure;
 using ClippyJobs.McpServer.Api.Security;
@@ -27,15 +23,9 @@ public static class McpEndpoint
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.AddOptions<ToolLimits>()
-            .Bind(configuration.GetSection(ToolLimits.SectionName))
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
-
         services.AddHttpContextAccessor();
         services.AddSingleton<RecruiterTokenAccessor>();
         services.AddSingleton<IRecruiterTokenSource>(provider => provider.GetRequiredService<RecruiterTokenAccessor>());
-        services.AddMcpServerApplication();
         services.AddMcpServerInfrastructure(configuration, DocumentationRoot(configuration));
 
         services.AddTokenBucketPolicies(configuration, RecruiterPartition.KeyFor, [new RateLimitPolicy(RateLimitPolicy, 30, 1, 2)]);
@@ -51,7 +41,7 @@ public static class McpEndpoint
 
         services.AddMcpServer(options => options.ServerInfo = new() { Name = "clippyjobs-mcp", Version = "1.0.0" })
             .WithHttpTransport(options => options.Stateless = true)
-            .WithToolsFromAssembly(typeof(McpEndpoint).Assembly, ToolJson())
+            .WithTools(ToolCatalog.All())
             .WithRequestFilters(filters => filters.AddCallToolFilter(ToolCallFilter.Wrap));
 
         return services;
@@ -66,10 +56,4 @@ public static class McpEndpoint
 
     public static string DocumentationRoot(IConfiguration configuration) =>
         configuration["Mcp:DocumentationRoot"] is { Length: > 0 } root ? root : System.IO.Path.Combine(AppContext.BaseDirectory, "docs-bundle");
-
-    private static JsonSerializerOptions ToolJson() => new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
-    };
 }

@@ -1,3 +1,5 @@
+using ClippyJobs.McpServer.Domain;
+
 namespace ClippyJobs.McpServer.Application;
 
 public sealed class PostingReadService(ApiReader api)

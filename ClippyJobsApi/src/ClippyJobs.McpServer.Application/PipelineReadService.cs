@@ -1,9 +1,8 @@
-using System.Text.Json.Nodes;
 using ClippyJobs.McpServer.Domain;
 
 namespace ClippyJobs.McpServer.Application;
 
-public sealed class PipelineReadService(ApiReader api, ToolOutputFactory results)
+public sealed class PipelineReadService(ApiReader api, IPipelineReader pipeline, IResponseProjector projector, IToolResultWriter writer)
 {
     public async Task<ToolOutput> SummaryAsync(Guid postingId, CancellationToken cancellationToken)
     {
@@ -21,26 +20,8 @@ public sealed class PipelineReadService(ApiReader api, ToolOutputFactory results
             return dashboard.Error;
         }
 
-        var row = (dashboard.Body?["pipeline"] as JsonArray ?? [])
-            .FirstOrDefault(item => Guid.TryParse(item?["jobPostingId"]?.GetValue<string>(), out var id) && id == postingId);
-        var counts = (row?["stages"] as JsonArray ?? [])
-            .Where(item => item?["stage"] is not null)
-            .ToDictionary(item => item!["stage"]!.GetValue<string>(), item => item!["count"]?.GetValue<int>() ?? 0, StringComparer.Ordinal);
-
-        var stages = new JsonObject();
-        foreach (var stage in Enum.GetNames<ApplicationStage>())
-        {
-            stages[stage] = counts.GetValueOrDefault(stage);
-        }
-
-        return results.Data(tool, new JsonObject
-        {
-            ["jobPostingId"] = postingId,
-            ["title"] = posting.Body?["title"]?.DeepClone(),
-            ["status"] = posting.Body?["status"]?.DeepClone(),
-            ["total"] = counts.Values.Sum(),
-            ["stages"] = stages,
-        });
+        var summary = PipelineSummary.Of(postingId, pipeline.PostingFacts(posting.Body!), pipeline.StageCounts(dashboard.Body!, postingId));
+        return writer.Data(tool, summary);
     }
 
     public Task<ToolOutput> ListApplicationsAsync(Guid postingId, ApplicationStage? stage, CancellationToken cancellationToken) =>
@@ -48,8 +29,8 @@ public sealed class PipelineReadService(ApiReader api, ToolOutputFactory results
             "list_applications",
             stage is null ? $"job-postings/{postingId}/applications" : $"job-postings/{postingId}/applications?stage={stage}",
             cancellationToken,
-            Projections.ApplicationLine.Apply);
+            body => projector.Project(body, Projection.ApplicationLine));
 
     public Task<ToolOutput> GetApplicationAsync(Guid id, CancellationToken cancellationToken) =>
-        api.GetAsync("get_application", $"applications/{id}", cancellationToken, Projections.ApplicationDetail.Apply);
+        api.GetAsync("get_application", $"applications/{id}", cancellationToken, body => projector.Project(body, Projection.ApplicationDetail));
 }

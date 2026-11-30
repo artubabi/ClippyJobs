@@ -1,7 +1,7 @@
 using ClippyJobs.McpServer.Api;
 using ClippyJobs.McpServer.Api.Security;
 using ClippyJobs.McpServer.Domain;
-using ClippyJobs.McpServer.Infrastructure;
+using ClippyJobs.McpServer.Infrastructure.Api;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;

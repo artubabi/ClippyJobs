@@ -35,6 +35,19 @@ public class ArchitectureTests
         Assert.DoesNotContain(references, r => r.StartsWith("ModelContextProtocol", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("System.Text.Json")]
+    [InlineData("System.Security.Cryptography")]
+    [InlineData("System.Net.Http")]
+    [InlineData("System.IO")]
+    public void Domain_sources_use_no_technical_namespace(string technical)
+    {
+        var sources = Directory.EnumerateFiles(Path.Combine(FindApiRoot(), "src", "ClippyJobs.McpServer.Domain"), "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+
+        Assert.DoesNotContain(sources, file => File.ReadAllText(file).Contains($"using {technical}", StringComparison.Ordinal));
+    }
+
     private static List<string> References(string project, IReadOnlyList<string> kinds)
     {
         var csproj = Path.Combine(FindApiRoot(), "src", project, $"{project}.csproj");

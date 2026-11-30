@@ -4,6 +4,8 @@ namespace ClippyJobs.McpServer.Application.Tests;
 
 public class ArchitectureTests
 {
+    private static readonly string[] LowerLayers = ["ClippyJobs.McpServer.Domain", "ClippyJobs.McpServer.Application"];
+
     [Fact]
     public void Application_project_references_only_its_domain()
     {
@@ -13,11 +15,21 @@ public class ArchitectureTests
     }
 
     [Fact]
-    public void Application_project_references_only_the_dependency_injection_and_options_abstractions_as_packages()
+    public void Application_project_references_only_the_options_abstractions_as_package()
     {
         var packages = References(["PackageReference", "FrameworkReference"]).Order(StringComparer.Ordinal);
 
-        Assert.Equal(["Microsoft.Extensions.DependencyInjection.Abstractions", "Microsoft.Extensions.Options"], packages);
+        Assert.Equal(["Microsoft.Extensions.Options"], packages);
+    }
+
+    [Fact]
+    public void Only_infrastructure_registers_services()
+    {
+        var sources = LowerLayers
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(FindApiRoot(), "src", project), "*.cs", SearchOption.AllDirectories))
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+
+        Assert.DoesNotContain(sources, file => File.ReadAllText(file).Contains("IServiceCollection", StringComparison.Ordinal));
     }
 
     private static List<string> References(IReadOnlyList<string> kinds)
