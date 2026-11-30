@@ -7,7 +7,7 @@ public class ArchitectureTests
     [Fact]
     public void Application_project_references_only_its_domain()
     {
-        var references = References("ProjectReference");
+        var references = References(["ProjectReference"]);
 
         Assert.Equal(["..\\ClippyJobs.McpServer.Domain\\ClippyJobs.McpServer.Domain.csproj"], references);
     }
@@ -15,12 +15,12 @@ public class ArchitectureTests
     [Fact]
     public void Application_project_references_only_the_dependency_injection_and_options_abstractions_as_packages()
     {
-        var packages = References("PackageReference", "FrameworkReference").Order(StringComparer.Ordinal);
+        var packages = References(["PackageReference", "FrameworkReference"]).Order(StringComparer.Ordinal);
 
         Assert.Equal(["Microsoft.Extensions.DependencyInjection.Abstractions", "Microsoft.Extensions.Options"], packages);
     }
 
-    private static List<string> References(params string[] kinds)
+    private static List<string> References(IReadOnlyList<string> kinds)
     {
         var csproj = Path.Combine(FindApiRoot(), "src", "ClippyJobs.McpServer.Application", "ClippyJobs.McpServer.Application.csproj");
 
