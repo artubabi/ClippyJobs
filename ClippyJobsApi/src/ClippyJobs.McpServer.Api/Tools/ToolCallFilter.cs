@@ -1,15 +1,16 @@
 using System.Diagnostics;
 using System.Text.Json;
+using ClippyJobs.McpServer.Application;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
-namespace ClippyJobs.McpServer.Tools;
+namespace ClippyJobs.McpServer.Api.Tools;
 
 /// <summary>
 /// Wraps every tool call: allows one tool call per HTTP request (the transport already rejects JSON-RPC batches, this is the second guard), turns an exception into a tool error and logs the tool name, the outcome
 /// and the duration (the correlation id comes from the log context). Arguments and results are never logged (arc42 8.6).
 /// </summary>
-public static class ToolCallFilter
+public sealed class ToolCallFilter
 {
     public const int MaxToolCallsPerRequest = 1;
 
@@ -19,8 +20,7 @@ public static class ToolCallFilter
         async (context, cancellationToken) =>
         {
             var services = context.Services!;
-            var logger = services.GetRequiredService<ILogger<ToolResults>>();
-            var results = services.GetRequiredService<ToolResults>();
+            var logger = services.GetRequiredService<ILogger<ToolCallFilter>>();
             var tool = (context.MatchedPrimitive as McpServerTool)?.ProtocolTool.Name ?? "unknown";
 
             var httpContext = services.GetRequiredService<IHttpContextAccessor>().HttpContext;
@@ -31,7 +31,7 @@ public static class ToolCallFilter
                 if (calls > MaxToolCallsPerRequest)
                 {
                     logger.LogWarning("MCP tool {Tool} refused: more than {MaxToolCalls} tool calls in one request", tool, MaxToolCallsPerRequest);
-                    return results.Error(tool, "limit.tool_calls_per_request", $"At most {MaxToolCallsPerRequest} tool calls are allowed in one request.");
+                    return ToolOutputFactory.Error(tool, "limit.tool_calls_per_request", $"At most {MaxToolCallsPerRequest} tool calls are allowed in one request.").ToResult();
                 }
             }
 
@@ -44,12 +44,12 @@ public static class ToolCallFilter
             catch (Exception exception) when (exception is ArgumentException or JsonException or FormatException)
             {
                 logger.LogWarning("MCP tool {Tool} received invalid arguments ({ExceptionType})", tool, exception.GetType().Name);
-                return results.Error(tool, "invalid_arguments", "The arguments do not match the input schema of the tool.");
+                return ToolOutputFactory.Error(tool, "invalid_arguments", "The arguments do not match the input schema of the tool.").ToResult();
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 logger.LogError("MCP tool {Tool} failed with {ExceptionType} after {ElapsedMs} ms", tool, exception.GetType().Name, stopwatch.ElapsedMilliseconds);
-                return results.Error(tool, "internal_error", "The MCP server failed to run the tool.");
+                return ToolOutputFactory.Error(tool, "internal_error", "The MCP server failed to run the tool.").ToResult();
             }
 
             logger.LogInformation("MCP tool {Tool} finished: {Status} in {ElapsedMs} ms", tool, StatusOf(result), stopwatch.ElapsedMilliseconds);

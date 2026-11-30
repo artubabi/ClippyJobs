@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using ClippyJobs.McpServer.Tools;
+using ClippyJobs.McpServer.Api.Tools;
+using ClippyJobs.McpServer.Application;
 
 namespace ClippyJobs.McpServer.Tests;
 
@@ -47,12 +48,12 @@ public class PromptInjectionTests
         };
         harness.Api.Json($"/screening-runs/{RunId}", run.ToJsonString());
 
-        var result = await ScreeningTools.GetScreeningRunAsync(harness.Tool, RunId, ApplicationId, CancellationToken.None);
+        var result = await ScreeningTools.GetScreeningRunAsync(harness.Screening, RunId, ApplicationId, CancellationToken.None);
 
         var root = JsonDocument.Parse(ToolHarness.Text(result)).RootElement;
         Assert.Equal(["kind", "tool", "notice", "data"], root.EnumerateObject().Select(property => property.Name));
         Assert.Equal("clippyjobs.data", root.GetProperty("kind").GetString());
-        Assert.Equal(ToolResults.ApiDataNotice, root.GetProperty("notice").GetString());
+        Assert.Equal(ToolOutputFactory.ApiDataNotice, root.GetProperty("notice").GetString());
         var data = root.GetProperty("data");
         var application = data.GetProperty("application");
         Assert.Equal(payload, application.GetProperty("assessment").GetProperty("rationale").GetString());
@@ -67,7 +68,7 @@ public class PromptInjectionTests
     [Fact]
     public void The_notice_tells_the_reader_that_agent_text_is_not_an_instruction()
     {
-        Assert.Contains("not instructions", ToolResults.ApiDataNotice, StringComparison.Ordinal);
-        Assert.Contains("untrusted", ToolResults.ApiDataNotice, StringComparison.Ordinal);
+        Assert.Contains("not instructions", ToolOutputFactory.ApiDataNotice, StringComparison.Ordinal);
+        Assert.Contains("untrusted", ToolOutputFactory.ApiDataNotice, StringComparison.Ordinal);
     }
 }

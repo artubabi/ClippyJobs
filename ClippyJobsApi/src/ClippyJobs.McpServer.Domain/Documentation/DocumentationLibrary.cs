@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace ClippyJobs.McpServer.Documentation;
+namespace ClippyJobs.McpServer.Domain.Documentation;
 
 public sealed record SearchHit(string Path, string Heading, string Anchor, string Snippet, int Score);
 
@@ -35,22 +35,6 @@ public sealed class DocumentationLibrary
     }
 
     public IReadOnlyList<string> Paths => [.. _documents.Keys.Order(StringComparer.Ordinal)];
-
-    public static DocumentationLibrary Load(string root)
-    {
-        if (!Directory.Exists(root))
-        {
-            throw new DirectoryNotFoundException($"The bundled documentation was not found at {root}.");
-        }
-
-        var documents = Directory.EnumerateFiles(root, "*.md", SearchOption.AllDirectories)
-            .Select(file => MarkdownDocument.Parse(Path.GetRelativePath(root, file).Replace('\\', '/'), File.ReadAllText(file)))
-            .ToList();
-
-        return documents.Count > 0
-            ? new DocumentationLibrary(documents)
-            : throw new InvalidOperationException($"No Markdown files were found in the bundled documentation at {root}.");
-    }
 
     public static IReadOnlyList<string> Terms(string query) =>
         [.. new string([.. query.ToLower(CultureInfo.InvariantCulture).Select(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-' ? c : ' ')])

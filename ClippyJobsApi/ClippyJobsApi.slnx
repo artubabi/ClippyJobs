@@ -8,6 +8,9 @@
     <Project Path="src/ClippyJobs.Common.Abstractions/ClippyJobs.Common.Abstractions.csproj" />
     <Project Path="src/ClippyJobs.Common/ClippyJobs.Common.csproj" />
     <Project Path="src/ClippyJobs.McpServer.Api/ClippyJobs.McpServer.Api.csproj" />
+    <Project Path="src/ClippyJobs.McpServer.Application/ClippyJobs.McpServer.Application.csproj" />
+    <Project Path="src/ClippyJobs.McpServer.Domain/ClippyJobs.McpServer.Domain.csproj" />
+    <Project Path="src/ClippyJobs.McpServer.Infrastructure/ClippyJobs.McpServer.Infrastructure.csproj" />
     <Project Path="src/ClippyJobs.SyntheticData/ClippyJobs.SyntheticData.csproj" />
     <Project Path="src/ClippyJobs.IdentityProvider.Api/ClippyJobs.IdentityProvider.Api.csproj" />
     <Project Path="src/ClippyJobs.IdentityProvider.Domain/ClippyJobs.IdentityProvider.Domain.csproj" />
@@ -22,6 +25,8 @@
     <Project Path="tests/ClippyJobs.IdentityProvider.Domain.Tests/ClippyJobs.IdentityProvider.Domain.Tests.csproj" />
     <Project Path="tests/ClippyJobs.IdentityProvider.Application.Tests/ClippyJobs.IdentityProvider.Application.Tests.csproj" />
     <Project Path="tests/ClippyJobs.IdentityProvider.Tests/ClippyJobs.IdentityProvider.Tests.csproj" />
+    <Project Path="tests/ClippyJobs.McpServer.Domain.Tests/ClippyJobs.McpServer.Domain.Tests.csproj" />
+    <Project Path="tests/ClippyJobs.McpServer.Application.Tests/ClippyJobs.McpServer.Application.Tests.csproj" />
     <Project Path="tests/ClippyJobs.McpServer.Tests/ClippyJobs.McpServer.Tests.csproj" />
     <Project Path="tests/ClippyJobs.SyntheticData.Tests/ClippyJobs.SyntheticData.Tests.csproj" />
     <Project Path="tests/ClippyJobs.TestSupport/ClippyJobs.TestSupport.csproj" />

@@ -88,13 +88,13 @@ There is no persistence, so there is no entity, repository or unit of work here.
 16. `docs/analysis/README.md`: the layout, the task table, the dependency graph, the parallel table and the baseline row *MCP server* (project names). Tasks 29 and 30 describe the state at their time and stay as they are.
 
 ## Acceptance Criteria
-- [ ] `ClippyJobs.McpServer.Domain`, `.Application`, `.Infrastructure` and `.Api` exist with the dependency direction of arc42 5.1. Domain has no package reference, Application references only the `Microsoft.Extensions` DI, options and logging abstractions, and neither references the MCP SDK, ASP.NET Core, Polly or `HttpClient` types.
-- [ ] No class outside Infrastructure creates or uses `HttpClient`, and `IRecruiterApi` offers `GET` only.
-- [ ] The tool classes contain no use-case logic: each calls one Application service and maps its `ToolOutput`.
-- [ ] No `McpServer` project references a `Core` or `IdentityProvider` project, and only the host references `ModelContextProtocol`.
-- [ ] Behaviour is unchanged: `tool-contract.json` and all existing integration and contract tests pass with unchanged expectations, results and error JSON are byte-identical for the same inputs, configuration keys and `.env` are the same, and `docker compose up --build` starts `mcp` healthy.
-- [ ] The conventions of [2.4](../../arc42/02-architecture-constraints.md#24-conventions) hold in the new code: primary constructors, no `params`, no restating comments, no `[LoggerMessage]`, `var`, nullable without defensive checks.
-- [ ] arc42 (2.4, 5.1, 5.7, 7.1, 8.4.7, 8.5.3) and `docs/analysis` match the code, and `grep -rn "ApiTool\|ToolResults"` finds no stale mention in the docs.
+- [x] `ClippyJobs.McpServer.Domain`, `.Application`, `.Infrastructure` and `.Api` exist with the dependency direction of arc42 5.1. Domain has no package reference, Application references only the `Microsoft.Extensions` DI, options and logging abstractions, and neither references the MCP SDK, ASP.NET Core, Polly or `HttpClient` types.
+- [x] No class outside Infrastructure uses `HttpClient` to call the API (the host's `HealthProbe` requests its own `/health`), and `IRecruiterApi` offers `GET` only.
+- [x] The tool classes contain no use-case logic: each calls one Application service and maps its `ToolOutput`.
+- [x] No `McpServer` project references a `Core` or `IdentityProvider` project, and only the host references `ModelContextProtocol`.
+- [x] Behaviour is unchanged: `tool-contract.json` and all existing integration and contract tests pass with unchanged expectations, results and error JSON are byte-identical for the same inputs, configuration keys and `.env` are the same, and `docker compose up --build` starts `mcp` healthy.
+- [x] The conventions of [2.4](../../arc42/02-architecture-constraints.md#24-conventions) hold in the new code: primary constructors, no `params`, no restating comments, no `[LoggerMessage]`, `var`, nullable without defensive checks.
+- [x] arc42 (2.4, 5.1, 5.7, 7.1, 8.4.7, 8.5.3) and `docs/analysis` match the code, and `grep -rn "ApiTool\|ToolResults"` finds no stale mention in the docs.
 
 ## Tests
 - Domain (test-first for anything new): `ServiceKey` (exact key, other case, shorter, longer, empty, null), `JsonShape` allow-lists and exclusions, forbidden fields at any depth, `MarkdownDocument` sections and anchors, `DocumentationLibrary` search scoring, caps and unique link-target lookup, `ErrorCodeSyntax`.

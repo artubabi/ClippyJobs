@@ -9,12 +9,12 @@
   <ItemGroup>
     <!-- Apache-2.0: the official C# MCP SDK -->
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
-    <!-- MIT -->
-    <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="10.0.0" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\ClippyJobs.McpServer.Application\ClippyJobs.McpServer.Application.csproj" />
+    <ProjectReference Include="..\ClippyJobs.McpServer.Infrastructure\ClippyJobs.McpServer.Infrastructure.csproj" />
     <ProjectReference Include="..\ClippyJobs.Common\ClippyJobs.Common.csproj" />
   </ItemGroup>
 

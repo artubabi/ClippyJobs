@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.IdentityModel.JsonWebTokens;
 
-namespace ClippyJobs.McpServer.Security;
+namespace ClippyJobs.McpServer.Api.Security;
 
 /// <summary>
 /// The rate-limit partition of a request: the <c>sub</c> of the bearer token, read without validating the token, for bucketing only.

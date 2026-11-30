@@ -1,0 +1,12 @@
+using ClippyJobs.McpServer.Application;
+using ModelContextProtocol.Protocol;
+
+namespace ClippyJobs.McpServer.Api.Tools;
+
+public static class ToolOutputMapper
+{
+    public static CallToolResult ToResult(this ToolOutput output) =>
+        new() { Content = [new TextContentBlock { Text = output.Text }], IsError = output.IsError ? true : null };
+
+    public static async Task<CallToolResult> ToResult(this Task<ToolOutput> output) => (await output).ToResult();
+}

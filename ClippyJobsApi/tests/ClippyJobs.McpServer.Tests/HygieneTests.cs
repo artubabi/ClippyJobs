@@ -1,7 +1,8 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using ClippyJobs.McpServer.Security;
+using ClippyJobs.McpServer.Api.Security;
+using ClippyJobs.McpServer.Domain;
 using Microsoft.Extensions.Options;
 using Serilog.Events;
 
@@ -10,31 +11,6 @@ namespace ClippyJobs.McpServer.Tests;
 /// <summary>The service key comparison, the token that never reaches logs or results, and the start-up checks.</summary>
 public class HygieneTests
 {
-    [Fact]
-    public void The_service_key_matches_only_the_exact_key()
-    {
-        var key = new ServiceKey("0123456789abcdef0123456789abcdef");
-
-        Assert.True(key.Matches("0123456789abcdef0123456789abcdef"));
-        Assert.False(key.Matches("0123456789abcdef0123456789abcdeF"));
-        Assert.False(key.Matches("0123456789abcdef0123456789abcde"));
-        Assert.False(key.Matches("0123456789abcdef0123456789abcdef0"));
-        Assert.False(key.Matches(string.Empty));
-        Assert.False(key.Matches(null));
-    }
-
-    [Fact]
-    public void The_service_key_is_compared_in_constant_time_on_hashes_of_equal_length()
-    {
-        var source = File.ReadAllText(SourcePath("Security", "ServiceKey.cs"));
-
-        Assert.Contains("CryptographicOperations.FixedTimeEquals", source, StringComparison.Ordinal);
-        Assert.Contains("SHA256.HashData", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("==", source.Replace("=>", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
-        Assert.DoesNotContain(".Equals(", source, StringComparison.Ordinal);
-        Assert.Equal(SHA256.HashSizeInBytes, SHA256.HashData(Encoding.UTF8.GetBytes("short")).Length);
-    }
-
     [Fact]
     public async Task A_sentinel_token_never_appears_in_logs_or_tool_results()
     {

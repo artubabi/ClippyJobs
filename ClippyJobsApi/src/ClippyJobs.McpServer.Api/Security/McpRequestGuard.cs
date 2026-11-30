@@ -1,7 +1,8 @@
+using ClippyJobs.McpServer.Domain;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 
-namespace ClippyJobs.McpServer.Security;
+namespace ClippyJobs.McpServer.Api.Security;
 
 /// <summary>
 /// In front of the MCP endpoint: a request needs the service key (<c>X-Service-Key</c>) and a bearer token, otherwise it is <c>401</c>.

@@ -1,6 +1,6 @@
 using ClippyJobs.Common;
-using ClippyJobs.McpServer;
-using ClippyJobs.McpServer.Security;
+using ClippyJobs.McpServer.Api;
+using ClippyJobs.McpServer.Api.Security;
 
 if (args is [HealthProbe.Command])
 {

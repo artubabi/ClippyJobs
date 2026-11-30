@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace ClippyJobs.McpServer.Tools;
+namespace ClippyJobs.McpServer.Domain;
 
 /// <summary>
 /// An allow-list projection of a JSON object: only the listed fields are copied (a field with a nested shape is projected in turn, also inside

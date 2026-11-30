@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace ClippyJobs.McpServer.Documentation;
+namespace ClippyJobs.McpServer.Domain.Documentation;
 
 /// <summary>A heading and the lines up to the next heading of any level (<see cref="OwnEnd"/>) or of the same or a higher level (<see cref="End"/>).</summary>
 public sealed record MarkdownSection(string Heading, int Level, string Anchor, int Start, int OwnEnd, int End);

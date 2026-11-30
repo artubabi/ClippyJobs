@@ -1,4 +1,4 @@
-namespace ClippyJobs.McpServer.Api;
+namespace ClippyJobs.McpServer.Infrastructure;
 
 /// <summary>The MCP server is read-only by construction: whatever code builds a request, only <c>GET</c> reaches the API (arc42 5.7).</summary>
 public sealed class ReadOnlyGuardHandler : DelegatingHandler

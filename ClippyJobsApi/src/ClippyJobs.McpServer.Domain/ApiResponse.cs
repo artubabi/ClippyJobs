@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 
-namespace ClippyJobs.McpServer.Api;
+namespace ClippyJobs.McpServer.Domain;
 
 public enum ApiOutcome
 {

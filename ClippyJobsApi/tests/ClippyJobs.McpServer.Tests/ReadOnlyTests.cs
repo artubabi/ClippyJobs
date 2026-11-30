@@ -1,5 +1,6 @@
 using System.Reflection;
-using ClippyJobs.McpServer.Api;
+using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ClippyJobs.McpServer.Tests;
@@ -22,7 +23,7 @@ public class ReadOnlyTests : IClassFixture<McpServerFactory>
     public async Task Any_method_but_get_is_refused_before_it_reaches_the_api(string method)
     {
         using var scope = _factory.Services.CreateScope();
-        var client = scope.ServiceProvider.GetRequiredService<IHttpClientFactory>().CreateClient(typeof(ClippyJobsApiClient).Name);
+        var client = scope.ServiceProvider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IRecruiterApi));
         var before = _factory.Api.Requests.Count;
 
         using var request = new HttpRequestMessage(new HttpMethod(method), "job-postings");
@@ -36,7 +37,7 @@ public class ReadOnlyTests : IClassFixture<McpServerFactory>
     public async Task Get_passes_the_guard()
     {
         using var scope = _factory.Services.CreateScope();
-        var client = scope.ServiceProvider.GetRequiredService<IHttpClientFactory>().CreateClient(typeof(ClippyJobsApiClient).Name);
+        var client = scope.ServiceProvider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IRecruiterApi));
         _factory.Api.Json("/read-only-probe", "[]");
 
         using var response = await client.GetAsync(new Uri("read-only-probe", UriKind.Relative), CancellationToken.None);
@@ -48,6 +49,14 @@ public class ReadOnlyTests : IClassFixture<McpServerFactory>
     public void The_api_client_offers_get_only()
     {
         var methods = typeof(ClippyJobsApiClient).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Select(method => method.Name);
+
+        Assert.Equal(["GetAsync"], methods);
+    }
+
+    [Fact]
+    public void The_api_port_offers_get_only()
+    {
+        var methods = typeof(IRecruiterApi).GetMethods().Select(method => method.Name);
 
         Assert.Equal(["GetAsync"], methods);
     }

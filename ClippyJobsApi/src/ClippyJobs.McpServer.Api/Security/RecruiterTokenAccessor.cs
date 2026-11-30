@@ -1,12 +1,13 @@
+using ClippyJobs.McpServer.Domain;
 using Microsoft.AspNetCore.Http;
 
-namespace ClippyJobs.McpServer.Security;
+namespace ClippyJobs.McpServer.Api.Security;
 
 /// <summary>
 /// The recruiter's bearer token of the current MCP request, kept in <see cref="HttpContext.Items"/> so it lives exactly as long as the request.
 /// It is forwarded to the API and never logged, never part of a tool result and never returned (arc42 8.3).
 /// </summary>
-public sealed class RecruiterTokenAccessor(IHttpContextAccessor httpContextAccessor)
+public sealed class RecruiterTokenAccessor(IHttpContextAccessor httpContextAccessor) : IRecruiterTokenSource
 {
     private const string ItemKey = "ClippyJobs.McpServer.RecruiterToken";
 

@@ -1,4 +1,4 @@
-namespace ClippyJobs.McpServer;
+namespace ClippyJobs.McpServer.Api;
 
 /// <summary><c>healthcheck</c> command for the compose health check: the runtime image has no curl, so the server asks itself for <c>GET /health</c>.</summary>
 public static class HealthProbe

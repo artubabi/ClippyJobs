@@ -1,4 +1,4 @@
-namespace ClippyJobs.McpServer.Tools;
+namespace ClippyJobs.McpServer.Domain;
 
 /// <summary>
 /// The allow-lists of the tools that read applications and screening runs, the DTOs that come closest to CV content.

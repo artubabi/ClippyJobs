@@ -1,0 +1,15 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace ClippyJobs.McpServer.Infrastructure;
+
+/// <summary>The API client's part of the <c>Mcp</c> configuration section (arc42 7.2).</summary>
+public sealed class ApiClientSettings
+{
+    public const string SectionName = "Mcp";
+
+    [Required]
+    public Uri ApiBaseUrl { get; set; } = new("http://api:8080/");
+
+    [Range(1024, 16 * 1024 * 1024)]
+    public int MaxApiResponseBytes { get; set; } = 1024 * 1024;
+}

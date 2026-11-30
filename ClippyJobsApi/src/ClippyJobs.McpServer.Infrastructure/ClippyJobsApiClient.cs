@@ -2,23 +2,24 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ClippyJobs.Common.Correlation;
-using ClippyJobs.McpServer.Security;
+using ClippyJobs.McpServer.Domain;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
 
-namespace ClippyJobs.McpServer.Api;
+namespace ClippyJobs.McpServer.Infrastructure;
 
 /// <summary>
 /// Typed client of the ClippyJobs API. It has <see cref="GetAsync"/> only, sends the recruiter's token and the correlation id
-/// and reads at most <see cref="McpServerSettings.MaxApiResponseBytes"/> of an answer (arc42 5.7).
+/// and reads at most <see cref="ApiClientSettings.MaxApiResponseBytes"/> of an answer (arc42 5.7).
 /// </summary>
 public sealed class ClippyJobsApiClient(
     HttpClient httpClient,
-    RecruiterTokenAccessor token,
+    IRecruiterTokenSource token,
     ICorrelationIdAccessor correlation,
-    IOptions<McpServerSettings> settings,
-    ILogger<ClippyJobsApiClient> logger)
+    IOptions<ApiClientSettings> settings,
+    ILogger<ClippyJobsApiClient> logger) : IRecruiterApi
 {
     private const string CorrelationHeader = "X-Correlation-Id";
     private const int MaxErrorBodyBytes = 16 * 1024;

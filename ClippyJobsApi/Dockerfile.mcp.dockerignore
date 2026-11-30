@@ -4,7 +4,11 @@
 !ClippyJobsApi/Directory.Build.props
 !ClippyJobsApi/.editorconfig
 !ClippyJobsApi/src/ClippyJobs.McpServer.Api/
+!ClippyJobsApi/src/ClippyJobs.McpServer.Application/
+!ClippyJobsApi/src/ClippyJobs.McpServer.Domain/
+!ClippyJobsApi/src/ClippyJobs.McpServer.Infrastructure/
 !ClippyJobsApi/src/ClippyJobs.Common/
+!ClippyJobsApi/src/ClippyJobs.Common.Abstractions/
 !README.md
 !docs/demo.md
 !docs/arc42/

@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace ClippyJobs.McpServer.Security;
+namespace ClippyJobs.McpServer.Domain;
 
 /// <summary>The shared service key of the MCP clients. The comparison takes the same time for every candidate of the same length and hashes both sides first, so neither content nor length leaks through timing.</summary>
 public sealed class ServiceKey(string expected)
