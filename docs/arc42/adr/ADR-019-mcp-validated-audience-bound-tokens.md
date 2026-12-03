@@ -1,0 +1,78 @@
+# ADR-019: The MCP Server Validates Audience-bound Tokens and Exchanges Them for the API
+
+[← Back to architecture decisions](../09-architecture-decisions.md)
+
+**Status:** Proposed (analysis only, nothing is implemented: [task 33](../../analysis/tasks/33-mcp-token-validation-and-exchange.md))
+
+## Context
+[ADR-017](ADR-017-read-only-mcp-server.md) forwards the recruiter's token unchanged to the API and a shared service key identifies the MCP client ([8.3](../08-crosscutting-concepts.md#83-authentication-and-authorisation)). That is simple and the API stays the only place that decides what a recruiter may read. Looking at it for a production setting, it has five weaknesses:
+
+1. **The token is not validated by the MCP server.** A forged or expired token is only rejected after it has used a slot of the rate limit and an API call. `RecruiterPartition` takes `sub` from an unverified token, so a holder of the service key can pick or spread over any number of buckets. The `McpTotal` ceiling exists only to limit that.
+2. **The token is a full API token.** It has `aud=clippyjobs-api` and the `Recruiter` role, so it also works on the decision endpoints (reject, shortlist). In the assistant flow it travels from the SPA through the API and the agent into the environment of the Claude Code CLI, and it is valid for up to 60 minutes. A leak anywhere on that path allows writes, although the MCP server itself has no write path.
+3. **Token passthrough.** The MCP authorisation specification forbids a server from passing on a token that was not issued for it, because a token for one audience then works for another.
+4. **No scope and no delegation marker.** The API cannot tell a recruiter's own request from one made through the MCP server or the assistant, so it cannot refuse writes for the second kind and the audit trail cannot show it.
+5. **One static service key for every client.** It cannot be rotated or revoked per client and says nothing about who is calling.
+
+The identity provider ([5.4](../05-building-block-view.md#54-level-2--clippyjobsidentityprovider)) is domain-agnostic: it knows users, clients and roles, and issues RS256 JWTs through `POST /connect/token` with the `password` and `client_credentials` grants. It has no scopes, no per-client audience and no authorization endpoint today. Token storage is disabled, so a token cannot be revoked; only its lifetime ends it.
+
+## Decision
+Keep forwarding the **recruiter's identity** (the person stays in the logs and the audit trail, the API still decides), but stop forwarding the **recruiter's API token**. Two token exchanges (OAuth 2.0 Token Exchange, RFC 8693) give every hop a token for exactly that hop, in two independent stages:
+
+- **Stage 1: the MCP server validates the token it receives.** `AddJwtBearer` against the IdP like the API (issuer, signature, lifetime, role). Garbage and forged tokens get `401` before any rate-limit slot or API call, and the rate-limit bucket is keyed on the verified `sub`. The token is still forwarded unchanged. Needs no change in the IdP or the API.
+- **Stage 2: audience, scope and exchange.**
+  - The IdP issues tokens with an audience and a scope per use: `aud=clippyjobs-mcp` with `mcp:read` for the MCP server, and still `aud=clippyjobs-api` for the API. The names come from configuration, so the IdP stays domain-agnostic.
+  - The IdP enables the token exchange grant. Only clients that have the permission may use it, each may ask only for the audiences and scopes configured for it, and the new token never has more roles or scopes than the subject token and is shorter-lived. The exchanged token keeps `sub` and the roles and adds an `act` claim with the client that exchanged it.
+  - **The API exchanges for the MCP audience.** After the `Recruiter` policy has validated the recruiter's token in the assistant endpoint, the API exchanges it for a `clippyjobs-mcp` token (short-lived, `mcp:read`) and passes that to the agent. The agent and the CLI never hold a token that works on the API.
+  - **The MCP server exchanges for the API audience.** It accepts only `aud=clippyjobs-mcp` tokens with `mcp:read`, exchanges the token for a very short-lived `clippyjobs-api` token with the `act` claim, and calls the API with that. The result is cached in memory per subject token until shortly before it expires, so a tool call does not cost an IdP round trip each time.
+  - **The API refuses writes for delegated tokens.** A token with an `act` claim is accepted on `GET` and `HEAD` only (an authorisation requirement next to the `Recruiter` policy). This is a third barrier after the MCP server's `GET`-only client and its read-only tools.
+- **The service key stays** for internal clients in both stages. Per-client credentials or mutual TLS for the agent, and OAuth discovery for external clients, are separate decisions (below).
+
+```mermaid
+sequenceDiagram
+    participant SPA
+    participant API as API
+    participant IdP
+    participant Agent as Agent + CLI
+    participant MCP as MCP server
+
+    SPA->>API: POST /api/assistant/chat (recruiter token, aud=api)
+    API->>IdP: token exchange (subject = recruiter token, audience = mcp)
+    IdP-->>API: token aud=mcp, scope mcp:read, act=api, short-lived
+    API->>Agent: POST /assistant (that token, service key)
+    Agent->>MCP: tool call (token aud=mcp, service key)
+    MCP->>MCP: validate token (issuer, signature, exp, aud, scope)
+    MCP->>IdP: token exchange (subject = mcp token, audience = api), cached
+    IdP-->>MCP: token aud=api, act=mcp, 1 to 2 minutes
+    MCP->>API: GET (token aud=api, act=mcp)
+    API->>API: Recruiter policy, GET only for tokens with act
+```
+
+### Rejected options
+- **Keep forwarding as it is.** Cheapest, but leaves weaknesses 1 to 4. Stage 1 alone removes weakness 1 at almost no cost, so staying here is no longer worth it.
+- **A service account with the client credentials grant.** Already rejected in ADR-017 and rejected again: the API would see only the service, so the audit trail and logs lose the person, and the per-recruiter rules would have to be rebuilt in the MCP server. A bug or a prompt-injected tool call then runs with the service's rights instead of the recruiter's (confused deputy). It also needs the same IdP work (a client, a role, a policy) as token exchange, without the benefit.
+- **The MCP server issues its own tokens.** It would become a second authorisation server with its own keys and lifecycle, for no gain over the IdP.
+- **Only an audience for the MCP server, with the MCP server passing that token on to the API.** That is the passthrough the specification forbids; the API would have to accept the MCP audience and the separation would be lost.
+
+## Assumptions
+These come from the analysis; the first three are not yet checked against a running system and are the first things the spike of the task verifies.
+- **A1.** OpenIddict 7.9.0 (the version in use) supports the token exchange grant: the grant type and the `AllowTokenExchangeFlow` option are present in the assemblies. Its behaviour is not verified: how `subject_token` is validated while token storage is disabled, how an `actor` or `act` claim is produced, and how audience and scope are restricted per client. If the `act` claim cannot be produced, the API can recognise a delegated token by a dedicated scope instead.
+- **A2.** An extra IdP call on the first tool call of each token is acceptable. The cache covers the rest.
+- **A3.** The MCP server can reach the IdP (discovery and JWKS in stage 1, the token endpoint in stage 2) on the compose networks.
+- **A4.** The assistant flow is the only client that matters for stages 1 and 2: it always has a recruiter. Unattended clients (no recruiter) are not served and would need an explicit second mode (a service client with a narrow read-only role), which is not part of this decision.
+- **A5.** Token lifetimes: the `mcp` token as long as one assistant answer may take ([8.4.8](../08-crosscutting-concepts.md#848-ai-assistant)), proposed 10 minutes; the exchanged `api` token 2 minutes. Both configurable, and an end of life is the only revocation, as today.
+- **A6.** The MCP server stays stateless and read-only, and the service key stays on the `backend` network only ([8.4.7](../08-crosscutting-concepts.md#847-mcp-server)).
+
+## Later, as separate decisions
+- **OAuth discovery for external MCP clients** (for example a desktop AI client outside the compose network): the MCP server as an OAuth resource server with protected resource metadata (RFC 9728) and a `WWW-Authenticate` challenge, audience binding through resource indicators (RFC 8707), and an authorization endpoint with PKCE and a sign-in page in the IdP, which does not exist yet. The MCP authorisation specification is still moving (client registration in particular), so it is checked again when this is taken up. 8.4.7 says today that this is not part of the design.
+- **Per-client identity for internal clients:** replace the shared service key of the agent by its own client credentials or mutual TLS, with rotation.
+
+## Consequences
+- (+) A token that leaks from the agent, the CLI or the MCP server is worth much less: it is read-only, audience-bound and short-lived, and the API refuses writes for it.
+- (+) The audit trail and the logs still show the recruiter, and now also the delegating client.
+- (+) Forged tokens cost nothing but a `401`, and the rate-limit key can no longer be chosen by the caller.
+- (+) Stage 1 is useful on its own and can be merged first.
+- (−) The IdP gets a new grant, scopes, audiences and client permissions, so it is no longer only a password and client-credentials server. It stays domain-agnostic.
+- (−) The API and the MCP server become IdP clients with their own secrets ([7.2](../07-deployment-view.md#72-configuration-and-secrets)).
+- (−) More moving parts per tool call (cache, exchange, expiry), and more time-based failure modes to test.
+- (−) Without token storage there is still no revocation, so a stolen token works until it expires.
+- (−) Clients that send the recruiter's panel token to the MCP server directly stop working after stage 2; they need a token with the MCP audience (for example `POST /connect/token` with the `password` grant and the MCP resource).
