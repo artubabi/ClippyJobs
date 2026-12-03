@@ -1,5 +1,5 @@
 using System.Reflection;
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Api;
 using ClippyJobs.McpServer.Infrastructure.Api;
 using Microsoft.Extensions.DependencyInjection;
 

@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Tools;
 
 namespace ClippyJobs.McpServer.Tests;
 

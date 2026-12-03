@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Tools;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

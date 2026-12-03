@@ -1,4 +1,4 @@
-namespace ClippyJobs.McpServer.Domain;
+namespace ClippyJobs.McpServer.Domain.Pipeline;
 
 public sealed record PostingFacts(string? Title, string? Status);
 

@@ -1,4 +1,6 @@
 using System.Net;
+using ClippyJobs.McpServer.Domain.Api;
+using ClippyJobs.McpServer.Domain.Tools;
 
 namespace ClippyJobs.McpServer.Domain.Tests;
 

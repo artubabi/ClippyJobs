@@ -1,4 +1,4 @@
-namespace ClippyJobs.McpServer.Domain;
+namespace ClippyJobs.McpServer.Domain.Fairness;
 
 /// <summary>The page of counterfactual pairs a client asks for: at most <see cref="MaxCount"/>, from a position that is never negative.</summary>
 public sealed record PairPage(int From, int Count)

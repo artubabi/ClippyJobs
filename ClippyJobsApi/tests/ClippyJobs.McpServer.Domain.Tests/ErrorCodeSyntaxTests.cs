@@ -1,3 +1,5 @@
+using ClippyJobs.McpServer.Domain.Documentation;
+
 namespace ClippyJobs.McpServer.Domain.Tests;
 
 public class ErrorCodeSyntaxTests

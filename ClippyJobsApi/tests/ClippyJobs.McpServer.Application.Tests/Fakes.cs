@@ -1,6 +1,9 @@
 using System.Net;
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Api;
 using ClippyJobs.McpServer.Domain.Documentation;
+using ClippyJobs.McpServer.Domain.Fairness;
+using ClippyJobs.McpServer.Domain.Pipeline;
+using ClippyJobs.McpServer.Domain.Tools;
 
 namespace ClippyJobs.McpServer.Application.Tests;
 

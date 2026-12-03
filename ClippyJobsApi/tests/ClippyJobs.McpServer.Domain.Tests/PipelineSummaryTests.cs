@@ -1,3 +1,5 @@
+using ClippyJobs.McpServer.Domain.Pipeline;
+
 namespace ClippyJobs.McpServer.Domain.Tests;
 
 public class PipelineSummaryTests

@@ -1,5 +1,5 @@
-using ClippyJobs.McpServer.Domain;
 using ClippyJobs.McpServer.Domain.Documentation;
+using ClippyJobs.McpServer.Domain.Tools;
 using Microsoft.Extensions.Options;
 
 namespace ClippyJobs.McpServer.Application;

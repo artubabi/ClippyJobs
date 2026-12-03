@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace ClippyJobs.McpServer.Domain;
+namespace ClippyJobs.McpServer.Domain.Api;
 
 public enum ApiOutcome
 {

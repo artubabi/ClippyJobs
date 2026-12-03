@@ -1,4 +1,4 @@
-namespace ClippyJobs.McpServer.Domain;
+namespace ClippyJobs.McpServer.Domain.Documentation;
 
 /// <summary>How many characters of a document one result may carry. JSON escaping makes the result longer than the text, so a text that does not fit is cut shorter, down to a floor.</summary>
 public sealed record ExcerptBudget(int Characters)

@@ -1,4 +1,6 @@
-namespace ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Api;
+using ClippyJobs.McpServer.Domain.Fairness;
+namespace ClippyJobs.McpServer.Domain.Tools;
 
 public enum Projection
 {

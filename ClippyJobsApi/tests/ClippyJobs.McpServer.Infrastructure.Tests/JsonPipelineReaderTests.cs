@@ -1,4 +1,5 @@
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Api;
+using ClippyJobs.McpServer.Domain.Pipeline;
 using ClippyJobs.McpServer.Infrastructure.Json;
 
 namespace ClippyJobs.McpServer.Infrastructure.Tests;

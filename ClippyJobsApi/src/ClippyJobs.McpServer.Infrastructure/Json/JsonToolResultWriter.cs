@@ -3,7 +3,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Unicode;
 using ClippyJobs.McpServer.Application;
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Api;
+using ClippyJobs.McpServer.Domain.Tools;
 using Microsoft.Extensions.Options;
 
 namespace ClippyJobs.McpServer.Infrastructure.Json;

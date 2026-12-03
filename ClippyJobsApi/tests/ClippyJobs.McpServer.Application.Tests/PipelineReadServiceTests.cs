@@ -1,5 +1,5 @@
 using System.Net;
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Pipeline;
 
 namespace ClippyJobs.McpServer.Application.Tests;
 

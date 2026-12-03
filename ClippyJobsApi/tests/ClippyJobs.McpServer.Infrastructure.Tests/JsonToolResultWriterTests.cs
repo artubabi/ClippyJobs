@@ -1,6 +1,8 @@
 using System.Text.Json;
 using ClippyJobs.McpServer.Application;
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Api;
+using ClippyJobs.McpServer.Domain.Pipeline;
+using ClippyJobs.McpServer.Domain.Tools;
 using ClippyJobs.McpServer.Infrastructure.Json;
 using Microsoft.Extensions.Options;
 

@@ -1,4 +1,4 @@
-namespace ClippyJobs.McpServer.Domain;
+namespace ClippyJobs.McpServer.Domain.Tools;
 
 public static class ToolNotices
 {

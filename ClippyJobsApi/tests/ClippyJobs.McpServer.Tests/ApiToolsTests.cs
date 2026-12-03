@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Fairness;
+using ClippyJobs.McpServer.Domain.Pipeline;
+using ClippyJobs.McpServer.Domain.Tools;
 
 namespace ClippyJobs.McpServer.Tests;
 

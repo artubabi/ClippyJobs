@@ -1,6 +1,6 @@
 using System.Text.Json;
+using ClippyJobs.McpServer.Domain.Pipeline;
 using ClippyJobs.McpServer.Infrastructure.Tools.Fluent;
-using ClippyJobs.McpServer.Domain;
 
 namespace ClippyJobs.McpServer.Tests;
 

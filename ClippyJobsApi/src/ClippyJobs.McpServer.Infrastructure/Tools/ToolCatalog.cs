@@ -1,6 +1,7 @@
+using ClippyJobs.McpServer.Domain.Fairness;
+using ClippyJobs.McpServer.Domain.Pipeline;
 using ClippyJobs.McpServer.Infrastructure.Tools.Fluent;
 using ClippyJobs.McpServer.Application;
-using ClippyJobs.McpServer.Domain;
 using ClippyJobs.McpServer.Domain.Documentation;
 using ModelContextProtocol.Server;
 

@@ -1,6 +1,7 @@
 using System.Net;
+using ClippyJobs.McpServer.Domain.Api;
 
-namespace ClippyJobs.McpServer.Domain;
+namespace ClippyJobs.McpServer.Domain.Tools;
 
 public sealed record ToolError(string Code, string Message, int? Status = null)
 {

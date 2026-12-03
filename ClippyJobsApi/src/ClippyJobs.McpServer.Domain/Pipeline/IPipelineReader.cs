@@ -1,4 +1,6 @@
-namespace ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Api;
+
+namespace ClippyJobs.McpServer.Domain.Pipeline;
 
 public interface IPipelineReader
 {

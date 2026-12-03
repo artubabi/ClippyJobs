@@ -1,4 +1,4 @@
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Fairness;
 
 namespace ClippyJobs.McpServer.Application.Tests;
 

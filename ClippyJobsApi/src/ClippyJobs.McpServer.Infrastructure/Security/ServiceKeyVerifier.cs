@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Security;
 using Microsoft.Extensions.Options;
 
 namespace ClippyJobs.McpServer.Infrastructure.Security;

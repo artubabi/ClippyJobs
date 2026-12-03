@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using ClippyJobs.McpServer.Domain;
 using ClippyJobs.McpServer.Domain.Documentation;
 
 namespace ClippyJobs.McpServer.Infrastructure.Documentation;

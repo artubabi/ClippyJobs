@@ -1,8 +1,8 @@
 using System.Text.Json;
 using ClippyJobs.Common.Correlation;
 using ClippyJobs.McpServer.Application;
-using ClippyJobs.McpServer.Domain;
 using ClippyJobs.McpServer.Domain.Documentation;
+using ClippyJobs.McpServer.Domain.Tools;
 using ClippyJobs.McpServer.Infrastructure.Api;
 using ClippyJobs.McpServer.Infrastructure.Json;
 using ClippyJobs.McpServer.Infrastructure.Security;

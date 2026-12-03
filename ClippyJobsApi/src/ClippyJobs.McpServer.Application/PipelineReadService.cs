@@ -1,4 +1,5 @@
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Pipeline;
+using ClippyJobs.McpServer.Domain.Tools;
 
 namespace ClippyJobs.McpServer.Application;
 

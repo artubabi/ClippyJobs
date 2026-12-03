@@ -1,4 +1,6 @@
-namespace ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Api;
+
+namespace ClippyJobs.McpServer.Domain.Tools;
 
 /// <summary>Builds the text of a tool result: compact JSON in a wrapper that marks the content as data (arc42 5.7). A result over the limit is refused, not cut.</summary>
 public interface IToolResultWriter

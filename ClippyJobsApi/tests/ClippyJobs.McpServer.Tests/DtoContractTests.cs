@@ -9,7 +9,7 @@ using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Fairness;
 using ClippyJobs.McpServer.Infrastructure.Json;
 
 namespace ClippyJobs.McpServer.Tests;

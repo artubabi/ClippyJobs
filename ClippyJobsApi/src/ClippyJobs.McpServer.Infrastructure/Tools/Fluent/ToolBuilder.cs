@@ -1,4 +1,4 @@
-using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Domain.Tools;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Server;
 

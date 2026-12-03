@@ -1,3 +1,5 @@
+using ClippyJobs.McpServer.Domain.Fairness;
+
 namespace ClippyJobs.McpServer.Domain.Tests;
 
 public class PairPageTests
