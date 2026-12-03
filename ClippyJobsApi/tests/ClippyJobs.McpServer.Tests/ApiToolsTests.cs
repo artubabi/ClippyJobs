@@ -1,7 +1,8 @@
 using System.Net;
 using System.Text.Json;
-using ClippyJobs.McpServer.Tools;
-using ModelContextProtocol.Protocol;
+using ClippyJobs.McpServer.Domain.Fairness;
+using ClippyJobs.McpServer.Domain.Pipeline;
+using ClippyJobs.McpServer.Domain.Tools;
 
 namespace ClippyJobs.McpServer.Tests;
 
@@ -10,23 +11,23 @@ public class ApiToolsTests
 {
     private static readonly Guid Id = Guid.Parse("11111111-2222-3333-4444-555555555555");
 
-    public sealed record ToolCase(string Tool, string Path, Func<ApiTool, Task<CallToolResult>> Invoke)
+    public sealed record ToolCase(string Tool, string Path, Func<ToolHarness, Task<ToolOutput>> Invoke)
     {
         public override string ToString() => Tool;
     }
 
     public static TheoryData<ToolCase> Cases() =>
     [
-        new("list_postings", "/job-postings", api => PostingTools.ListPostingsAsync(api, CancellationToken.None)),
-        new("get_posting", $"/job-postings/{Id}", api => PostingTools.GetPostingAsync(api, Id, CancellationToken.None)),
-        new("list_applications", $"/job-postings/{Id}/applications", api => PipelineTools.ListApplicationsAsync(api, Id, null, CancellationToken.None)),
-        new("get_application", $"/applications/{Id}", api => PipelineTools.GetApplicationAsync(api, Id, CancellationToken.None)),
-        new("list_screening_runs", "/screening-runs", api => ScreeningTools.ListScreeningRunsAsync(api, null, CancellationToken.None)),
-        new("get_screening_run", $"/screening-runs/{Id}", api => ScreeningTools.GetScreeningRunAsync(api, Id, null, CancellationToken.None)),
-        new("get_budget_status", "/dashboard", api => ScreeningTools.GetBudgetStatusAsync(api, CancellationToken.None)),
-        new("get_agent_status", "/agent-status", api => ScreeningTools.GetAgentStatusAsync(api, CancellationToken.None)),
-        new("list_fairness_audits", "/fairness-audits", api => FairnessTools.ListFairnessAuditsAsync(api, CancellationToken.None)),
-        new("get_fairness_audit", $"/fairness-audits/{Id}", api => FairnessTools.GetFairnessAuditAsync(api, Id, 0, 0, CancellationToken.None)),
+        new("list_postings", "/job-postings", api => api.Postings.ListAsync(CancellationToken.None)),
+        new("get_posting", $"/job-postings/{Id}", api => api.Postings.GetAsync(Id, CancellationToken.None)),
+        new("list_applications", $"/job-postings/{Id}/applications", api => api.Pipeline.ListApplicationsAsync(Id, null, CancellationToken.None)),
+        new("get_application", $"/applications/{Id}", api => api.Pipeline.GetApplicationAsync(Id, CancellationToken.None)),
+        new("list_screening_runs", "/screening-runs", api => api.Screening.ListRunsAsync(null, CancellationToken.None)),
+        new("get_screening_run", $"/screening-runs/{Id}", api => api.Screening.GetRunAsync(Id, null, CancellationToken.None)),
+        new("get_budget_status", "/dashboard", api => api.Screening.GetBudgetStatusAsync(CancellationToken.None)),
+        new("get_agent_status", "/agent-status", api => api.Screening.GetAgentStatusAsync(CancellationToken.None)),
+        new("list_fairness_audits", "/fairness-audits", api => api.Fairness.ListAuditsAsync(CancellationToken.None)),
+        new("get_fairness_audit", $"/fairness-audits/{Id}", api => api.Fairness.GetAuditAsync(Id, PairPage.Of(0, 0), CancellationToken.None)),
     ];
 
     [Theory]
@@ -36,7 +37,7 @@ public class ApiToolsTests
         var harness = new ToolHarness();
         harness.Api.Json(tool.Path, """{"budget":{"spentUsd":1.5},"value":"x"}""");
 
-        var result = await tool.Invoke(harness.Tool);
+        var result = await tool.Invoke(harness);
 
         var data = ToolHarness.Data(result);
         Assert.NotEqual(JsonValueKind.Undefined, data.ValueKind);
@@ -55,7 +56,7 @@ public class ApiToolsTests
         var harness = new ToolHarness();
         harness.Api.Json(tool.Path, """{"code":"job_posting.not_found","correlationId":"abc","detail":"internal detail"}""", HttpStatusCode.NotFound);
 
-        var error = ToolHarness.Error(await tool.Invoke(harness.Tool));
+        var error = ToolHarness.Error(await tool.Invoke(harness));
 
         Assert.Equal("job_posting.not_found", error.GetProperty("code").GetString());
         Assert.Equal(404, error.GetProperty("status").GetInt32());
@@ -69,7 +70,7 @@ public class ApiToolsTests
         var harness = new ToolHarness();
         harness.Api.Json(tool.Path, """{"code":"auth.forbidden"}""", HttpStatusCode.Forbidden);
 
-        var error = ToolHarness.Error(await tool.Invoke(harness.Tool));
+        var error = ToolHarness.Error(await tool.Invoke(harness));
 
         Assert.Equal("auth.forbidden", error.GetProperty("code").GetString());
         Assert.Equal(403, error.GetProperty("status").GetInt32());
@@ -84,7 +85,7 @@ public class ApiToolsTests
         var harness = new ToolHarness();
         harness.Api.Json(tool.Path, """{"code":"unexpected_error","detail":"stack trace"}""", HttpStatusCode.InternalServerError);
 
-        var error = ToolHarness.Error(await tool.Invoke(harness.Tool));
+        var error = ToolHarness.Error(await tool.Invoke(harness));
 
         Assert.Equal("upstream_error", error.GetProperty("code").GetString());
         Assert.Equal(500, error.GetProperty("status").GetInt32());
@@ -98,7 +99,7 @@ public class ApiToolsTests
         var harness = new ToolHarness();
         harness.Api.Failure = new HttpRequestException("connection refused");
 
-        var error = ToolHarness.Error(await tool.Invoke(harness.Tool));
+        var error = ToolHarness.Error(await tool.Invoke(harness));
 
         Assert.Equal("upstream_unavailable", error.GetProperty("code").GetString());
     }
@@ -111,7 +112,7 @@ public class ApiToolsTests
         var big = new string('a', 2000);
         harness.Api.Json(tool.Path, $$"""{"budget":{"note":"{{big}}"},"value":"{{big}}","error":"{{big}}","rejectionReason":"{{big}}","cvName":"{{big}}"}""");
 
-        var result = await tool.Invoke(harness.Tool);
+        var result = await tool.Invoke(harness);
 
         var error = ToolHarness.Error(result);
         Assert.Equal("result_too_large", error.GetProperty("code").GetString());
@@ -124,7 +125,7 @@ public class ApiToolsTests
         var harness = new ToolHarness(maxApiResponseBytes: 2048);
         harness.Api.Json("/job-postings", $$"""[{"title":"{{new string('a', 5000)}}"}]""");
 
-        var error = ToolHarness.Error(await PostingTools.ListPostingsAsync(harness.Tool, CancellationToken.None));
+        var error = ToolHarness.Error(await harness.Postings.ListAsync(CancellationToken.None));
 
         Assert.Equal("upstream_response_too_large", error.GetProperty("code").GetString());
     }
@@ -135,7 +136,7 @@ public class ApiToolsTests
         var harness = new ToolHarness();
         harness.Api.Json("/job-postings", """{"code":"auth.unauthenticated"}""", HttpStatusCode.Unauthorized);
 
-        var error = ToolHarness.Error(await PostingTools.ListPostingsAsync(harness.Tool, CancellationToken.None));
+        var error = ToolHarness.Error(await harness.Postings.ListAsync(CancellationToken.None));
 
         Assert.Equal("auth.unauthenticated", error.GetProperty("code").GetString());
         Assert.Equal(401, error.GetProperty("status").GetInt32());
@@ -151,7 +152,7 @@ public class ApiToolsTests
              "history":[{"actor":"Recruiter","action":"Stage: New → Assessed","originalPdf":"JVBERi0x"}]}
             """);
 
-        var result = await PipelineTools.GetApplicationAsync(harness.Tool, Id, CancellationToken.None);
+        var result = await harness.Pipeline.GetApplicationAsync(Id, CancellationToken.None);
 
         var text = ToolHarness.Text(result);
         Assert.DoesNotContain("CV TEXT", text, StringComparison.Ordinal);
@@ -172,7 +173,7 @@ public class ApiToolsTests
                          {"jobPostingId":"{{Id}}","title":"Backend","status":"Published","stages":[{"stage":"New","count":2},{"stage":"Assessed","count":0},{"stage":"Shortlisted","count":1},{"stage":"Interviewed","count":0},{"stage":"Offer","count":0},{"stage":"Rejected","count":1}]}]}
             """);
 
-        var data = ToolHarness.Data(await PipelineTools.PipelineSummaryAsync(harness.Tool, Id, CancellationToken.None));
+        var data = ToolHarness.Data(await harness.Pipeline.SummaryAsync(Id, CancellationToken.None));
 
         Assert.Equal(Id.ToString(), data.GetProperty("jobPostingId").GetString());
         Assert.Equal("Backend", data.GetProperty("title").GetString());
@@ -189,7 +190,7 @@ public class ApiToolsTests
         harness.Api.Json($"/job-postings/{Id}", """{"title":"Draft","status":"Draft"}""");
         harness.Api.Json("/dashboard", """{"pipeline":[]}""");
 
-        var data = ToolHarness.Data(await PipelineTools.PipelineSummaryAsync(harness.Tool, Id, CancellationToken.None));
+        var data = ToolHarness.Data(await harness.Pipeline.SummaryAsync(Id, CancellationToken.None));
 
         Assert.Equal(0, data.GetProperty("total").GetInt32());
         Assert.All(data.GetProperty("stages").EnumerateObject(), stage => Assert.Equal(0, stage.Value.GetInt32()));
@@ -203,7 +204,7 @@ public class ApiToolsTests
         var harness = new ToolHarness();
         harness.Api.Json($"/job-postings/{Id}", $$"""{"code":"{{code}}"}""", status);
 
-        var error = ToolHarness.Error(await PipelineTools.PipelineSummaryAsync(harness.Tool, Id, CancellationToken.None));
+        var error = ToolHarness.Error(await harness.Pipeline.SummaryAsync(Id, CancellationToken.None));
 
         Assert.Equal(code, error.GetProperty("code").GetString());
         Assert.DoesNotContain(harness.Api.Requests, request => request.PathAndQuery == "/dashboard");
@@ -216,7 +217,7 @@ public class ApiToolsTests
         harness.Api.Json($"/job-postings/{Id}", """{"title":"Backend"}""");
         harness.Api.Json("/dashboard", """{"code":"unexpected_error"}""", HttpStatusCode.InternalServerError);
 
-        var error = ToolHarness.Error(await PipelineTools.PipelineSummaryAsync(harness.Tool, Id, CancellationToken.None));
+        var error = ToolHarness.Error(await harness.Pipeline.SummaryAsync(Id, CancellationToken.None));
 
         Assert.Equal("upstream_error", error.GetProperty("code").GetString());
     }
@@ -227,7 +228,7 @@ public class ApiToolsTests
         var harness = new ToolHarness();
         harness.Api.Json($"/job-postings/{Id}/applications?stage=Shortlisted", "[]");
 
-        ToolHarness.Data(await PipelineTools.ListApplicationsAsync(harness.Tool, Id, ApplicationStage.Shortlisted, CancellationToken.None));
+        ToolHarness.Data(await harness.Pipeline.ListApplicationsAsync(Id, ApplicationStage.Shortlisted, CancellationToken.None));
 
         Assert.Equal($"/job-postings/{Id}/applications?stage=Shortlisted", Assert.Single(harness.Api.Requests).PathAndQuery);
     }
@@ -238,7 +239,7 @@ public class ApiToolsTests
         var harness = new ToolHarness();
         harness.Api.Json($"/job-postings/{Id}/screening-runs", "[]");
 
-        ToolHarness.Data(await ScreeningTools.ListScreeningRunsAsync(harness.Tool, Id, CancellationToken.None));
+        ToolHarness.Data(await harness.Screening.ListRunsAsync(Id, CancellationToken.None));
 
         Assert.Equal($"/job-postings/{Id}/screening-runs", Assert.Single(harness.Api.Requests).PathAndQuery);
     }
@@ -249,7 +250,7 @@ public class ApiToolsTests
         var harness = new ToolHarness();
         harness.Api.Json("/dashboard", """{"budget":{"spentUsd":2.5,"dailyLimitUsd":10.0,"runBudgetUsd":1.0},"pipeline":[{"title":"Backend"}]}""");
 
-        var data = ToolHarness.Data(await ScreeningTools.GetBudgetStatusAsync(harness.Tool, CancellationToken.None));
+        var data = ToolHarness.Data(await harness.Screening.GetBudgetStatusAsync(CancellationToken.None));
 
         Assert.Equal(2.5m, data.GetProperty("spentUsd").GetDecimal());
         Assert.Equal(10.0m, data.GetProperty("dailyLimitUsd").GetDecimal());

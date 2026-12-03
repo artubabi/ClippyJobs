@@ -57,9 +57,12 @@ flowchart TB
 | `ClippyJobs.DbMigrator` | Executes the DbUp scripts for the Core schema and the `idp` schema, then (when `SEED_SYNTHETIC_DATA=true`) runs the seeder from `ClippyJobs.SyntheticData`. | Console (non-core) |
 | `ClippyJobs.SyntheticData` | CV and posting templates, protected-attribute dictionaries, rendering CVs to PDF, counterfactual variant generator, the pair builder of the fairness audit (`AuditPairSource : IAuditPairSource`, [5.6](#56-level-2--fairness-audit-execution)) and demo-data seeder ([8.10](08-crosscutting-concepts.md#810-synthetic-data)). | Library (non-core) |
 | `clippyjobs-agent` | HTTP server accepting run requests and assistant questions, Claude Agent SDK configuration (system prompt, tools, limits), reporting the run outcome to the API, answering a recruiter's question with the read-only tools of `clippyjobs-mcp` ([5.3](#53-level-2--clippyjobs-agent)). | Service (non-core) |
-| `ClippyJobs.McpServer` (`clippyjobs-mcp`) | Read-only MCP server for AI clients: tools over the recruiter endpoints of the API, called with the recruiter's forwarded token, and over the bundled documentation ([5.7](#57-level-2--clippyjobs-mcp), [ADR-017](adr/ADR-017-read-only-mcp-server.md)). References only `ClippyJobs.Common`. | Host (non-core) |
+| `ClippyJobs.McpServer.Api` (`clippyjobs-mcp`) | Read-only MCP server for AI clients: tools over the recruiter endpoints of the API, called with the recruiter's forwarded token, and over the bundled documentation ([5.7](#57-level-2--clippyjobs-mcp), [ADR-017](adr/ADR-017-read-only-mcp-server.md)). The host speaks the MCP protocol only and delegates to `McpServer.Application`. | Host (non-core) |
+| `ClippyJobs.McpServer.Application` | The use cases of the MCP tools ([5.7](#57-level-2--clippyjobs-mcp)). | Library (non-core) |
+| `ClippyJobs.McpServer.Domain` | The ports and the pure rules of the MCP server ([5.7](#57-level-2--clippyjobs-mcp)). Depends on `Common.Abstractions` only. | Library (non-core) |
+| `ClippyJobs.McpServer.Infrastructure` | The adapters of the MCP server and its only service registration ([5.7](#57-level-2--clippyjobs-mcp)). | Library (non-core) |
 
-.NET project dependencies (hosts reference only `Core.Infrastructure`, which brings `Application` and `Domain` transitively, and the API also `SyntheticData` for the fairness audit; the IdP host references its own `Infrastructure` and `Application`; the MCP server only `Common`, it reaches Core through the API):
+.NET project dependencies (hosts reference only `Core.Infrastructure`, which brings `Application` and `Domain` transitively, and the API also `SyntheticData` for the fairness audit; the IdP host references its own `Infrastructure` and `Application`; the MCP server host its own `Infrastructure` and `Application` and `Common`, and it reaches Core through the API):
 
 ```mermaid
 flowchart BT
@@ -75,7 +78,10 @@ flowchart BT
     iapp["IdentityProvider.Application"]
     iinfra["IdentityProvider.Infrastructure"]
     ihost["IdentityProvider.Api"]
-    mcphost["McpServer"]
+    mdomain["McpServer.Domain"]
+    mapp["McpServer.Application"]
+    minfra["McpServer.Infrastructure"]
+    mcphost["McpServer.Api"]
 
     domain --> abstractions
     application --> domain
@@ -92,10 +98,16 @@ flowchart BT
     ihost --> iapp
     ihost --> iinfra
     ihost --> common
+    mdomain --> abstractions
+    mapp --> mdomain
+    minfra --> mapp
+    minfra --> common
+    mcphost --> mapp
+    mcphost --> minfra
     mcphost --> common
 ```
 
-`Common.Abstractions` has no package references and is the only shared project that Domain and Application layers reference. `Core.Domain` and `IdentityProvider.Domain` depend on nothing else, including EF Core. The IdP projects do not depend on Core ([5.4](#54-level-2--clippyjobsidentityprovider)).
+`Common.Abstractions` has no package references and is the only shared project that Domain and Application layers reference. `Core.Domain`, `IdentityProvider.Domain` and `McpServer.Domain` depend on nothing else, including EF Core. The IdP and MCP server projects do not depend on Core ([5.4](#54-level-2--clippyjobsidentityprovider), [5.7](#57-level-2--clippyjobs-mcp)).
 
 ## 5.2 Level 2 – ClippyJobs.Core
 
@@ -553,7 +565,7 @@ The audit runs in the API process ([ADR-016](adr/ADR-016-fairness-audit-runs-in-
 
 ## 5.7 Level 2 – clippyjobs-mcp
 
-`ClippyJobsApi/src/ClippyJobs.McpServer/` is a standalone ASP.NET Core host on the official C# MCP SDK (`ModelContextProtocol.AspNetCore`) that gives AI clients the live data of the recruiter panel and the project documentation as **read-only** tools ([ADR-017](adr/ADR-017-read-only-mcp-server.md)). The agent's [assistant mode](#assistant-mode) is its first client. It references only `ClippyJobs.Common` (Serilog, correlation id, error handling, token bucket) and reaches Core through the API. Container and settings: [7.1](07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment), [7.2](07-deployment-view.md#72-configuration-and-secrets); runtime flow: [6.7](06-runtime-view.md#67-mcp-tool-call); what it can expose: [8.4.7](08-crosscutting-concepts.md#847-mcp-server).
+The MCP server is a standalone ASP.NET Core host on the official C# MCP SDK (`ModelContextProtocol.AspNetCore`) that gives AI clients the live data of the recruiter panel and the project documentation as **read-only** tools ([ADR-017](adr/ADR-017-read-only-mcp-server.md)). The agent's [assistant mode](#assistant-mode) is its first client. It is layered like Core and the IdP (table below) and reaches Core through the API only: no MCP project references a Core or IdP project. Container and settings: [7.1](07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment), [7.2](07-deployment-view.md#72-configuration-and-secrets); runtime flow: [6.7](06-runtime-view.md#67-mcp-tool-call); what it can expose: [8.4.7](08-crosscutting-concepts.md#847-mcp-server).
 
 ```mermaid
 flowchart LR
@@ -562,16 +574,27 @@ flowchart LR
     limiter["Rate limiter<br/>McpTotal ceiling,<br/>McpTools bucket per sub"]
     mcp["MapMcp /mcp<br/>stateless Streamable HTTP"]
     filter["ToolCallFilter<br/>one call per request, log"]
-    tools["Tools"]
-    apitool["ApiTool + Projections<br/>allow-lists, errors"]
-    client2["ClippyJobsApiClient<br/>GET only, size limit"]
-    docs["DocumentationLibrary<br/>bundled Markdown"]
+    tools["ToolCatalog (Infrastructure)<br/>fluent tool definitions"]
+    services["Read services (Application)<br/>call the ports"]
+    client2["ClippyJobsApiClient (Infrastructure)<br/>GET only, size limit"]
+    docs["DocumentationLibrary (Infrastructure)<br/>bundled Markdown"]
     api["ClippyJobs.Api<br/>recruiter endpoints"]
 
     client --> guard --> limiter --> mcp --> filter --> tools
-    tools --> apitool --> client2 --> api
-    tools --> docs
+    tools --> services --> client2 --> api
+    services --> docs
 ```
+
+### MCP Projects
+
+The layering follows [2.4](02-architecture-constraints.md#24-conventions) like Core and the IdP. There is no persistence, so Domain holds the pure rules and the ports, not a database model. The dependency direction is Api → Infrastructure → Application → Domain → `Common.Abstractions`. The MCP SDK is referenced by Infrastructure (tool definitions, filter, server registration) and by the host (only for `MapMcp`); Domain and Application do not reference it.
+
+| Project | Holds |
+|---------|-------|
+| `ClippyJobs.McpServer.Domain` | Folders with matching namespaces: `Api` (`IRecruiterApi`, `IApiReader`, `ApiResponse`, `RawJson`), `Pipeline`, `Fairness`, `Documentation`, `Security` and `Tools`. The ports `IRecruiterApi` (`GetAsync` only, so the read-only rule is part of the contract), `IRecruiterTokenSource`, `IToolResultWriter`, `IResponseProjector`, `IPipelineReader`, `IDocumentationIndex` and `IServiceKeyVerifier`, and the pure rules and typed results: `ToolError` (what a failed API answer means for a tool), `PipelineSummary`, `PairPage`, `ExcerptBudget`, `ErrorCodeSyntax`, `ApplicationStage`, and the records of the documentation results. No JSON, crypto, HTTP or file code and no packages (a test checks the namespaces). |
+| `ClippyJobs.McpServer.Application` | One read service per tool group: `PostingReadService`, `PipelineReadService`, `ScreeningReadService`, `FairnessReadService`, `DocumentationReadService`. They only call the ports and the domain objects. The only package is the `Microsoft.Extensions` options abstraction, and nothing registers services here. |
+| `ClippyJobs.McpServer.Infrastructure` | The adapters: `ClippyJobsApiClient`, `ReadOnlyGuardHandler` and the resilience pipeline (`IRecruiterApi`); `ApiReader` (`IApiReader`: reads a path through `IRecruiterApi`, removes the forbidden fields, writes the data or the failure of `ToolError.Of`); `JsonToolResultWriter`, `JsonResponseProjector` with `Projections`, `JsonShape` and `ForbiddenFieldFilter`, `JsonPipelineReader`; `DocumentationLibrary` and `DocumentationLoader` (`IDocumentationIndex`); `ServiceKeyVerifier`; `RecruiterTokenAccessor` (adapter of `IRecruiterTokenSource`); the MCP server itself: `ToolCatalog`, which defines the tools fluently (below), and `ToolCallFilter`; the settings (`McpServerSettings`); and `DependencyInjection`, the **only** service registration (it registers the Application services and the MCP server too). |
+| `ClippyJobs.McpServer.Api` | Only what is HTTP: `Program`, `McpEndpoint` (rate-limit and time-out policies, `/health`, `MapMcp`), `McpRequestGuard`, `RecruiterPartition` and `HealthProbe`. |
 
 ### MCP Tools
 
@@ -599,12 +622,13 @@ There is no tool that changes anything, that returns CV text (sanitised or not) 
 
 | Building block | Behaviour |
 |----------------|-----------|
-| Endpoint | `MapMcp("/mcp")` with the stateless Streamable HTTP transport (`WithHttpTransport(o => o.Stateless = true)`, `WithToolsFromAssembly()`). The transport accepts one JSON-RPC message per HTTP request (a batch is `400`), and `ToolCallFilter` allows one tool call per request as a second guard. `GET /health` is anonymous and answers without calling the API; the image's health check runs `dotnet ClippyJobs.McpServer.dll healthcheck`, which requests it (the runtime image has no curl). |
+| Endpoint | `MapMcp("/mcp")` with the stateless Streamable HTTP transport (`WithHttpTransport(o => o.Stateless = true)`, `WithTools(ToolCatalog.All())`). The transport accepts one JSON-RPC message per HTTP request (a batch is `400`), and `ToolCallFilter` allows one tool call per request as a second guard. `GET /health` is anonymous and answers without calling the API; the image's health check runs `dotnet ClippyJobs.McpServer.Api.dll healthcheck`, which requests it (the runtime image has no curl). |
 | `McpRequestGuard` | Middleware in front of `/mcp`: the request needs `X-Service-Key` and `Authorization: Bearer <token>`, otherwise it is `401` (`auth.unauthenticated`, [8.7](08-crosscutting-concepts.md#87-error-handling)). The key is compared with `CryptographicOperations.FixedTimeEquals` on SHA-256 hashes of both sides, so neither content nor length leaks through timing. The token is not validated here (the API validates it on every call) and is kept for the request in `HttpContext.Items` (`RecruiterTokenAccessor`). A missing service key or one shorter than 32 characters stops the server at start-up. |
 | Rate limit | Two token buckets ([8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)), after the guard, so unauthenticated requests use none: `McpTotal`, one bucket for all `/mcp` requests, and `McpTools`, partitioned by the `sub` of the bearer token, which `JsonWebTokenHandler` reads without validating it (a token without a readable `sub` shares the bucket `unidentified`). The `sub` is chosen by the caller, so `McpTools` only paces a well-behaved client per recruiter: a holder of the service key can drain another recruiter's bucket or spread requests over invented `sub`s, and only `McpTotal` caps that. Every such request still needs a token the API accepts to read anything. |
 | Request timeout | ASP.NET Core request timeouts on `/mcp` (`Mcp:RequestTimeoutSeconds`). The API call's own time-outs are shorter (below). |
-| `ClippyJobsApiClient` | Typed `HttpClient` (`IHttpClientFactory`) with only `GetAsync`: it sends the recruiter's token and `X-Correlation-Id` and reads at most `Mcp:MaxApiResponseBytes` of an answer. `ReadOnlyGuardHandler` refuses every method but `GET` before the request leaves the server. The standard resilience handler adds the per-attempt and total time-outs of [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits) and two retries for connection errors, time-outs and `502`/`503`/`504`; every other status (a `403` or `404` above all) is final. No redirects. The default HTTP client logging is removed, because it puts raw header values into the structured log state at Trace level. |
-| `ApiTool`, `Projections` | `ApiTool` runs the reads of a tool. The tools that read CV-bearing DTOs (applications, screening runs) copy only the fields of an allow-list (`Projections`, built from `JsonShape`); a test compares each allow-list with the API's DTO type, so a new or renamed field fails the build until it is allowed or excluded on purpose. As a second guard `ApiTool` removes the fields no tool may return (`sanitizedText`, `extractedText`, `cvText`, `originalPdf`, `pdf`, `canaryToken`, at any depth) from every answer, and it maps failures to tool errors: `401` → `auth.unauthenticated`, `403` (for example an agent token) → `auth.forbidden`, `404` → the API's code, `429` → `rate_limit.exceeded`, `5xx` → `upstream_error`, unreachable → `upstream_unavailable`, too large → `upstream_response_too_large`. Only the API's `code` is passed on, never its body. |
-| `ToolResults` | Every result is one text block of compact JSON: `{ kind: "clippyjobs.data", tool, notice, data }`. The notice says that the content is data, not instructions, and that agent-written text derives from untrusted CVs ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)); the API's values are JSON-encoded inside `data` verbatim, so nothing in them can close the wrapper. A result over `Mcp:MaxResultCharacters` is refused with `result_too_large` instead of being cut; the projections and pages above keep the results of runs and audits of the largest size below it. Errors are `{ kind: "clippyjobs.error", tool, error: { code, message, status? } }` with `isError`. |
-| `DocumentationLibrary` | `README.md`, `docs/demo.md` and `docs/arc42/**` are content of the project, copied to `docs-bundle/` in the build and publish output (and so into the image), and loaded once at start-up; the server does not start without them. A path from a client is only looked up in this set (exact, or the unique file a link target such as `08-crosscutting-concepts.md#87-error-handling` ends with), never resolved on the file system, so no traversal is possible. `search_docs` splits the query (at most 200 characters) into terms of two or more letters, scores each section (heading and its own text) by term occurrences (a heading hit counts five times, body hits are capped at ten per term, sections with all terms get a bonus) and returns a snippet of about 240 characters around the first hit. `read_doc` finds a section by heading, number or GitHub anchor; a text longer than the result cap is cut at a line and lists its subsections. `explain_error_code` reads the Markdown tables of arc42 that have a column whose header names the code and keeps no list of its own. |
+| `ClippyJobsApiClient` | Infrastructure adapter of the port `IRecruiterApi` (Domain, `GetAsync` only), a typed `HttpClient` (`IHttpClientFactory`): it sends the recruiter's token and `X-Correlation-Id` and reads at most `Mcp:MaxApiResponseBytes` of an answer. `ReadOnlyGuardHandler` refuses every method but `GET` before the request leaves the server. The standard resilience handler adds the per-attempt and total time-outs of [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits) and two retries for connection errors, time-outs and `502`/`503`/`504`; every other status (a `403` or `404` above all) is final. No redirects. The default HTTP client logging is removed, because it puts raw header values into the structured log state at Trace level. |
+| Tool definitions | `ToolCatalog` lists the tools with `ToolBuilder`: name, description, arguments (`ToolArgument`: id, text, number, enum, optional or not, with their limits) and the one Application service call, no attributes. `FluentTool` builds the SDK tool and its input schema from this definition and reads the arguments of a call (`ToolArguments`); a missing or malformed argument is an `invalid_arguments` error. `tool-contract.json` pins the resulting schemas. |
+| `ApiReader`, `Projections` | `ApiReader` (Infrastructure, port `IApiReader`) runs the reads of a tool. The tools that read CV-bearing DTOs (applications, screening runs) copy only the fields of an allow-list (`Projections`, built from `JsonShape`); a test compares each allow-list with the API's DTO type, so a new or renamed field fails the build until it is allowed or excluded on purpose. As a second guard `ApiReader` removes (`ForbiddenFieldFilter`, Infrastructure) the fields no tool may return (`sanitizedText`, `extractedText`, `cvText`, `originalPdf`, `pdf`, `canaryToken`, at any depth) from every answer, and it maps failures to tool errors: `401` → `auth.unauthenticated`, `403` (for example an agent token) → `auth.forbidden`, `404` → the API's code, `429` → `rate_limit.exceeded`, `5xx` → `upstream_error`, unreachable → `upstream_unavailable`, too large → `upstream_response_too_large`. Only the API's `code` is passed on, never its body. |
+| `JsonToolResultWriter` | Infrastructure, behind `IToolResultWriter`. The host maps its `ToolOutput` to the SDK's `CallToolResult`. Every result is one text block of compact JSON: `{ kind: "clippyjobs.data", tool, notice, data }`. The notice says that the content is data, not instructions, and that agent-written text derives from untrusted CVs ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)); the API's values are JSON-encoded inside `data` verbatim, so nothing in them can close the wrapper. A result over `Mcp:MaxResultCharacters` is refused with `result_too_large` instead of being cut; the projections and pages above keep the results of runs and audits of the largest size below it. Errors are `{ kind: "clippyjobs.error", tool, error: { code, message, status? } }` with `isError`. |
+| `DocumentationLibrary` | The library (`IDocumentationIndex`) and `DocumentationLoader` are in Infrastructure, and `DocumentationReadService` (Application) answers the three documentation tools. `README.md`, `docs/demo.md` and `docs/arc42/**` are content of the project, copied to `docs-bundle/` in the build and publish output (and so into the image), and loaded once at start-up; the server does not start without them. A path from a client is only looked up in this set (exact, or the unique file a link target such as `08-crosscutting-concepts.md#87-error-handling` ends with), never resolved on the file system, so no traversal is possible. `search_docs` splits the query (at most 200 characters) into terms of two or more letters, scores each section (heading and its own text) by term occurrences (a heading hit counts five times, body hits are capped at ten per term, sections with all terms get a bonus) and returns a snippet of about 240 characters around the first hit. `read_doc` finds a section by heading, number or GitHub anchor; a text longer than the result cap is cut at a line and lists its subsections. `explain_error_code` reads the Markdown tables of arc42 that have a column whose header names the code and keeps no list of its own. |
 | Logging | Serilog from `ClippyJobs.Common` ([8.6](08-crosscutting-concepts.md#86-logging-and-observability)): request logging and one line per tool call with the tool name, the outcome (`ok` or the error code), the duration and the correlation id. Arguments, results and the token are never logged; the SDK's own logs stay at `Warning`. |

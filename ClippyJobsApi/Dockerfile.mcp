@@ -8,17 +8,25 @@ WORKDIR /src
 COPY ClippyJobsApi/global.json ClippyJobsApi/
 COPY ClippyJobsApi/Directory.Build.props ClippyJobsApi/
 
-COPY ClippyJobsApi/src/ClippyJobs.McpServer/ClippyJobs.McpServer.csproj ClippyJobsApi/src/ClippyJobs.McpServer/
+COPY ClippyJobsApi/src/ClippyJobs.McpServer.Api/ClippyJobs.McpServer.Api.csproj ClippyJobsApi/src/ClippyJobs.McpServer.Api/
+COPY ClippyJobsApi/src/ClippyJobs.McpServer.Application/ClippyJobs.McpServer.Application.csproj ClippyJobsApi/src/ClippyJobs.McpServer.Application/
+COPY ClippyJobsApi/src/ClippyJobs.McpServer.Domain/ClippyJobs.McpServer.Domain.csproj ClippyJobsApi/src/ClippyJobs.McpServer.Domain/
+COPY ClippyJobsApi/src/ClippyJobs.McpServer.Infrastructure/ClippyJobs.McpServer.Infrastructure.csproj ClippyJobsApi/src/ClippyJobs.McpServer.Infrastructure/
 COPY ClippyJobsApi/src/ClippyJobs.Common/ClippyJobs.Common.csproj ClippyJobsApi/src/ClippyJobs.Common/
-RUN dotnet restore ClippyJobsApi/src/ClippyJobs.McpServer/ClippyJobs.McpServer.csproj
+COPY ClippyJobsApi/src/ClippyJobs.Common.Abstractions/ClippyJobs.Common.Abstractions.csproj ClippyJobsApi/src/ClippyJobs.Common.Abstractions/
+RUN dotnet restore ClippyJobsApi/src/ClippyJobs.McpServer.Api/ClippyJobs.McpServer.Api.csproj
 
 COPY ClippyJobsApi/.editorconfig ClippyJobsApi/
-COPY ClippyJobsApi/src/ClippyJobs.McpServer/ ClippyJobsApi/src/ClippyJobs.McpServer/
+COPY ClippyJobsApi/src/ClippyJobs.McpServer.Api/ ClippyJobsApi/src/ClippyJobs.McpServer.Api/
+COPY ClippyJobsApi/src/ClippyJobs.McpServer.Application/ ClippyJobsApi/src/ClippyJobs.McpServer.Application/
+COPY ClippyJobsApi/src/ClippyJobs.McpServer.Domain/ ClippyJobsApi/src/ClippyJobs.McpServer.Domain/
+COPY ClippyJobsApi/src/ClippyJobs.McpServer.Infrastructure/ ClippyJobsApi/src/ClippyJobs.McpServer.Infrastructure/
 COPY ClippyJobsApi/src/ClippyJobs.Common/ ClippyJobsApi/src/ClippyJobs.Common/
+COPY ClippyJobsApi/src/ClippyJobs.Common.Abstractions/ ClippyJobsApi/src/ClippyJobs.Common.Abstractions/
 COPY README.md ./
 COPY docs/demo.md docs/
 COPY docs/arc42/ docs/arc42/
-RUN dotnet publish ClippyJobsApi/src/ClippyJobs.McpServer/ClippyJobs.McpServer.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false \
+RUN dotnet publish ClippyJobsApi/src/ClippyJobs.McpServer.Api/ClippyJobs.McpServer.Api.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false \
     && test -f /app/publish/docs-bundle/README.md \
     && test -f /app/publish/docs-bundle/docs/demo.md \
     && test -f /app/publish/docs-bundle/docs/arc42/README.md
@@ -32,4 +40,4 @@ RUN mkdir logs && chown $APP_UID logs
 
 USER $APP_UID
 EXPOSE 8080
-ENTRYPOINT ["dotnet", "ClippyJobs.McpServer.dll"]
+ENTRYPOINT ["dotnet", "ClippyJobs.McpServer.Api.dll"]

@@ -1,5 +1,8 @@
 using ClippyJobs.McpServer.Api;
-using ClippyJobs.McpServer.Security;
+using ClippyJobs.McpServer.Api.Security;
+using ClippyJobs.McpServer.Domain.Api;
+using ClippyJobs.McpServer.Infrastructure.Api;
+using ClippyJobs.McpServer.Infrastructure.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,7 +65,7 @@ public class McpServerFactory : WebApplicationFactory<AssemblyMarker>
 
         builder.ConfigureServices(services =>
         {
-            services.AddHttpClient<ClippyJobsApiClient>().ConfigurePrimaryHttpMessageHandler(Api.CreateHandler);
+            services.AddHttpClient<IRecruiterApi, ClippyJobsApiClient>().ConfigurePrimaryHttpMessageHandler(Api.CreateHandler);
             // Everything down to Trace (HTTP client headers included), except the SDK, which stays at the level of appsettings.json.
             // An own logger instance, not the static Log.Logger, so hosts of parallel tests never log into each other's sink.
             var logger = new LoggerConfiguration()

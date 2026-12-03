@@ -1,12 +1,15 @@
 using System.Text.Json;
 using ClippyJobs.Common.Correlation;
-using ClippyJobs.McpServer.Api;
-using ClippyJobs.McpServer.Security;
-using ClippyJobs.McpServer.Tools;
+using ClippyJobs.McpServer.Application;
+using ClippyJobs.McpServer.Domain.Documentation;
+using ClippyJobs.McpServer.Domain.Tools;
+using ClippyJobs.McpServer.Infrastructure.Api;
+using ClippyJobs.McpServer.Infrastructure.Json;
+using ClippyJobs.McpServer.Infrastructure.Security;
+using ModelContextProtocol.Protocol;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using ModelContextProtocol.Protocol;
 
 namespace ClippyJobs.McpServer.Tests;
 
@@ -18,40 +21,58 @@ public sealed class ToolHarness
 
     public ToolHarness(int maxResultCharacters = 32_000, int maxApiResponseBytes = 1024 * 1024)
     {
-        Settings = Options.Create(new McpServerSettings
-        {
-            ServiceApiKey = new string('k', 32),
-            MaxResultCharacters = maxResultCharacters,
-            MaxApiResponseBytes = maxApiResponseBytes,
-        });
+        Limits = Options.Create(new ToolLimits { MaxResultCharacters = maxResultCharacters });
+        var apiSettings = Options.Create(new ApiClientSettings { MaxApiResponseBytes = maxApiResponseBytes });
         var httpContext = new DefaultHttpContext();
         RecruiterTokenAccessor.Store(httpContext, Token);
         var accessor = new HttpContextAccessor { HttpContext = httpContext };
         var client = new HttpClient(Api.CreateHandler()) { BaseAddress = new Uri("http://api.test/") };
-        Results = new ToolResults(Settings);
-        Tool = new ApiTool(new ClippyJobsApiClient(client, new RecruiterTokenAccessor(accessor), new FixedCorrelation(), Settings, NullLogger<ClippyJobsApiClient>.Instance), Results);
+        var writer = new JsonToolResultWriter(Limits);
+        var projector = new JsonResponseProjector();
+        _writer = writer;
+        var reader = new ApiReader(new ClippyJobsApiClient(client, new RecruiterTokenAccessor(accessor), new FixedCorrelation(), apiSettings, NullLogger<ClippyJobsApiClient>.Instance), projector, writer);
+        Postings = new PostingReadService(reader);
+        Pipeline = new PipelineReadService(reader, new JsonPipelineReader(), projector, writer);
+        Screening = new ScreeningReadService(reader, projector, writer);
+        Fairness = new FairnessReadService(reader, projector);
     }
+
+    private readonly IToolResultWriter _writer;
 
     public FakeApi Api { get; } = new();
 
-    public IOptions<McpServerSettings> Settings { get; }
+    public IOptions<ToolLimits> Limits { get; }
 
-    public ToolResults Results { get; }
+    public PostingReadService Postings { get; }
 
-    public ApiTool Tool { get; }
+    public PipelineReadService Pipeline { get; }
 
-    public static string Text(CallToolResult result) => Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+    public ScreeningReadService Screening { get; }
 
-    public static JsonElement Data(CallToolResult result)
+    public FairnessReadService Fairness { get; }
+
+    public DocumentationReadService Docs(IDocumentationIndex index) => new(index, _writer, Limits);
+
+    public static string Text(ToolOutput result) => result.Text;
+
+    public static string Text(CallToolResult result) => Text(Output(result));
+
+    public static JsonElement Data(CallToolResult result) => Data(Output(result));
+
+    public static JsonElement Error(CallToolResult result) => Error(Output(result));
+
+    private static ToolOutput Output(CallToolResult result) => new(Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text, result.IsError == true);
+
+    public static JsonElement Data(ToolOutput result)
     {
-        Assert.NotEqual(true, result.IsError);
+        Assert.False(result.IsError);
         var root = JsonDocument.Parse(Text(result)).RootElement;
         Assert.Equal("clippyjobs.data", root.GetProperty("kind").GetString());
         Assert.False(string.IsNullOrEmpty(root.GetProperty("notice").GetString()));
         return root.GetProperty("data");
     }
 
-    public static JsonElement Error(CallToolResult result)
+    public static JsonElement Error(ToolOutput result)
     {
         Assert.True(result.IsError);
         var root = JsonDocument.Parse(Text(result)).RootElement;
