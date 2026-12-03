@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using ClippyJobs.McpServer.Api.Security;
+using ClippyJobs.McpServer.Infrastructure.Security;
 using ClippyJobs.McpServer.Domain;
 using Microsoft.Extensions.Options;
 using Serilog.Events;

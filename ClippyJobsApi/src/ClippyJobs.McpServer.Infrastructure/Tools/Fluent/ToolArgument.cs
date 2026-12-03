@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace ClippyJobs.McpServer.Api.Tools.Fluent;
+namespace ClippyJobs.McpServer.Infrastructure.Tools.Fluent;
 
 /// <summary>One argument of a tool: what a client sees in the input schema, and what the tool reads when it is called.</summary>
 public sealed record ToolArgument(

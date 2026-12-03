@@ -1,10 +1,10 @@
-using ClippyJobs.McpServer.Api.Tools.Fluent;
+using ClippyJobs.McpServer.Infrastructure.Tools.Fluent;
 using ClippyJobs.McpServer.Application;
 using ClippyJobs.McpServer.Domain;
 using ClippyJobs.McpServer.Domain.Documentation;
 using ModelContextProtocol.Server;
 
-namespace ClippyJobs.McpServer.Api.Tools;
+namespace ClippyJobs.McpServer.Infrastructure.Tools;
 
 /// <summary>The tools of the server, the single list of arc42 5.7. A test pins their names, descriptions, input schemas and annotations (<c>tool-contract.json</c>).</summary>
 public static class ToolCatalog

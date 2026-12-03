@@ -1,5 +1,5 @@
 using System.Text.Json;
-using ClippyJobs.McpServer.Api.Tools.Fluent;
+using ClippyJobs.McpServer.Infrastructure.Tools.Fluent;
 using ClippyJobs.McpServer.Domain;
 
 namespace ClippyJobs.McpServer.Tests;

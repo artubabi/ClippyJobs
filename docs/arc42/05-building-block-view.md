@@ -574,7 +574,7 @@ flowchart LR
     limiter["Rate limiter<br/>McpTotal ceiling,<br/>McpTools bucket per sub"]
     mcp["MapMcp /mcp<br/>stateless Streamable HTTP"]
     filter["ToolCallFilter<br/>one call per request, log"]
-    tools["ToolCatalog (Api)<br/>fluent tool definitions"]
+    tools["ToolCatalog (Infrastructure)<br/>fluent tool definitions"]
     services["Read services (Application)<br/>call the ports"]
     client2["ClippyJobsApiClient (Infrastructure)<br/>GET only, size limit"]
     docs["DocumentationLibrary (Infrastructure)<br/>bundled Markdown"]
@@ -587,14 +587,14 @@ flowchart LR
 
 ### MCP Projects
 
-The layering follows [2.4](02-architecture-constraints.md#24-conventions) like Core and the IdP. There is no persistence, so Domain holds the pure rules and the ports, not a database model. The dependency direction is Api → Infrastructure → Application → Domain → `Common.Abstractions`; only the host references the MCP SDK.
+The layering follows [2.4](02-architecture-constraints.md#24-conventions) like Core and the IdP. There is no persistence, so Domain holds the pure rules and the ports, not a database model. The dependency direction is Api → Infrastructure → Application → Domain → `Common.Abstractions`. The MCP SDK is referenced by Infrastructure (tool definitions, filter, server registration) and by the host (only for `MapMcp`); Domain and Application do not reference it.
 
 | Project | Holds |
 |---------|-------|
 | `ClippyJobs.McpServer.Domain` | The ports `IRecruiterApi` (`GetAsync` only, so the read-only rule is part of the contract), `IRecruiterTokenSource`, `IToolResultWriter`, `IResponseProjector`, `IPipelineReader`, `IDocumentationIndex` and `IServiceKeyVerifier`, and the pure rules and typed results: `ToolError` (what a failed API answer means for a tool), `PipelineSummary`, `PairPage`, `ExcerptBudget`, `ErrorCodeSyntax`, `ApplicationStage`, and the records of the documentation results. No JSON, crypto, HTTP or file code and no packages (a test checks the namespaces). |
 | `ClippyJobs.McpServer.Application` | `ApiReader` and one read service per tool group: `PostingReadService`, `PipelineReadService`, `ScreeningReadService`, `FairnessReadService`, `DocumentationReadService`. They only call the ports and the domain objects. The only package is the `Microsoft.Extensions` options abstraction, and nothing registers services here. |
-| `ClippyJobs.McpServer.Infrastructure` | The adapters: `ClippyJobsApiClient`, `ReadOnlyGuardHandler` and the resilience pipeline (`IRecruiterApi`); `JsonToolResultWriter`, `JsonResponseProjector` with `Projections`, `JsonShape` and `ForbiddenFieldFilter`, `JsonPipelineReader`; `DocumentationLibrary` and `DocumentationLoader` (`IDocumentationIndex`); `ServiceKeyVerifier`; the settings; and `DependencyInjection`, the **only** service registration (it registers the Application services too). |
-| `ClippyJobs.McpServer.Api` | The host: `Program`, `McpEndpoint` (composition), `McpRequestGuard`, `RecruiterPartition`, `RecruiterTokenAccessor` (adapter of `IRecruiterTokenSource`), `ToolCallFilter`, `HealthProbe`, and `ToolCatalog`, which defines the tools fluently (below). |
+| `ClippyJobs.McpServer.Infrastructure` | The adapters: `ClippyJobsApiClient`, `ReadOnlyGuardHandler` and the resilience pipeline (`IRecruiterApi`); `JsonToolResultWriter`, `JsonResponseProjector` with `Projections`, `JsonShape` and `ForbiddenFieldFilter`, `JsonPipelineReader`; `DocumentationLibrary` and `DocumentationLoader` (`IDocumentationIndex`); `ServiceKeyVerifier`; `RecruiterTokenAccessor` (adapter of `IRecruiterTokenSource`); the MCP server itself: `ToolCatalog`, which defines the tools fluently (below), and `ToolCallFilter`; the settings (`McpServerSettings`); and `DependencyInjection`, the **only** service registration (it registers the Application services and the MCP server too). |
+| `ClippyJobs.McpServer.Api` | Only what is HTTP: `Program`, `McpEndpoint` (rate-limit and time-out policies, `/health`, `MapMcp`), `McpRequestGuard`, `RecruiterPartition` and `HealthProbe`. |
 
 ### MCP Tools
 

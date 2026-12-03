@@ -27,8 +27,7 @@ public class ArchitectureTests
     [Theory]
     [InlineData("ClippyJobs.McpServer.Domain")]
     [InlineData("ClippyJobs.McpServer.Application")]
-    [InlineData("ClippyJobs.McpServer.Infrastructure")]
-    public void Only_the_host_references_the_mcp_sdk(string project)
+    public void Domain_and_application_do_not_reference_the_mcp_sdk(string project)
     {
         var references = References(project, ["PackageReference"]);
 

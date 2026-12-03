@@ -4,7 +4,7 @@ using ClippyJobs.McpServer.Domain;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
-namespace ClippyJobs.McpServer.Api.Tools.Fluent;
+namespace ClippyJobs.McpServer.Infrastructure.Tools.Fluent;
 
 /// <summary>A read-only tool whose name, description and input schema come from its definition, not from attributes. The SDK lists and calls it like any other tool.</summary>
 public sealed class FluentTool : McpServerTool

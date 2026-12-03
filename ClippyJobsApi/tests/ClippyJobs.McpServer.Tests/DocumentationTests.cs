@@ -1,6 +1,6 @@
 using System.Text.Json;
-using ClippyJobs.McpServer.Api;
 using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Infrastructure;
 using ClippyJobs.McpServer.Infrastructure.Documentation;
 using ClippyJobs.McpServer.Domain.Documentation;
 using Microsoft.Extensions.Configuration;
@@ -10,7 +10,7 @@ namespace ClippyJobs.McpServer.Tests;
 /// <summary>The documentation tools over the bundle that the build copies next to the server (the same files as in the image).</summary>
 public class DocumentationTests
 {
-    private static readonly DocumentationLibrary Library = DocumentationLoader.Load(McpEndpoint.DocumentationRoot(new ConfigurationBuilder().Build()));
+    private static readonly DocumentationLibrary Library = DocumentationLoader.Load(DependencyInjection.DocumentationRoot(new ConfigurationBuilder().Build()));
 
     private readonly ToolHarness _harness = new();
 

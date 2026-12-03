@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ClippyJobs.McpServer.Api.Tools.Fluent;
+namespace ClippyJobs.McpServer.Infrastructure.Tools.Fluent;
 
 /// <summary>The arguments of one tool call, read by the names the tool declared. A missing required argument or one of the wrong type is an <see cref="ArgumentException"/> or a <see cref="JsonException"/>, which the tool call filter turns into <c>invalid_arguments</c>.</summary>
 public sealed class ToolArguments(IReadOnlyList<ToolArgument> declared, IDictionary<string, JsonElement>? supplied)

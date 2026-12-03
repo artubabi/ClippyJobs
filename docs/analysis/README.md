@@ -174,7 +174,7 @@ ClippyJobsApi/
     ClippyJobs.IdentityProvider.Infrastructure/
     ClippyJobs.DbMigrator/
     ClippyJobs.SyntheticData/                     # CV generator, PDF renderer, demo catalogue, seeder, audit pair builder
-    ClippyJobs.McpServer.Api/                     # clippyjobs-mcp host: MCP endpoint, guard, fluent tool catalog
+    ClippyJobs.McpServer.Api/                     # clippyjobs-mcp host: MCP endpoint, guard, rate-limit partition
     ClippyJobs.McpServer.Application/             # thin tool use cases
     ClippyJobs.McpServer.Domain/                  # ports and pure rules
     ClippyJobs.McpServer.Infrastructure/          # API client, JSON, documentation, key check, DI

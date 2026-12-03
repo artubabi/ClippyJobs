@@ -2,7 +2,7 @@ using ClippyJobs.McpServer.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Server;
 
-namespace ClippyJobs.McpServer.Api.Tools.Fluent;
+namespace ClippyJobs.McpServer.Infrastructure.Tools.Fluent;
 
 /// <summary>
 /// Describes one read-only tool in a fluent way: <c>ToolBuilder.Named(...).Describes(...).Takes(...).Calls&lt;TService&gt;(...)</c>.

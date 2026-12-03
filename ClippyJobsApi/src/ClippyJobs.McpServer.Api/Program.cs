@@ -1,6 +1,7 @@
 using ClippyJobs.Common;
 using ClippyJobs.McpServer.Api;
 using ClippyJobs.McpServer.Api.Security;
+using ClippyJobs.McpServer.Infrastructure;
 
 if (args is [HealthProbe.Command])
 {
@@ -11,7 +12,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddClippyJobsSerilog();
 builder.Services.AddClippyJobsHosting();
-builder.Services.AddClippyJobsMcpServer(builder.Configuration);
+builder.Services.AddMcpServerInfrastructure(builder.Configuration);
+builder.Services.AddMcpEndpoint(builder.Configuration);
 
 var app = builder.Build();
 

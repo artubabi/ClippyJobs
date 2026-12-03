@@ -1,7 +1,7 @@
 using ClippyJobs.McpServer.Domain;
 using Microsoft.AspNetCore.Http;
 
-namespace ClippyJobs.McpServer.Api.Security;
+namespace ClippyJobs.McpServer.Infrastructure.Security;
 
 /// <summary>
 /// The recruiter's bearer token of the current MCP request, kept in <see cref="HttpContext.Items"/> so it lives exactly as long as the request.

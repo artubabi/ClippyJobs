@@ -1,4 +1,5 @@
 using ClippyJobs.McpServer.Domain;
+using ClippyJobs.McpServer.Infrastructure.Security;
 using Microsoft.AspNetCore.Http;
 
 namespace ClippyJobs.McpServer.Api.Security;

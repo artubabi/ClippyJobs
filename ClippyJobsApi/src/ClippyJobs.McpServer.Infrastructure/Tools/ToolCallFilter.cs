@@ -1,10 +1,13 @@
 using System.Diagnostics;
 using System.Text.Json;
 using ClippyJobs.McpServer.Domain;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
-namespace ClippyJobs.McpServer.Api.Tools;
+namespace ClippyJobs.McpServer.Infrastructure.Tools;
 
 /// <summary>
 /// Wraps every tool call: allows one tool call per HTTP request (the transport already rejects JSON-RPC batches, this is the second guard), turns an exception into a tool error and logs the tool name, the outcome

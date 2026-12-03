@@ -1,7 +1,7 @@
 using ClippyJobs.McpServer.Domain;
 using ModelContextProtocol.Protocol;
 
-namespace ClippyJobs.McpServer.Api.Tools;
+namespace ClippyJobs.McpServer.Infrastructure.Tools;
 
 public static class ToolOutputMapper
 {
