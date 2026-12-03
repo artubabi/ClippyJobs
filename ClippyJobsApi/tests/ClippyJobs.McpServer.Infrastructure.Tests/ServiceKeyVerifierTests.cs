@@ -10,12 +10,13 @@ public class ServiceKeyVerifierTests
     [Fact]
     public void The_service_key_matches_only_the_exact_key()
     {
-        var key = new ServiceKeyVerifier(Options.Create(new ServiceKeySettings { ServiceApiKey = "0123456789abcdef0123456789abcdef" }));
+        var exact = new string('a', 32);
+        var key = new ServiceKeyVerifier(Options.Create(new ServiceKeySettings { ServiceApiKey = exact }));
 
-        Assert.True(key.Matches("0123456789abcdef0123456789abcdef"));
-        Assert.False(key.Matches("0123456789abcdef0123456789abcdeF"));
-        Assert.False(key.Matches("0123456789abcdef0123456789abcde"));
-        Assert.False(key.Matches("0123456789abcdef0123456789abcdef0"));
+        Assert.True(key.Matches(exact));
+        Assert.False(key.Matches(exact[..31] + "A"));
+        Assert.False(key.Matches(exact[..31]));
+        Assert.False(key.Matches(exact + "a"));
         Assert.False(key.Matches(string.Empty));
         Assert.False(key.Matches(null));
     }
