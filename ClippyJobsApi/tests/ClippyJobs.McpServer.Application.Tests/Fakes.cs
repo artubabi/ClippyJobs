@@ -96,3 +96,21 @@ public sealed class FakeIndex : IDocumentationIndex
 
     public ErrorCodeExplanation Explain(string errorCode) => Explanation;
 }
+
+/// <summary>The read the services get from <see cref="IApiReader"/>, built on the recording fakes: the body is the stub projector's cleaned text, a failure is written by the recording writer.</summary>
+public sealed class FakeApiReader(IRecruiterApi api, IResponseProjector projector, IToolResultWriter writer) : IApiReader
+{
+    public async Task<ToolOutput> GetAsync(string tool, string relativePath, CancellationToken cancellationToken, Func<RawJson, RawJson>? project = null)
+    {
+        var read = await ReadAsync(tool, relativePath, cancellationToken);
+        return read.Error ?? writer.Data(tool, project is null ? read.Body! : project(read.Body!));
+    }
+
+    public async Task<ApiRead> ReadAsync(string tool, string relativePath, CancellationToken cancellationToken)
+    {
+        var response = await api.GetAsync(relativePath, cancellationToken);
+        return response.Outcome == ApiOutcome.Success
+            ? new ApiRead(projector.RemoveForbiddenFields(response.Body!), null)
+            : new ApiRead(null, writer.Failure(tool, ToolError.Of(response)));
+    }
+}

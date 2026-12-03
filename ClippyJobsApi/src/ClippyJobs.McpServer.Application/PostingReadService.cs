@@ -1,8 +1,9 @@
+using ClippyJobs.McpServer.Domain.Api;
 using ClippyJobs.McpServer.Domain.Tools;
 
 namespace ClippyJobs.McpServer.Application;
 
-public sealed class PostingReadService(ApiReader api)
+public sealed class PostingReadService(IApiReader api)
 {
     public Task<ToolOutput> ListAsync(CancellationToken cancellationToken) =>
         api.GetAsync("list_postings", "job-postings", cancellationToken);

@@ -41,7 +41,7 @@ There is no persistence, so there is no entity, repository or unit of work here.
    - the records of the documentation results, with the properties in the order of the tool result fields, so they are written as they are.
 
 ### Application (`ClippyJobs.McpServer.Application`, references Domain; package: the `Microsoft.Extensions` options abstraction only)
-4. `ToolLimits` (the result limit) and thin services, each only calling ports and domain objects, no JSON and no mapping: `ApiReader` (read, remove forbidden fields through `IResponseProjector`, write data or the failure of `ToolError.Of`), `PostingReadService`, `PipelineReadService` (`pipeline_summary` reads the posting and the dashboard through `IPipelineReader` and writes a `PipelineSummary`), `ScreeningReadService`, `FairnessReadService`, `DocumentationReadService` (the shrinking loop over `ExcerptBudget`).
+4. `ToolLimits` (the result limit) and thin services, each only calling ports and domain objects, no JSON and no mapping, reading through the `IApiReader` port (Domain, implemented by `ApiReader` in Infrastructure): `PostingReadService`, `PipelineReadService` (`pipeline_summary` reads the posting and the dashboard through `IPipelineReader` and writes a `PipelineSummary`), `ScreeningReadService`, `FairnessReadService`, `DocumentationReadService` (the shrinking loop over `ExcerptBudget`).
 5. **No service registration in Application or Domain.** `DependencyInjection` exists in Infrastructure only (a test scans the sources for `IServiceCollection`).
 
 ### Infrastructure (`ClippyJobs.McpServer.Infrastructure`, references Application and `ClippyJobs.Common`)

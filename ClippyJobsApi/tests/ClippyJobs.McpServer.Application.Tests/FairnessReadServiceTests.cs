@@ -9,7 +9,7 @@ public class FairnessReadServiceTests
     {
         var id = Guid.NewGuid();
         var projector = new StubProjector();
-        var service = new FairnessReadService(new ApiReader(new FakeRecruiterApi().Ok($"fairness-audits/{id}", "audit"), projector, new RecordingWriter()), projector);
+        var service = new FairnessReadService(new FakeApiReader(new FakeRecruiterApi().Ok($"fairness-audits/{id}", "audit"), projector, new RecordingWriter()), projector);
 
         var output = await service.GetAuditAsync(id, PairPage.Of(95, 50), CancellationToken.None);
 
@@ -22,7 +22,7 @@ public class FairnessReadServiceTests
         var api = new FakeRecruiterApi().Ok("fairness-audits", "[]");
         var projector = new StubProjector();
 
-        await new FairnessReadService(new ApiReader(api, projector, new RecordingWriter()), projector).ListAuditsAsync(CancellationToken.None);
+        await new FairnessReadService(new FakeApiReader(api, projector, new RecordingWriter()), projector).ListAuditsAsync(CancellationToken.None);
 
         Assert.Equal(["fairness-audits"], api.Requests);
     }

@@ -62,6 +62,6 @@ public class ScreeningReadServiceTests
     private ScreeningReadService Service(FakeRecruiterApi api)
     {
         var writer = new RecordingWriter();
-        return new ScreeningReadService(new ApiReader(api, _projector, writer), _projector, writer);
+        return new ScreeningReadService(new FakeApiReader(api, _projector, writer), _projector, writer);
     }
 }

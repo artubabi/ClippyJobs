@@ -1,12 +1,9 @@
 using ClippyJobs.McpServer.Domain.Api;
 using ClippyJobs.McpServer.Domain.Tools;
 
-namespace ClippyJobs.McpServer.Application;
+namespace ClippyJobs.McpServer.Infrastructure.Api;
 
-/// <summary>One read of the API: either the body (forbidden fields removed) or the tool error.</summary>
-public sealed record ApiRead(RawJson? Body, ToolOutput? Error);
-
-public sealed class ApiReader(IRecruiterApi api, IResponseProjector projector, IToolResultWriter writer)
+public sealed class ApiReader(IRecruiterApi api, IResponseProjector projector, IToolResultWriter writer) : IApiReader
 {
     public async Task<ToolOutput> GetAsync(string tool, string relativePath, CancellationToken cancellationToken, Func<RawJson, RawJson>? project = null)
     {

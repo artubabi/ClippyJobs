@@ -1,8 +1,9 @@
+using ClippyJobs.McpServer.Domain.Api;
 using ClippyJobs.McpServer.Domain.Tools;
 
 namespace ClippyJobs.McpServer.Application;
 
-public sealed class ScreeningReadService(ApiReader api, IResponseProjector projector, IToolResultWriter writer)
+public sealed class ScreeningReadService(IApiReader api, IResponseProjector projector, IToolResultWriter writer)
 {
     public Task<ToolOutput> ListRunsAsync(Guid? postingId, CancellationToken cancellationToken) =>
         api.GetAsync("list_screening_runs", postingId is null ? "screening-runs" : $"job-postings/{postingId}/screening-runs", cancellationToken);

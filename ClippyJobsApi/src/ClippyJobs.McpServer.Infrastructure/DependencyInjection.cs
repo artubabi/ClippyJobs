@@ -51,7 +51,7 @@ public static class DependencyInjection
         services.AddSingleton<IDocumentationIndex>(_ => DocumentationLoader.Load(DocumentationRoot(configuration)));
         services.AddTransient<ReadOnlyGuardHandler>();
 
-        services.AddTransient<ApiReader>();
+        services.AddTransient<IApiReader, ApiReader>();
         services.AddTransient<PostingReadService>();
         services.AddTransient<PipelineReadService>();
         services.AddTransient<ScreeningReadService>();

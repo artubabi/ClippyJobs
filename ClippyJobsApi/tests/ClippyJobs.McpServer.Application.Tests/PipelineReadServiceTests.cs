@@ -67,5 +67,5 @@ public class PipelineReadServiceTests
     }
 
     private PipelineReadService Service(FakeRecruiterApi api) =>
-        new(new ApiReader(api, new StubProjector(), _writer), _pipeline, new StubProjector(), _writer);
+        new(new FakeApiReader(api, new StubProjector(), _writer), _pipeline, new StubProjector(), _writer);
 }

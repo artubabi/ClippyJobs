@@ -1,9 +1,10 @@
+using ClippyJobs.McpServer.Domain.Api;
 using ClippyJobs.McpServer.Domain.Pipeline;
 using ClippyJobs.McpServer.Domain.Tools;
 
 namespace ClippyJobs.McpServer.Application;
 
-public sealed class PipelineReadService(ApiReader api, IPipelineReader pipeline, IResponseProjector projector, IToolResultWriter writer)
+public sealed class PipelineReadService(IApiReader api, IPipelineReader pipeline, IResponseProjector projector, IToolResultWriter writer)
 {
     public async Task<ToolOutput> SummaryAsync(Guid postingId, CancellationToken cancellationToken)
     {
