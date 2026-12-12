@@ -13,10 +13,13 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
     public const string Issuer = "http://idp.test/";
     public const string UserLogin = "alice";
     public const string ClientId = "svc-client";
-    public const string FirstExchangeClient = "exchange-first";
-    public const string SecondExchangeClient = "exchange-second";
-    public const string FirstAudience = "aud-first";
-    public const string SecondAudience = "aud-second";
+
+    // The names of the real clients, which are also the audiences their tokens are for: the first takes direct tokens (audience "clippyjobs-api")
+    // and makes tokens for the second, the second takes those and makes tokens for the first
+    public const string FirstExchangeClient = "clippyjobs-api";
+    public const string SecondExchangeClient = "clippyjobs-mcp";
+    public const string FirstAudience = FirstExchangeClient;
+    public const string SecondAudience = SecondExchangeClient;
 
     public static string UserPassword { get; } = $"pw-{Guid.NewGuid():N}";
 
@@ -53,7 +56,7 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
         builder.UseSetting("Idp:Clients:0:ClientId", ClientId);
         builder.UseSetting("Idp:Clients:0:ClientSecret", ClientSecret);
         builder.UseSetting("Idp:Clients:0:Roles:0", "Writer");
-        // Two clients that exchange tokens: "first" takes direct tokens for the first audience, "second" takes tokens that "first" made
+        // Two clients that exchange tokens, see the constants
         builder.UseSetting("Idp:Clients:1:ClientId", FirstExchangeClient);
         builder.UseSetting("Idp:Clients:1:ClientSecret", ExchangeSecret);
         builder.UseSetting("Idp:Clients:1:Exchange:0:SubjectAudience", "clippyjobs-api");

@@ -58,7 +58,7 @@ public class TokenExchangeTests(IdpFactory factory)
         var original = new JsonWebToken(subject);
         Assert.Equal(original.Subject, token.Subject);
         Assert.Equal([IdpFactory.SecondAudience], token.Audiences);
-        Assert.Equal(["Operator", "Reviewer"], token.GetPayloadValue<IEnumerable<string>>("role").Order());
+        Assert.Equal(["Operator", "Reviewer"], token.Claims.Where(claim => claim.Type == "role").Select(claim => claim.Value).Order());
         Assert.Equal("read-second", token.GetPayloadValue<string>("scope"));
         Assert.Equal(IdpFactory.FirstExchangeClient, token.GetPayloadValue<JsonElement>("act").GetProperty("sub").GetString());
         Assert.True(token.ValidTo <= original.ValidTo);
@@ -83,7 +83,7 @@ public class TokenExchangeTests(IdpFactory factory)
 
         using var response = await ExchangeAsync(IdpFactory.SecondExchangeClient, narrow, IdpFactory.FirstAudience);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(CancellationToken.None));
         var body = await TokenRequests.ReadJsonAsync(response);
         Assert.InRange(body.GetProperty("expires_in").GetInt32(), 110, 120);
         var token = Parse(body);
@@ -99,6 +99,7 @@ public class TokenExchangeTests(IdpFactory factory)
         using var first = await ExchangeAsync(IdpFactory.FirstExchangeClient, await UserTokenAsync());
         var narrow = (await TokenRequests.ReadJsonAsync(first)).GetProperty("access_token").GetString()!;
         using var second = await ExchangeAsync(IdpFactory.SecondExchangeClient, narrow);
+        Assert.True(second.StatusCode == HttpStatusCode.OK, await second.Content.ReadAsStringAsync(CancellationToken.None));
         var last = (await TokenRequests.ReadJsonAsync(second)).GetProperty("access_token").GetString()!;
 
         using var byTheSameClient = await ExchangeAsync(IdpFactory.FirstExchangeClient, narrow);
@@ -111,7 +112,7 @@ public class TokenExchangeTests(IdpFactory factory)
     }
 
     [Theory]
-    [InlineData("aud-other", null)]
+    [InlineData("clippyjobs-other", null)]
     [InlineData(IdpFactory.FirstAudience, null)]
     [InlineData(IdpFactory.SecondAudience, "read-first")]
     [InlineData(IdpFactory.SecondAudience, "write-second")]
