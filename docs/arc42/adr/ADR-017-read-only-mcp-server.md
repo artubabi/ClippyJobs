@@ -2,7 +2,7 @@
 
 [← Back to architecture decisions](../09-architecture-decisions.md)
 
-**Status:** Accepted
+**Status:** Accepted. The handling of the recruiter's token is being revisited in [ADR-019](ADR-019-mcp-validated-audience-bound-tokens.md) (proposed).
 
 ## Context
 An AI assistant for the recruiter (task 30), and later other MCP clients, should explain the system and the live data of the recruiter panel: postings, the pipeline, assessments, screening runs, the budget, fairness audits and the documentation. The agent already has an MCP server, but it runs in-process, belongs to one screening run and writes assessments ([ADR-002](ADR-002-agent-python-claude-agent-sdk.md), [ADR-003](ADR-003-api-agent-communication-and-tool-permissions.md)). The assistant only advises: the recruiter decides ([8.4.3](../08-crosscutting-concepts.md#843-human-approval)). Assessments and quotes derive from untrusted CVs ([8.4.1](../08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)).

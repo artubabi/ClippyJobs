@@ -2,7 +2,7 @@
 
 [← Back to architecture decisions](../09-architecture-decisions.md)
 
-**Status:** Accepted
+**Status:** Accepted. The handling of the recruiter's token is being revisited in [ADR-019](ADR-019-mcp-validated-audience-bound-tokens.md) (proposed).
 
 ## Context
 Recruiters ask how the system works (stages, "needs human review", error codes, the budget) and what the live data says (what waits for screening, why the agent gave a CV its score, what the last fairness audit found). The read-only MCP server of [ADR-017](ADR-017-read-only-mcp-server.md) already offers this data and the documentation as tools. Recruitment decisions belong to the recruiter ([ADR-007](ADR-007-human-decides-rejection.md), [8.4.3](../08-crosscutting-concepts.md#843-human-approval)). Assessments and quotes derive from untrusted CVs ([8.4.1](../08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)), and every model call costs money.
