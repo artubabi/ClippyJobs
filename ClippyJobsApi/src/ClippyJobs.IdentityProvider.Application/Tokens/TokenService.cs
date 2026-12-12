@@ -6,6 +6,7 @@ namespace ClippyJobs.IdentityProvider.Application.Tokens;
 public class TokenService(
     UserAuthenticationService authentication,
     ClientTokenService clients,
+    TokenExchangeService exchange,
     TokenGrantFactory grantFactory,
     ITokenPrincipalFactory principalFactory)
 {
@@ -13,6 +14,7 @@ public class TokenService(
     {
         TokenGrantType.Password => IssueForUserAsync(request.Username!, request.Password!, cancellationToken),
         TokenGrantType.ClientCredentials => IssueForClientAsync(request.ClientId!, cancellationToken),
+        TokenGrantType.TokenExchange => ExchangeAsync(request, cancellationToken),
         _ => throw new InvalidOperationException("The specified grant type is not supported."),
     };
 
@@ -26,6 +28,18 @@ public class TokenService(
     {
         var roles = await clients.GetRolesAsync(clientId, cancellationToken);
         return Grant(grantFactory.ForClient(clientId, roles));
+    }
+
+    private async Task<TokenResult> ExchangeAsync(TokenRequest request, CancellationToken cancellationToken)
+    {
+        // An anonymous request has no client, and so no rules
+        if (string.IsNullOrEmpty(request.ClientId))
+        {
+            return new TokenResult.InvalidGrant();
+        }
+
+        var grant = await exchange.ExchangeAsync(request.ClientId, request.Subject!, request.Audience, request.Scopes ?? [], cancellationToken);
+        return grant is null ? new TokenResult.InvalidGrant() : Grant(grant);
     }
 
     private TokenResult.Granted Grant(TokenGrant grant) => new(principalFactory.Create(grant));

@@ -22,6 +22,7 @@ public class TokenServiceTests
         return new TokenService(
             new UserAuthenticationService(_users, _hasher),
             new ClientTokenService(_clients),
+            new TokenExchangeService(new ClientTokenService(_clients), TimeProvider.System),
             new TokenGrantFactory(Options.Create(new IdpTokenOptions())),
             _principals);
     }
@@ -110,5 +111,34 @@ public class TokenServiceTests
             Created.Add((grant, principal));
             return principal;
         }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task A_token_exchange_without_a_client_is_an_invalid_grant(string? clientId)
+    {
+        var service = CreateService();
+        var subject = new SubjectToken("user-1", ["Operator"], ["aud-a"], DateTimeOffset.UtcNow.AddHours(1), null);
+
+        var result = await service.IssueAsync(new TokenRequest(TokenGrantType.TokenExchange, null, null, clientId, subject), CancellationToken.None);
+
+        Assert.IsType<TokenResult.InvalidGrant>(result);
+    }
+
+    [Fact]
+    public async Task A_token_exchange_is_granted_with_the_grant_of_the_rule_and_an_invalid_exchange_is_an_invalid_grant()
+    {
+        var service = CreateService();
+        _clients.Clients["first"] = new Client("first", "unused", [], [new ExchangeRule("aud-a", "aud-b", ["read-b"], TimeSpan.FromMinutes(10))]);
+        var subject = new SubjectToken("user-1", ["Operator"], ["aud-a"], DateTimeOffset.UtcNow.AddHours(1), null);
+
+        var granted = await service.IssueAsync(TokenRequest.ForTokenExchange("first", subject, "aud-b", []), CancellationToken.None);
+        var refused = await service.IssueAsync(TokenRequest.ForTokenExchange("first", subject with { Audiences = ["aud-x"] }, "aud-b", []), CancellationToken.None);
+
+        Assert.IsType<TokenResult.Granted>(granted);
+        var grant = _principals.Created.Single().Grant;
+        Assert.Equal(("user-1", "aud-b", "first"), (grant.Subject, grant.Audience, grant.Actor));
+        Assert.IsType<TokenResult.InvalidGrant>(refused);
     }
 }

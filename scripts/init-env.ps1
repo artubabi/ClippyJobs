@@ -96,6 +96,8 @@ Set-IfEmpty 'AGENT_CLIENT_ID' { 'clippyjobs-agent' }
 Set-IfEmpty 'AGENT_CLIENT_SECRET' { Get-Random-Hex 24 }
 Set-IfEmpty 'AGENT_SERVICE_API_KEY' { Get-Random-Hex 32 }
 Set-IfEmpty 'MCP_SERVICE_API_KEY' { Get-Random-Hex 32 }
+Set-IfEmpty 'API_IDP_CLIENT_SECRET' { Get-Random-Hex 32 }
+Set-IfEmpty 'MCP_IDP_CLIENT_SECRET' { Get-Random-Hex 32 }
 
 Write-Host ''
 if ((Get-EnvValue 'RECRUITER_PASSWORD') -ne '') {

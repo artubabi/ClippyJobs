@@ -14,7 +14,16 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
     public const string UserLogin = "alice";
     public const string ClientId = "svc-client";
 
+    // The names of the real clients, which are also the audiences their tokens are for: the first takes direct tokens (audience "clippyjobs-api")
+    // and makes tokens for the second, the second takes those and makes tokens for the first
+    public const string FirstExchangeClient = "clippyjobs-api";
+    public const string SecondExchangeClient = "clippyjobs-mcp";
+    public const string FirstAudience = FirstExchangeClient;
+    public const string SecondAudience = SecondExchangeClient;
+
     public static string UserPassword { get; } = $"pw-{Guid.NewGuid():N}";
+
+    public static string ExchangeSecret { get; } = $"secret-{Guid.NewGuid():N}";
 
     public static string ClientSecret { get; } = $"secret-{Guid.NewGuid():N}";
 
@@ -47,6 +56,20 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
         builder.UseSetting("Idp:Clients:0:ClientId", ClientId);
         builder.UseSetting("Idp:Clients:0:ClientSecret", ClientSecret);
         builder.UseSetting("Idp:Clients:0:Roles:0", "Writer");
+        // Two clients that exchange tokens, see the constants
+        builder.UseSetting("Idp:Clients:1:ClientId", FirstExchangeClient);
+        builder.UseSetting("Idp:Clients:1:ClientSecret", ExchangeSecret);
+        builder.UseSetting("Idp:Clients:1:Exchange:0:SubjectAudience", "clippyjobs-api");
+        builder.UseSetting("Idp:Clients:1:Exchange:0:Audience", SecondAudience);
+        builder.UseSetting("Idp:Clients:1:Exchange:0:Scopes:0", "read-second");
+        builder.UseSetting("Idp:Clients:1:Exchange:0:LifetimeMinutes", "10");
+        builder.UseSetting("Idp:Clients:2:ClientId", SecondExchangeClient);
+        builder.UseSetting("Idp:Clients:2:ClientSecret", ExchangeSecret);
+        builder.UseSetting("Idp:Clients:2:Exchange:0:SubjectAudience", SecondAudience);
+        builder.UseSetting("Idp:Clients:2:Exchange:0:SubjectActor", FirstExchangeClient);
+        builder.UseSetting("Idp:Clients:2:Exchange:0:Audience", FirstAudience);
+        builder.UseSetting("Idp:Clients:2:Exchange:0:Scopes:0", "read-first");
+        builder.UseSetting("Idp:Clients:2:Exchange:0:LifetimeMinutes", "2");
         builder.UseSetting("RateLimiting:Token:TokenLimit", "1000");
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "idp-.log"));
     }

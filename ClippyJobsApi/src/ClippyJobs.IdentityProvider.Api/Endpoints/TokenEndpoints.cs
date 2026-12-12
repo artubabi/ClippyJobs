@@ -1,6 +1,7 @@
 using ClippyJobs.IdentityProvider.Application.Tokens;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
+using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -23,7 +24,12 @@ public static class TokenEndpoints
         var request = context.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException("The OpenID Connect request cannot be retrieved.");
 
-        return ToResult(await tokens.IssueAsync(TokenRequestMapper.Map(request), context.RequestAborted));
+        // OpenIddict has already validated the subject token of an exchange (signature, issuer, lifetime) before this endpoint runs
+        var subject = request.IsTokenExchangeGrantType()
+            ? (await context.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme)).Principal
+            : null;
+
+        return ToResult(await tokens.IssueAsync(TokenRequestMapper.Map(request, subject), context.RequestAborted));
     }
 
     public static IResult ToResult(TokenResult result) => result switch

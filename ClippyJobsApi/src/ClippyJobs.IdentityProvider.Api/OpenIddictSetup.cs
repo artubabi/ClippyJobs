@@ -16,7 +16,7 @@ public static class OpenIddictSetup
             .AddServer(server =>
             {
                 server.SetTokenEndpointUris(TokenEndpointPath);
-                server.AllowPasswordFlow().AllowClientCredentialsFlow();
+                server.AllowPasswordFlow().AllowClientCredentialsFlow().AllowTokenExchangeFlow();
                 server.AcceptAnonymousClients();
                 server.DisableAccessTokenEncryption();
                 server.AddEphemeralEncryptionKey();
@@ -32,6 +32,15 @@ public static class OpenIddictSetup
             {
                 server.Issuer = new Uri(idp.Value.Issuer);
                 server.SigningCredentials.Add(LoadSigningCredentials(idp.Value.SigningKeyPem));
+                foreach (var audience in idp.Value.ExchangeAudiences)
+                {
+                    server.Audiences.Add(audience);
+                }
+
+                foreach (var scope in idp.Value.ExchangeScopes)
+                {
+                    server.Scopes.Add(scope);
+                }
             });
 
         return services;

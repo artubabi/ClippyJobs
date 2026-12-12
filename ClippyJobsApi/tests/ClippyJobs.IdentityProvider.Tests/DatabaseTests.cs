@@ -67,7 +67,7 @@ public class DatabaseTests(IdpFactory factory)
 
         var after = (Count("SELECT COUNT(*) FROM idp.Users"), Count("SELECT COUNT(*) FROM idp.UserRoles"), Count("SELECT COUNT(*) FROM idp.OpenIddictApplications"));
         Assert.Equal(before, after);
-        Assert.Equal((1, 2, 1), after);
+        Assert.Equal((1, 2, 3), after);
     }
 
     [Fact]
