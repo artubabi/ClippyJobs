@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text;
 using ClippyJobs.McpServer.Api.Security;
 using ClippyJobs.McpServer.Infrastructure.Security;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using Serilog.Events;
 
@@ -14,7 +16,8 @@ public class HygieneTests
     [Fact]
     public async Task A_sentinel_token_never_appears_in_logs_or_tool_results()
     {
-        var sentinel = TestTokens.WithoutSignature("sentinel", "SENTINEL-TOKEN-7f3a9c");
+        var sentinel = TestTokens.Create("sentinel");
+        var parts = sentinel.Split('.');
         await using var factory = new McpServerFactory();
         factory.Api.Json("/job-postings", """[{"id":"1"}]""");
         factory.Api.Json("/agent-status", """{"code":"auth.forbidden"}""", HttpStatusCode.Forbidden);
@@ -32,11 +35,11 @@ public class HygieneTests
         texts.Add(ToolHarness.Text(await client.CallToolAsync("search_docs", new Dictionary<string, object?> { ["query"] = "token" }, cancellationToken: CancellationToken.None)));
 
         Assert.Contains(factory.Api.Requests, request => request.Authorization == $"Bearer {sentinel}");
-        Assert.All(texts, text => Assert.DoesNotContain("SENTINEL-TOKEN", text, StringComparison.Ordinal));
+        Assert.All(texts, text => Assert.All(parts, part => Assert.DoesNotContain(part, text, StringComparison.Ordinal)));
         var events = factory.LogSink.Events;
         Assert.NotEmpty(events);
         Assert.Contains(events, logEvent => logEvent.Level <= LogEventLevel.Debug);
-        Assert.All(events, logEvent => Assert.DoesNotContain("SENTINEL-TOKEN", Render(logEvent), StringComparison.Ordinal));
+        Assert.All(events, logEvent => Assert.All(parts, part => Assert.DoesNotContain(part, Render(logEvent), StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -44,7 +47,7 @@ public class HygieneTests
     {
         await using var factory = new McpServerFactory();
         factory.Api.Json("/job-postings", """[{"title":"RESULT-MARKER-91"}]""");
-        await using var client = await factory.ConnectAsync("a.b.c");
+        await using var client = await factory.ConnectAsync(TestTokens.Create());
 
         await client.CallToolAsync("list_postings", new Dictionary<string, object?>(), cancellationToken: CancellationToken.None);
         await client.CallToolAsync("search_docs", new Dictionary<string, object?> { ["query"] = "ARGUMENT-MARKER-42 budget" }, cancellationToken: CancellationToken.None);
@@ -75,13 +78,18 @@ public class HygieneTests
     }
 
     [Fact]
-    public void The_rate_limit_partition_is_the_subject_of_the_unvalidated_token()
+    public void The_rate_limit_partition_is_the_verified_subject_and_unidentified_without_one()
     {
-        Assert.Equal("sub:recruiter", RecruiterPartition.KeyFor(TestTokens.WithoutSignature("recruiter")));
-        Assert.Equal("sub:recruiter", RecruiterPartition.KeyFor(TestTokens.WithoutSignature("recruiter", "forged-signature")));
-        Assert.Equal(RecruiterPartition.Unidentified, RecruiterPartition.KeyFor("not-a-jwt"));
-        Assert.Equal(RecruiterPartition.Unidentified, RecruiterPartition.KeyFor(TestTokens.WithoutSignature(string.Empty)));
-        Assert.Equal(RecruiterPartition.Unidentified, RecruiterPartition.KeyFor((string?)null));
+        var verified = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "recruiter")], "Bearer")),
+        };
+        var noSubject = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([], "Bearer")) };
+        var anonymous = new DefaultHttpContext();
+
+        Assert.Equal("sub:recruiter", RecruiterPartition.KeyFor(verified));
+        Assert.Equal(RecruiterPartition.Unidentified, RecruiterPartition.KeyFor(noSubject));
+        Assert.Equal(RecruiterPartition.Unidentified, RecruiterPartition.KeyFor(anonymous));
     }
 
     private static string Render(LogEvent logEvent) =>

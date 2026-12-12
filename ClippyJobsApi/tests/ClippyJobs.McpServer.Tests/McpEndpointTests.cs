@@ -9,7 +9,7 @@ namespace ClippyJobs.McpServer.Tests;
 /// <summary>The server over HTTP with the SDK's client: initialise, list and call tools with the service key and a token, 401 without them.</summary>
 public class McpEndpointTests(McpServerFactory factory) : IClassFixture<McpServerFactory>
 {
-    private const string Token = "header.payload.signature";
+    private static readonly string Token = TestTokens.Create();
 
     private static StringContent InitializeRequest() => new(
         """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"raw","version":"1"}}}""",
@@ -56,15 +56,15 @@ public class McpEndpointTests(McpServerFactory factory) : IClassFixture<McpServe
     }
 
     [Theory]
-    [InlineData(null, Token)]
-    [InlineData("wrong-key-wrong-key-wrong-key-wrong-key", Token)]
-    [InlineData(McpServerFactory.ServiceKey + "x", Token)]
-    [InlineData("", Token)]
-    [InlineData(McpServerFactory.ServiceKey, null)]
-    [InlineData(null, null)]
-    public async Task A_request_without_the_service_key_or_without_a_bearer_token_is_unauthorized(string? serviceKey, string? token)
+    [InlineData(null, true)]
+    [InlineData("wrong-key-wrong-key-wrong-key-wrong-key", true)]
+    [InlineData(McpServerFactory.ServiceKey + "x", true)]
+    [InlineData("", true)]
+    [InlineData(McpServerFactory.ServiceKey, false)]
+    [InlineData(null, false)]
+    public async Task A_request_without_the_service_key_or_without_a_bearer_token_is_unauthorized(string? serviceKey, bool withToken)
     {
-        using var response = await PostAsync(serviceKey, token);
+        using var response = await PostAsync(serviceKey, withToken ? Token : null);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);

@@ -13,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddClippyJobsSerilog();
 builder.Services.AddClippyJobsHosting();
 builder.Services.AddMcpServerInfrastructure(builder.Configuration);
+builder.Services.AddMcpAuthentication(builder.Configuration);
 builder.Services.AddMcpEndpoint(builder.Configuration);
 
 var app = builder.Build();

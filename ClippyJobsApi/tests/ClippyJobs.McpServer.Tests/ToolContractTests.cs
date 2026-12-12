@@ -15,7 +15,7 @@ public class ToolContractTests(McpServerFactory factory) : IClassFixture<McpServ
     [Fact]
     public async Task The_tools_match_the_golden_contract()
     {
-        await using var client = await factory.ConnectAsync("a.b.c");
+        await using var client = await factory.ConnectAsync(TestTokens.Create());
         var tools = await client.ListToolsAsync(cancellationToken: CancellationToken.None);
 
         var actual = new JsonArray([.. tools.OrderBy(tool => tool.Name, StringComparer.Ordinal).Select(tool => (JsonNode)new JsonObject
