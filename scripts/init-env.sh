@@ -91,6 +91,8 @@ if [[ -n "$(value_of RECRUITER_PASSWORD)" ]]; then
 fi
 set_if_empty AGENT_CLIENT_ID gen_client_id
 set_if_empty AGENT_CLIENT_SECRET gen_secret
+set_if_empty API_IDP_CLIENT_SECRET gen_service_key
+set_if_empty MCP_IDP_CLIENT_SECRET gen_service_key
 set_if_empty AGENT_SERVICE_API_KEY gen_service_key
 set_if_empty MCP_SERVICE_API_KEY gen_service_key
 

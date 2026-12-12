@@ -60,6 +60,9 @@ internal sealed class FakeClientDirectory : IClientDirectory
     public Task<IReadOnlyCollection<string>> GetRolesAsync(string clientId, CancellationToken cancellationToken) =>
         Task.FromResult(Clients.TryGetValue(clientId, out var client) ? client.Roles : []);
 
+    public Task<IReadOnlyCollection<ExchangeRule>> GetExchangeRulesAsync(string clientId, CancellationToken cancellationToken) =>
+        Task.FromResult(Clients.TryGetValue(clientId, out var client) ? client.Exchange : []);
+
     public Task UpsertAsync(Client client, CancellationToken cancellationToken)
     {
         Clients[client.ClientId] = client;

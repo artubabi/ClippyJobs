@@ -58,6 +58,19 @@ services:
       Idp__Clients__0__ClientId: ${AGENT_CLIENT_ID:?Set AGENT_CLIENT_ID in .env}
       Idp__Clients__0__ClientSecret: ${AGENT_CLIENT_SECRET:?Set AGENT_CLIENT_SECRET in .env}
       Idp__Clients__0__Roles__0: Agent
+      Idp__Clients__1__ClientId: clippyjobs-api
+      Idp__Clients__1__ClientSecret: ${API_IDP_CLIENT_SECRET:?Set API_IDP_CLIENT_SECRET in .env (scripts/init-env.sh)}
+      Idp__Clients__1__Exchange__0__SubjectAudience: clippyjobs-api
+      Idp__Clients__1__Exchange__0__Audience: clippyjobs-mcp
+      Idp__Clients__1__Exchange__0__Scopes__0: mcp:read
+      Idp__Clients__1__Exchange__0__LifetimeMinutes: ${MCP_TOKEN_LIFETIME_MINUTES:-10}
+      Idp__Clients__2__ClientId: clippyjobs-mcp
+      Idp__Clients__2__ClientSecret: ${MCP_IDP_CLIENT_SECRET:?Set MCP_IDP_CLIENT_SECRET in .env (scripts/init-env.sh)}
+      Idp__Clients__2__Exchange__0__SubjectAudience: clippyjobs-mcp
+      Idp__Clients__2__Exchange__0__SubjectActor: clippyjobs-api
+      Idp__Clients__2__Exchange__0__Audience: clippyjobs-api
+      Idp__Clients__2__Exchange__0__Scopes__0: api:read
+      Idp__Clients__2__Exchange__0__LifetimeMinutes: ${MCP_API_TOKEN_LIFETIME_MINUTES:-2}
       RateLimiting__Token__TokenLimit: ${RATE_LIMIT_TOKEN_BURST:-10}
       RateLimiting__Token__TokensPerPeriod: ${RATE_LIMIT_TOKEN_REFILL:-1}
       RateLimiting__Token__ReplenishmentPeriodSeconds: ${RATE_LIMIT_TOKEN_PERIOD_SECONDS:-30}

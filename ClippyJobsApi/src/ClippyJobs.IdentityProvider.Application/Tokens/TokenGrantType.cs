@@ -4,4 +4,5 @@ public enum TokenGrantType
 {
     Password,
     ClientCredentials,
+    TokenExchange,
 }
