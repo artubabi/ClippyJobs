@@ -5,6 +5,7 @@ using System.Text.Json;
 using ClippyJobs.Api.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Serilog.Events;
 
 namespace ClippyJobs.Api.IntegrationTests;
@@ -78,6 +79,33 @@ public class DelegatedTokenUnitTests
         Assert.True(DelegatedToken.IsDelegated(user));
         Assert.Equal("clippyjobs-api", DelegatedToken.ActorOf(user));
         Assert.True(user.IsInRole("Recruiter"));
+    }
+
+    [Fact]
+    public void A_shortened_actor_does_not_split_a_surrogate_pair()
+    {
+        var actor = DelegatedToken.ActorOf(User(new Claim("act", $$"""{"sub":"{{new string('a', 63)}}😀"}""")))!;
+
+        Assert.Equal(63, actor.Length);
+    }
+
+    [Fact]
+    public async Task The_recruiter_and_agent_policies_and_the_fallback_policy_all_carry_the_requirement()
+    {
+        using var provider = new Microsoft.Extensions.DependencyInjection.ServiceCollection()
+            .AddLogging()
+            .AddClippyJobsAuthentication(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build())
+            .BuildServiceProvider();
+        var policies = provider.GetRequiredService<IAuthorizationPolicyProvider>();
+
+        var recruiter = await policies.GetPolicyAsync(PolicyNames.Recruiter);
+        var agent = await policies.GetPolicyAsync(PolicyNames.Agent);
+        var fallback = await policies.GetFallbackPolicyAsync();
+
+        foreach (var policy in new[] { recruiter, agent, fallback })
+        {
+            Assert.Contains(policy!.Requirements, requirement => requirement is ReadOnlyForDelegatedTokensRequirement);
+        }
     }
 
     [Fact]

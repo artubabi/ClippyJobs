@@ -21,6 +21,9 @@ public static class DelegatedToken
         return claim is null ? null : ReadSubject(claim.Value);
     }
 
+    private static string Shorten(string actor) =>
+        actor.Length <= MaxActorLength ? actor : actor[..(char.IsHighSurrogate(actor[MaxActorLength - 1]) ? MaxActorLength - 1 : MaxActorLength)];
+
     private static string ReadSubject(string json)
     {
         try
@@ -30,7 +33,7 @@ public static class DelegatedToken
                 && root.TryGetProperty("sub", out var sub)
                 && sub.ValueKind == JsonValueKind.String
                 && sub.GetString() is { Length: > 0 } actor
-                    ? actor.Length <= MaxActorLength ? actor : actor[..MaxActorLength]
+                    ? Shorten(actor)
                     : UnknownActor;
         }
         catch (JsonException)
