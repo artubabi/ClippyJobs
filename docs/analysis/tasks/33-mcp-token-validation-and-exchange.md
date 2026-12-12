@@ -19,7 +19,7 @@ The task is delivered in four pull requests, each safe to merge on its own (the 
 |----|---------|-------|
 | 1 | Stage 1: the MCP server validates the token | Done |
 | 2a | Spike and IdP: the token exchange grant, exchange rules, scopes and audiences, the `clippyjobs-api` and `clippyjobs-mcp` clients and their secrets. Nothing calls the exchange yet | Done |
-| 2b | API: read-only rule for tokens with `act`, `act` in the audit and log context. No effect until tokens carry `act` | Planned |
+| 2b | API: read-only rule for tokens with `act`, `act` in the log context. No effect until tokens carry `act` | Done |
 | 2c | The switch: the API exchanges for the assistant, the MCP server takes `clippyjobs-mcp` tokens and exchanges them (port, cache), the agent text, the direct MCP-audience token for clients, remaining docs, ADR-019 Accepted | Planned |
 
 ## Scope
@@ -61,6 +61,7 @@ Check [ADR-019](../../arc42/adr/ADR-019-mcp-validated-audience-bound-tokens.md#a
    - The assistant endpoint exchanges the validated recruiter token for a `clippyjobs-mcp` token and sends that to the agent in `X-Recruiter-Token` (the header keeps its name; it now carries the narrow token). An IdP failure is a `502`-style error with its own code in the error tables; the token is never logged.
    - An authorisation requirement for tokens with an `act` claim: `GET` and `HEAD` only, `403` with the existing forbidden code otherwise. It applies to every policy of the recruiter endpoints.
    - The audit and log context records `act` (the delegating client) next to the recruiter.
+   - **As built in 2b:** the requirement (`ReadOnlyForDelegatedTokensRequirement`) is on the `Recruiter` and `Agent` policies and on the fallback policy. `act` goes into the log context as `DelegatedBy`, in the request log line too. It is not added to the audit trail: a delegated token cannot write, so it never causes an entry (arc42 [8.11](../../arc42/08-crosscutting-concepts.md#811-auditing)).
 8. **MCP server**:
    - The audience is now `clippyjobs-mcp` and the scope `mcp:read`; the panel token (`aud=clippyjobs-api`) is refused with `401`.
    - An `IApiTokenExchange` port in Domain (`Task<string> ForApiAsync(string subjectToken)`), implemented in Infrastructure with a typed `HttpClient` to the IdP token endpoint (client credentials of the `mcp` client, RFC 8693 parameters), the resilience settings of the API client and an in-memory cache per subject token (`jti`) until 30 seconds before the exchanged token expires, bounded in size.
@@ -73,7 +74,7 @@ Check [ADR-019](../../arc42/adr/ADR-019-mcp-validated-audience-bound-tokens.md#a
 - [ ] The spike result is in ADR-019 and every assumption A1 to A6 is marked as checked or the decision is changed accordingly. *A1 is checked and the decision refined (2a); A2 to A6 follow with 2b and 2c.*
 - [x] Stage 1: an invalid, expired, foreign-issuer or role-less token gets `401` before any rate-limit slot is used and before any API call; the rate-limit key is the verified `sub`; forged `sub` values cannot choose a bucket.
 - [ ] Stage 2: the agent and the CLI only ever hold a `clippyjobs-mcp` token with `mcp:read`; it is refused by every API endpoint (wrong audience), and a panel token is refused by the MCP server.
-- [ ] A token exchanged for the API is accepted on `GET` and `HEAD` and refused on every other method, on every endpoint, with the existing forbidden code; a direct recruiter token still works as before.
+- [ ] A token exchanged for the API is accepted on `GET` and `HEAD` and refused on every other method, on every endpoint, with the existing forbidden code; a direct recruiter token still works as before. *The API rule is done and tested with signed test tokens (2b); the end-to-end check with a real exchanged token follows with 2c.*
 - [ ] The exchange never widens roles or scopes, never outlives its configured lifetime or its subject token, and is only possible for the configured clients and audiences. A subject token of the wrong audience, or one that already has `act`, is refused, so a narrow token cannot be renewed by exchanging it again.
 - [ ] The cache returns the same token for repeated calls, asks the IdP again after the lifetime, is bounded, and survives an IdP error without caching it.
 - [ ] A recruiter sees the same data through the assistant as before; `tool-contract.json` is unchanged and the existing integration and contract suites pass.

@@ -24,10 +24,11 @@ public static class AuthenticationSetup
                 bearer.TokenValidationParameters.NameClaimType = SubjectClaimType;
             });
 
+        services.AddSingleton<IAuthorizationHandler, ReadOnlyForDelegatedTokensHandler>();
         services.AddAuthorizationBuilder()
-            .AddPolicy(PolicyNames.Recruiter, policy => policy.RequireRole(PolicyNames.Recruiter))
-            .AddPolicy(PolicyNames.Agent, policy => policy.RequireRole(PolicyNames.Agent))
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+            .AddPolicy(PolicyNames.Recruiter, policy => policy.RequireRole(PolicyNames.Recruiter).AddRequirements(new ReadOnlyForDelegatedTokensRequirement()))
+            .AddPolicy(PolicyNames.Agent, policy => policy.RequireRole(PolicyNames.Agent).AddRequirements(new ReadOnlyForDelegatedTokensRequirement()))
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().AddRequirements(new ReadOnlyForDelegatedTokensRequirement()).Build());
 
         return services;
     }
