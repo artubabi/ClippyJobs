@@ -23,22 +23,27 @@ public static class TestTokens
         string audience = Audience,
         TimeSpan? lifetime = null,
         bool foreignKey = false,
-        string? signaturePadding = null)
+        bool withSubject = true,
+        TimeSpan? notBeforeIn = null)
     {
-        var claims = (roles ?? ["Recruiter"]).Select(role => new Claim("role", role)).Append(new Claim("sub", subject));
+        var claims = (roles ?? ["Recruiter"]).Select(role => new Claim("role", role)).ToList();
+        if (withSubject)
+        {
+            claims.Add(new Claim("sub", subject));
+        }
+
         var now = DateTime.UtcNow;
         var life = lifetime ?? TimeSpan.FromMinutes(5);
-        var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
             Audience = audience,
             Subject = new ClaimsIdentity(claims),
-            NotBefore = life < TimeSpan.Zero ? now.AddMinutes(-10) : now.AddMinutes(-1),
-            IssuedAt = life < TimeSpan.Zero ? now.AddMinutes(-10) : now.AddMinutes(-1),
+            NotBefore = notBeforeIn is { } later ? now.Add(later) : life < TimeSpan.Zero ? now.AddMinutes(-60) : now.AddMinutes(-1),
+            IssuedAt = life < TimeSpan.Zero ? now.AddMinutes(-60) : now.AddMinutes(-1),
             Expires = now.Add(life),
             SigningCredentials = new SigningCredentials(foreignKey ? ForeignKey : SigningKey, SecurityAlgorithms.RsaSha256),
         });
-        return signaturePadding is null ? token : token + signaturePadding;
     }
 
     /// <summary>A JWT-shaped token that claims <c>alg: none</c> and the given <c>sub</c>, with whatever signature part is passed.</summary>

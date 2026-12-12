@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using ClippyJobs.McpServer.Api.Security;
 using ClippyJobs.McpServer.Infrastructure.Security;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using Serilog.Events;
@@ -81,9 +82,9 @@ public class HygieneTests
     {
         var verified = new DefaultHttpContext
         {
-            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", "recruiter")], "Bearer")),
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "recruiter")], "Bearer")),
         };
-        var noSubject = new DefaultHttpContext { User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([], "Bearer")) };
+        var noSubject = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([], "Bearer")) };
         var anonymous = new DefaultHttpContext();
 
         Assert.Equal("sub:recruiter", RecruiterPartition.KeyFor(verified));

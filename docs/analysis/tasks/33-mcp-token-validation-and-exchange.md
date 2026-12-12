@@ -19,7 +19,7 @@ The MCP server stops trusting and passing on an unvalidated, full-power recruite
 
 ## Background
 The current flow, the five weaknesses and the decision are in [ADR-019](../../arc42/adr/ADR-019-mcp-validated-audience-bound-tokens.md); the current token rules are in [8.3](../../arc42/08-crosscutting-concepts.md#83-authentication-and-authorisation). This task adds no second description of them. What the code looks like today:
-- `McpRequestGuard` checks the service key and that a bearer header exists, `RecruiterPartition` reads `sub` without validating, `RecruiterTokenAccessor` keeps the token for the request, and `ClippyJobsApiClient` sends it to the API (arc42 5.7).
+- Before stage 1: `McpRequestGuard` checked the service key and that a bearer header exists, `RecruiterPartition` read `sub` without validating, `RecruiterTokenAccessor` kept the token for the request, and `ClippyJobsApiClient` sends it to the API. Stage 1 changed the first two (arc42 5.7 describes the current state).
 - The IdP (`OpenIddictSetup`) allows the `password` and `client_credentials` grants only, has no scopes or per-client audience, and disables token storage.
 - The API validates the token with `AddJwtBearer` (`Jwt__Authority`, audience `clippyjobs-api`, role claim `role`) and has the `Recruiter` and `Agent` policies.
 - In compose, `mcp` is on `backend` only (like `idp`, so it can reach it) and starts after `api`.
@@ -35,7 +35,7 @@ Check [ADR-019](../../arc42/adr/ADR-019-mcp-validated-audience-bound-tokens.md#a
 
 ### Stage 1: validate in the MCP server (no IdP or API change)
 1. `Microsoft.AspNetCore.Authentication.JwtBearer` in the MCP server like the API: authority from `Mcp__Authority` (compose: `http://idp:8080`, `RequireHttpsMetadata` false in compose only), issuer, signature, lifetime, `role` as role claim, audience `clippyjobs-api` (still the panel token), `Recruiter` role required. A package of the same family the API already uses, so no new licence.
-2. `McpRequestGuard` keeps the service key and the `/mcp` path check; the token check moves to the authentication scheme, so an invalid token is `401` with the same body and headers as today. The guard no longer stores the raw header: `RecruiterTokenAccessor` keeps the validated token.
+2. `McpRequestGuard` keeps the service key and the `/mcp` path check; the token check moves to the authentication scheme, so an invalid token is `401` with the same body and headers as today. The guard stores the token only after it has been validated, so `RecruiterTokenAccessor` keeps a validated token (implemented in the guard, which calls the authentication scheme itself so that the check runs before the rate limiter).
 3. `RecruiterPartition.KeyFor` uses the verified `sub` (`sub:<id>`) and `unidentified` stays for requests without a valid token. The comment about the forgeable `sub` goes, and the `McpTotal` comment is reduced to what is still true (a ceiling for all requests).
 4. Compose: `mcp` gets `Mcp__Authority` and starts after `idp`. `.env.example` and `scripts/init-env.*` need nothing new.
 5. Docs: 8.3 (the MCP row: the token is validated at the MCP server and still forwarded), 8.4.7, 5.7 (`McpRequestGuard` row, the sentence "The token is not validated here"), 7.2 (`Mcp__Authority`), the threat model rows that mention a forged `sub` or an unvalidated token.
