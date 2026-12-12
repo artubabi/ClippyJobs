@@ -71,6 +71,14 @@ services:
       Idp__Clients__2__Exchange__0__Audience: clippyjobs-api
       Idp__Clients__2__Exchange__0__Scopes__0: api:read
       Idp__Clients__2__Exchange__0__LifetimeMinutes: ${MCP_API_TOKEN_LIFETIME_MINUTES:-2}
+      Idp__Clients__2__Exchange__1__SubjectAudience: clippyjobs-mcp
+      Idp__Clients__2__Exchange__1__Audience: clippyjobs-api
+      Idp__Clients__2__Exchange__1__Scopes__0: api:read
+      Idp__Clients__2__Exchange__1__LifetimeMinutes: ${MCP_API_TOKEN_LIFETIME_MINUTES:-2}
+      Idp__Token__Resources__0__Uri: http://mcp:8080/mcp
+      Idp__Token__Resources__0__Audience: clippyjobs-mcp
+      Idp__Token__Resources__0__Scopes__0: mcp:read
+      Idp__Token__Resources__0__LifetimeMinutes: ${MCP_DIRECT_TOKEN_LIFETIME_MINUTES:-60}
       RateLimiting__Token__TokenLimit: ${RATE_LIMIT_TOKEN_BURST:-10}
       RateLimiting__Token__TokensPerPeriod: ${RATE_LIMIT_TOKEN_REFILL:-1}
       RateLimiting__Token__ReplenishmentPeriodSeconds: ${RATE_LIMIT_TOKEN_PERIOD_SECONDS:-30}

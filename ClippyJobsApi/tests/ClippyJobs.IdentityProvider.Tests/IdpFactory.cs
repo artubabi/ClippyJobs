@@ -16,6 +16,8 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
 
     // The names of the real clients, which are also the audiences their tokens are for: the first takes direct tokens (audience "clippyjobs-api")
     // and makes tokens for the second, the second takes those and makes tokens for the first
+    public const string ResourceUri = "http://resource.test/api";
+    public const string ResourceAudience = "resource-audience";
     public const string FirstExchangeClient = "clippyjobs-api";
     public const string SecondExchangeClient = "clippyjobs-mcp";
     public const string FirstAudience = FirstExchangeClient;
@@ -53,6 +55,10 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
         builder.UseSetting("Idp:Users:0:PasswordHash", UserPasswordHash);
         builder.UseSetting("Idp:Users:0:Roles:0", "Operator");
         builder.UseSetting("Idp:Users:0:Roles:1", "Reviewer");
+        builder.UseSetting("Idp:Token:Resources:0:Uri", ResourceUri);
+        builder.UseSetting("Idp:Token:Resources:0:Audience", ResourceAudience);
+        builder.UseSetting("Idp:Token:Resources:0:Scopes:0", "read-resource");
+        builder.UseSetting("Idp:Token:Resources:0:LifetimeMinutes", "7");
         builder.UseSetting("Idp:Clients:0:ClientId", ClientId);
         builder.UseSetting("Idp:Clients:0:ClientSecret", ClientSecret);
         builder.UseSetting("Idp:Clients:0:Roles:0", "Writer");

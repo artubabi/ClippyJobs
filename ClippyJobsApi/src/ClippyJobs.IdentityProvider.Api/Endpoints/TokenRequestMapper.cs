@@ -12,7 +12,11 @@ public static class TokenRequestMapper
     {
         if (request.IsPasswordGrantType())
         {
-            return TokenRequest.ForPassword(request.Username!, request.Password!);
+            // More than one resource is not supported: it matches no configured resource
+            return TokenRequest.ForPassword(
+                request.Username!,
+                request.Password!,
+                request.Resources is { Length: > 1 } ? string.Empty : request.Resources?.SingleOrDefault());
         }
 
         if (request.IsClientCredentialsGrantType())

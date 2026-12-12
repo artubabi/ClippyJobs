@@ -77,7 +77,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 30 | [AI assistant for the recruiter](tasks/30-ai-assistant.md) | `feature/ai-assistant` | 29 | API, Agent, App | Done |
 | 31 | [Identity provider: minimal endpoint and command services](tasks/31-idp-endpoints-and-commands.md) | `feature/idp-endpoints-and-commands` | 26 | IdP | Done |
 | 32 | [MCP server layering](tasks/32-mcp-server-layering.md) | `feature/mcp-layering` | 29, 26 | MCP | Done |
-| 33 | [MCP token validation and exchange](tasks/33-mcp-token-validation-and-exchange.md) | `feature/mcp-oauth` | 29, 30, 31, 32 | MCP, IdP, API | Stages 1, 2a and 2b done, 2c planned (analysis: [ADR-019](../arc42/adr/ADR-019-mcp-validated-audience-bound-tokens.md)) |
+| 33 | [MCP token validation and exchange](tasks/33-mcp-token-validation-and-exchange.md) | `feature/mcp-oauth` | 29, 30, 31, 32 | MCP, IdP, API | Stages 1, 2a, 2b and 2c done, 2d planned (analysis: [ADR-019](../arc42/adr/ADR-019-mcp-validated-audience-bound-tokens.md)) |
 
 ## Dependency Graph
 
