@@ -21,7 +21,7 @@ public static class DependencyInjection
         services.Configure<IdpOptions>(configuration.GetSection("Idp"));
         services.AddOptions<IdpTokenOptions>()
             .Bind(configuration.GetSection("Idp:Token"))
-            .Validate(IdpTokenOptions.IsValid, "Every Idp:Token:Resources entry needs an absolute URI (once), an audience, a scope and a positive lifetime.")
+            .Validate(IdpTokenOptions.IsValid, "Every Idp:Token:Resources entry needs an absolute http(s) URI without fragment or user information (once), an audience, scope names without spaces and a positive lifetime.")
             .ValidateOnStart();
 
         services.AddDbContext<IdpDbContext>(options => options

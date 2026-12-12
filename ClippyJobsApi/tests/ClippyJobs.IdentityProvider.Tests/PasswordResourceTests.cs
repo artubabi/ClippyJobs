@@ -48,7 +48,38 @@ public class PasswordResourceTests(IdpFactory factory)
         using var response = await PasswordAsync(IdpFactory.UserPassword, [resource]);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.DoesNotContain("access_token", await response.Content.ReadAsStringAsync(CancellationToken.None), StringComparison.Ordinal);
+        var body = await TokenRequests.ReadJsonAsync(response);
+        Assert.True(body.GetProperty("error").GetString() is "invalid_target" or "invalid_request" or "invalid_grant");
+        Assert.DoesNotContain("access_token", body.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_direct_token_for_the_resource_is_exchanged_by_the_client_of_that_audience_and_by_no_other()
+    {
+        using var direct = await PasswordAsync(IdpFactory.UserPassword, [IdpFactory.ResourceUri]);
+        var subject = (await TokenRequests.ReadJsonAsync(direct)).GetProperty("access_token").GetString()!;
+
+        async Task<HttpResponseMessage> ExchangeAsync(string clientId)
+        {
+            using var client = factory.CreateClient();
+            return await client.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["grant_type"] = "urn:ietf:params:oauth:grant-type:token-exchange",
+                ["client_id"] = clientId,
+                ["client_secret"] = IdpFactory.ExchangeSecret,
+                ["subject_token"] = subject,
+                ["subject_token_type"] = "urn:ietf:params:oauth:token-type:access_token",
+            }), CancellationToken.None);
+        }
+
+        using var accepted = await ExchangeAsync(IdpFactory.SecondExchangeClient);
+        using var refused = await ExchangeAsync(IdpFactory.FirstExchangeClient);
+
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        var token = new JsonWebToken((await TokenRequests.ReadJsonAsync(accepted)).GetProperty("access_token").GetString());
+        Assert.Equal([IdpFactory.FirstAudience], token.Audiences);
+        Assert.Equal(IdpFactory.SecondExchangeClient, token.GetPayloadValue<JsonElement>("act").GetProperty("sub").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
     }
 
     [Fact]

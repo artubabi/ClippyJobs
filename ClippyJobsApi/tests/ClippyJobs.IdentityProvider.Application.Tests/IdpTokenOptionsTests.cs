@@ -26,6 +26,21 @@ public class IdpTokenOptionsTests
         Assert.False(IdpTokenOptions.IsValid(new IdpTokenOptions { Resources = [resource] }));
     }
 
+    [Theory]
+    [InlineData("ftp://r.test/x")]
+    [InlineData("http://r.test/x#part")]
+    [InlineData("http://user:pw@r.test/x")]
+    public void A_resource_uri_with_another_scheme_a_fragment_or_user_information_is_invalid(string uri) =>
+        Assert.False(IdpTokenOptions.IsValid(new IdpTokenOptions { Resources = [Resource(uri)] }));
+
+    [Fact]
+    public void A_scope_with_whitespace_is_invalid() =>
+        Assert.False(IdpTokenOptions.IsValid(new IdpTokenOptions { Resources = [new IdpResourceOptions { Uri = "http://r.test/x", Audience = "aud", Scopes = ["read write"], LifetimeMinutes = 5 }] }));
+
+    [Fact]
+    public void Two_spellings_of_one_uri_are_a_repeated_resource() =>
+        Assert.False(IdpTokenOptions.IsValid(new IdpTokenOptions { Resources = [Resource("http://r.test/x"), Resource("HTTP://R.TEST/x")] }));
+
     [Fact]
     public void A_resource_without_scopes_or_a_repeated_uri_is_invalid()
     {

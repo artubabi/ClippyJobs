@@ -17,7 +17,7 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
     // The names of the real clients, which are also the audiences their tokens are for: the first takes direct tokens (audience "clippyjobs-api")
     // and makes tokens for the second, the second takes those and makes tokens for the first
     public const string ResourceUri = "http://resource.test/api";
-    public const string ResourceAudience = "resource-audience";
+    public const string ResourceAudience = SecondAudience;
     public const string FirstExchangeClient = "clippyjobs-api";
     public const string SecondExchangeClient = "clippyjobs-mcp";
     public const string FirstAudience = FirstExchangeClient;
@@ -76,6 +76,10 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
         builder.UseSetting("Idp:Clients:2:Exchange:0:Audience", FirstAudience);
         builder.UseSetting("Idp:Clients:2:Exchange:0:Scopes:0", "read-first");
         builder.UseSetting("Idp:Clients:2:Exchange:0:LifetimeMinutes", "2");
+        builder.UseSetting("Idp:Clients:2:Exchange:1:SubjectAudience", SecondAudience);
+        builder.UseSetting("Idp:Clients:2:Exchange:1:Audience", FirstAudience);
+        builder.UseSetting("Idp:Clients:2:Exchange:1:Scopes:0", "read-first");
+        builder.UseSetting("Idp:Clients:2:Exchange:1:LifetimeMinutes", "2");
         builder.UseSetting("RateLimiting:Token:TokenLimit", "1000");
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "idp-.log"));
     }

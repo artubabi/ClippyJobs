@@ -16,11 +16,12 @@ public class IdpTokenOptions
     /// <summary>The configuration is checked at start-up; the message names the problem, never a value.</summary>
     public static bool IsValid(IdpTokenOptions options) =>
         options.Resources.All(resource => resource.IsValid())
-        && options.Resources.Select(resource => resource.Uri).Distinct(StringComparer.Ordinal).Count() == options.Resources.Count;
+        // OpenIddict compares resources as Uri objects (scheme and host without case), so two spellings of one URI are one resource
+        && options.Resources.Select(resource => new Uri(resource.Uri)).Distinct().Count() == options.Resources.Count;
 }
 
 /// <summary>
-/// A resource (the <c>resource</c> parameter must be an absolute URI) mapped to the audience, scopes and lifetime of the token
+/// A resource (the <c>resource</c> parameter must be an absolute URI without a fragment) mapped to the audience, scopes and lifetime of the token
 /// a user gets for it. The roles stay those of the user.
 /// </summary>
 public class IdpResourceOptions
@@ -34,8 +35,12 @@ public class IdpResourceOptions
     public int LifetimeMinutes { get; set; }
 
     public bool IsValid() =>
-        System.Uri.TryCreate(Uri, UriKind.Absolute, out _)
+        // RFC 8707: an absolute URI without a fragment. An http(s) URI without user information is all the demo needs.
+        System.Uri.TryCreate(Uri, UriKind.Absolute, out var uri)
+        && uri.Scheme is "http" or "https"
+        && uri.Fragment.Length == 0
+        && uri.UserInfo.Length == 0
         && !string.IsNullOrWhiteSpace(Audience)
-        && Scopes.Count > 0 && Scopes.All(scope => !string.IsNullOrWhiteSpace(scope))
+        && Scopes.Count > 0 && Scopes.All(scope => scope.Length > 0 && !scope.Any(char.IsWhiteSpace))
         && LifetimeMinutes > 0;
 }
