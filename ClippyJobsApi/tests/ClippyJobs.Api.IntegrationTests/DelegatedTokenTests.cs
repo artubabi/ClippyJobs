@@ -13,7 +13,7 @@ namespace ClippyJobs.Api.IntegrationTests;
 /// <summary>Task 33, stage 2b: a token with <c>act</c> (issued by token exchange) is read-only and shows up in the log context (ADR-019).</summary>
 public class DelegatedTokenUnitTests
 {
-    private static ClaimsPrincipal User(params Claim[] claims) => new(new ClaimsIdentity(claims, "test"));
+    private static ClaimsPrincipal User(IReadOnlyList<Claim> claims) => new(new ClaimsIdentity(claims, "test"));
 
     private static async Task<bool> SucceedsAsync(ClaimsPrincipal user, object? resource)
     {
@@ -35,7 +35,7 @@ public class DelegatedTokenUnitTests
     [InlineData("OPTIONS", false)]
     public async Task A_delegated_token_passes_only_for_get_and_head(string method, bool allowed)
     {
-        var user = User(new Claim("act", """{"sub":"clippyjobs-api"}"""));
+        var user = User([new Claim("act", """{"sub":"clippyjobs-api"}""")]);
 
         Assert.Equal(allowed, await SucceedsAsync(user, Request(method)));
     }
@@ -45,11 +45,11 @@ public class DelegatedTokenUnitTests
     [InlineData("POST")]
     [InlineData("DELETE")]
     public async Task A_direct_token_is_not_limited(string method) =>
-        Assert.True(await SucceedsAsync(User(new Claim("role", "Recruiter")), Request(method)));
+        Assert.True(await SucceedsAsync(User([new Claim("role", "Recruiter")]), Request(method)));
 
     [Fact]
     public async Task A_delegated_token_without_an_http_request_is_refused() =>
-        Assert.False(await SucceedsAsync(User(new Claim("act", """{"sub":"x"}""")), resource: null));
+        Assert.False(await SucceedsAsync(User([new Claim("act", """{"sub":"x"}""")]), resource: null));
 
     [Theory]
     [InlineData("""{"sub":"clippyjobs-api"}""", "clippyjobs-api")]
@@ -59,7 +59,7 @@ public class DelegatedTokenUnitTests
     [InlineData("""{"sub":5}""", "unknown")]
     [InlineData("""["x"]""", "unknown")]
     public void The_actor_is_read_from_the_act_claim(string claim, string expected) =>
-        Assert.Equal(expected, DelegatedToken.ActorOf(User(new Claim("act", claim))));
+        Assert.Equal(expected, DelegatedToken.ActorOf(User([new Claim("act", claim)])));
 
     [Fact]
     public async Task The_jwt_handler_exposes_the_act_object_as_an_act_claim()
@@ -84,7 +84,7 @@ public class DelegatedTokenUnitTests
     [Fact]
     public void A_shortened_actor_does_not_split_a_surrogate_pair()
     {
-        var actor = DelegatedToken.ActorOf(User(new Claim("act", $$"""{"sub":"{{new string('a', 63)}}😀"}""")))!;
+        var actor = DelegatedToken.ActorOf(User([new Claim("act", $$"""{"sub":"{{new string('a', 63)}}😀"}""")]))!;
 
         Assert.Equal(63, actor.Length);
     }
@@ -111,7 +111,7 @@ public class DelegatedTokenUnitTests
     [Fact]
     public void A_direct_token_has_no_actor()
     {
-        var user = User(new Claim("sub", "someone"));
+        var user = User([new Claim("sub", "someone")]);
 
         Assert.Null(DelegatedToken.ActorOf(user));
         Assert.False(DelegatedToken.IsDelegated(user));
@@ -119,7 +119,7 @@ public class DelegatedTokenUnitTests
 
     [Fact]
     public void A_long_actor_is_shortened_for_the_log() =>
-        Assert.Equal(64, DelegatedToken.ActorOf(User(new Claim("act", $$"""{"sub":"{{new string('a', 500)}}"}""")))!.Length);
+        Assert.Equal(64, DelegatedToken.ActorOf(User([new Claim("act", $$"""{"sub":"{{new string('a', 500)}}"}""")]))!.Length);
 }
 
 [Collection(ApiHostDefinition.Name)]
