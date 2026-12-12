@@ -69,6 +69,31 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
         Assert.Empty(failures);
     }
 
+    [Fact]
+    public async Task A_delegated_token_may_only_read_on_every_recruiter_endpoint()
+    {
+        var recruiterEndpoints = AuditMappedEndpoints().Where(finding => finding.Access == EndpointAccess.Recruiter).ToList();
+        Assert.True(recruiterEndpoints.Count > 20, "the audit found suspiciously few recruiter endpoints");
+        var delegated = TestTokens.Create([PolicyNames.Recruiter], actor: "clippyjobs-api");
+        var failures = new List<string>();
+
+        foreach (var finding in recruiterEndpoints)
+        {
+            var isRead = finding.Method is "GET" or "HEAD" or "(any)";
+            var status = await CallAsync(finding, delegated);
+
+            var correct = isRead
+                ? status is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) && (int)status < 500
+                : status == HttpStatusCode.Forbidden;
+            if (!correct)
+            {
+                failures.Add($"{finding.Method} {finding.Pattern} with a delegated token: expected {(isRead ? "allowed" : "403")}, got {(int)status}");
+            }
+        }
+
+        Assert.Empty(failures);
+    }
+
     [Theory]
     [InlineData("/secret", false, 0, "no AllowAnonymous and no policy")]
     [InlineData("/secret", true, 0, "not /, /health or under /public/")]

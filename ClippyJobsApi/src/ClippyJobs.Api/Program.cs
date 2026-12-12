@@ -36,6 +36,7 @@ var app = builder.Build();
 app.UseClippyJobsHosting();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseDelegatedTokenLogging();
 app.UseAuthorization();
 
 app.MapGet("/", () => "Hello there!").AllowAnonymous();

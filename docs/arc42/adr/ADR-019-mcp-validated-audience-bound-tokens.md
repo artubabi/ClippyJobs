@@ -2,7 +2,7 @@
 
 [← Back to architecture decisions](../09-architecture-decisions.md)
 
-**Status:** Proposed. Stage 1 and the IdP part of stage 2 (2a) are implemented ([task 33](../../analysis/tasks/33-mcp-token-validation-and-exchange.md)); the API and MCP parts (2b, 2c) are not, so A2 to A6 are still open and the status changes to Accepted with 2c.
+**Status:** Proposed. Stage 1, the IdP part of stage 2 (2a) and the API's read-only rule for delegated tokens (2b) are implemented ([task 33](../../analysis/tasks/33-mcp-token-validation-and-exchange.md)); the exchange in the API and the MCP part (2c) are not, so A2 to A6 are still open and the status changes to Accepted with 2c.
 
 ## Context
 [ADR-017](ADR-017-read-only-mcp-server.md) forwards the recruiter's token unchanged to the API and a shared service key identifies the MCP client ([8.3](../08-crosscutting-concepts.md#83-authentication-and-authorisation)). That is simple and the API stays the only place that decides what a recruiter may read. Looking at it for a production setting, it has five weaknesses:
