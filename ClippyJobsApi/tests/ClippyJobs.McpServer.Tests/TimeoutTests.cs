@@ -12,7 +12,7 @@ public class TimeoutTests
         await using var factory = new SlowFactory();
         factory.Api.Json("/agent-status", """{"status":"Ready"}""");
         factory.Api.Delay = TimeSpan.FromSeconds(10);
-        using var client = factory.CreateHttpClient(McpServerFactory.ServiceKey, "a.b.c");
+        using var client = factory.CreateHttpClient(McpServerFactory.ServiceKey, TestTokens.Create());
         using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp")
         {
             Content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_agent_status","arguments":{}}}""", Encoding.UTF8, "application/json"),

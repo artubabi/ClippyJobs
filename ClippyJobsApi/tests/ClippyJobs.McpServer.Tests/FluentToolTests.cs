@@ -7,7 +7,7 @@ namespace ClippyJobs.McpServer.Tests;
 /// <summary>The fluent tool definitions: the arguments a tool reads, and calls through the MCP client with every kind of argument.</summary>
 public class FluentToolTests(McpServerFactory factory) : IClassFixture<McpServerFactory>
 {
-    private const string Token = "a.b.c";
+    private static readonly string Token = TestTokens.Create();
     private static readonly Guid Id = Guid.Parse("11111111-2222-3333-4444-555555555555");
 
     [Fact]

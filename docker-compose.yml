@@ -169,6 +169,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
       Mcp__ApiBaseUrl: http://api:8080/
+      Mcp__Authority: http://idp:8080
+      Mcp__Audience: clippyjobs-api
+      Mcp__RequireHttpsMetadata: "false"
       Mcp__ServiceApiKey: ${MCP_SERVICE_API_KEY:-}
       Mcp__MaxResultCharacters: ${MCP_MAX_RESULT_CHARACTERS:-32000}
       Mcp__RequestTimeoutSeconds: ${MCP_REQUEST_TIMEOUT_SECONDS:-30}
@@ -184,6 +187,7 @@ services:
       - logs:/app/logs
     depends_on:
       - api
+      - idp
     healthcheck:
       test: ["CMD", "dotnet", "ClippyJobs.McpServer.Api.dll", "healthcheck"]
       interval: 30s

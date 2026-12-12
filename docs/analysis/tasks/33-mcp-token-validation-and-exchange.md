@@ -59,7 +59,7 @@ Check [ADR-019](../../arc42/adr/ADR-019-mcp-validated-audience-bound-tokens.md#a
 
 ## Acceptance Criteria
 - [ ] The spike result is in ADR-019 and every assumption A1 to A6 is marked as checked or the decision is changed accordingly.
-- [ ] Stage 1: an invalid, expired, foreign-issuer or role-less token gets `401` before any rate-limit slot is used and before any API call; the rate-limit key is the verified `sub`; forged `sub` values cannot choose a bucket.
+- [x] Stage 1: an invalid, expired, foreign-issuer or role-less token gets `401` before any rate-limit slot is used and before any API call; the rate-limit key is the verified `sub`; forged `sub` values cannot choose a bucket.
 - [ ] Stage 2: the agent and the CLI only ever hold a `clippyjobs-mcp` token with `mcp:read`; it is refused by every API endpoint (wrong audience), and a panel token is refused by the MCP server.
 - [ ] A token exchanged for the API is accepted on `GET` and `HEAD` and refused on every other method, on every endpoint, with the existing forbidden code; a direct recruiter token still works as before.
 - [ ] The exchange never widens roles or scopes, never outlives its configured lifetime or its subject token, and is only possible for the configured clients and audiences. A subject token of the wrong audience, or one that already has `act`, is refused, so a narrow token cannot be renewed by exchanging it again.

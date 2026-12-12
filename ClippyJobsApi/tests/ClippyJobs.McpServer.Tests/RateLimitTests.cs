@@ -5,8 +5,8 @@ namespace ClippyJobs.McpServer.Tests;
 /// <summary>One token bucket per recruiter (the <c>sub</c> of the token): an empty bucket is <c>429</c> for that recruiter only.</summary>
 public class RateLimitTests
 {
-    private static readonly string Alice = TestTokens.WithoutSignature("alice");
-    private static readonly string Bob = TestTokens.WithoutSignature("bob");
+    private static readonly string Alice = TestTokens.Create("alice");
+    private static readonly string Bob = TestTokens.Create("bob");
 
     [Fact]
     public async Task An_empty_bucket_stops_that_recruiter_only()
@@ -41,14 +41,14 @@ public class RateLimitTests
     }
 
     [Fact]
-    public async Task The_ceiling_caps_all_requests_whatever_sub_they_claim()
+    public async Task The_ceiling_caps_all_requests_whichever_recruiter_sends_them()
     {
         await using var factory = new CeilingFactory();
 
         var statuses = new List<HttpStatusCode>();
         for (var attempt = 0; attempt < 4; attempt++)
         {
-            statuses.Add(await InitializeAsync(factory, TestTokens.WithoutSignature($"forged-{attempt}")));
+            statuses.Add(await InitializeAsync(factory, TestTokens.Create($"recruiter-{attempt}")));
         }
 
         using var health = await factory.CreateClient().GetAsync(new Uri("/health", UriKind.Relative), CancellationToken.None);
@@ -71,6 +71,23 @@ public class RateLimitTests
         request.Headers.Accept.ParseAdd("text/event-stream");
         using var response = await client.SendAsync(request, CancellationToken.None);
         return response.StatusCode;
+    }
+
+    [Fact]
+    public async Task Forged_subjects_cannot_choose_a_bucket_and_cost_no_slot()
+    {
+        await using var factory = new LimitedFactory();
+
+        var forged = new List<HttpStatusCode>();
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            forged.Add(await InitializeAsync(factory, TestTokens.WithoutSignature("alice", $"forged-{attempt}")));
+        }
+
+        var alice = await InitializeAsync(factory, Alice);
+
+        Assert.All(forged, status => Assert.Equal(HttpStatusCode.Unauthorized, status));
+        Assert.Equal(HttpStatusCode.OK, alice);
     }
 
     private sealed class LimitedFactory : McpServerFactory

@@ -17,7 +17,7 @@ public static class McpEndpoint
     public static IServiceCollection AddMcpEndpoint(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddTokenBucketPolicies(configuration, RecruiterPartition.KeyFor, [new RateLimitPolicy(RateLimitPolicy, 30, 1, 2)]);
-        // The sub is chosen by the caller, so the per-recruiter bucket only paces well-behaved clients; this ceiling caps all /mcp requests together.
+        // A ceiling for all /mcp requests together, whoever sends them.
         services.AddGlobalTokenBucket(
             configuration,
             new RateLimitPolicy(TotalRateLimitPolicy, 120, 4, 1),

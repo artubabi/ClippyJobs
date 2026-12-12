@@ -87,6 +87,7 @@ All secrets are passed as environment variables (an `.env` file outside version 
 | `ASSISTANT_MAX_TURNS`, `ASSISTANT_MAX_BUDGET_USD`, `ASSISTANT_TIMEOUT_SECONDS` | agent | Limits of one assistant question (defaults in [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)), each capped by the matching `AGENT_*` limit of a run ([5.3](05-building-block-view.md#assistant-mode)). Empty counts as unset. |
 | `CLIPPYJOBS_MCP_URL` | agent | Address of the MCP server for the assistant (`http://mcp:8080/mcp` in compose and by default) |
 | `MCP_SERVICE_API_KEY` | mcp, agent | Key that MCP clients send in `X-Service-Key`, at least 32 characters. Compose maps it to `Mcp__ServiceApiKey` for the MCP server and passes it unchanged to the agent, whose assistant mode is the client. Missing or shorter: the MCP server stops at start-up, and the agent answers `POST /assistant` with `503 assistant.not_configured` (a shorter key stops the agent too). The agent removes it from its process environment after reading it. `scripts/init-env.sh` (and `.ps1`) generates it. |
+| `Mcp__Authority`, `Mcp__Audience`, `Mcp__RequireHttpsMetadata` | mcp | The IdP that signs the recruiter tokens the MCP server validates (compose: `http://idp:8080`, audience `clippyjobs-api`, HTTPS metadata off like `Jwt__*` of the API). `Authority` is required; the server stops at start-up without it ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)). |
 | `Mcp__ApiBaseUrl`, `Mcp__MaxResultCharacters`, `Mcp__RequestTimeoutSeconds`, `Mcp__MaxApiResponseBytes` | mcp | API address (`http://api:8080/` in compose), the largest tool result in characters, the time limit of one MCP request and the largest API answer the server reads (not exposed through `.env`) ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp), defaults in [8.4.4](08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Compose sets the result size and the time limit from the optional `.env` values `MCP_MAX_RESULT_CHARACTERS` and `MCP_REQUEST_TIMEOUT_SECONDS`. |
 | `SEED_SYNTHETIC_DATA` | migrator | Enables the synthetic data seeder (`false` when unset, `.env.example` sets `true`). Running the migrator again does not duplicate data. |
 
@@ -95,7 +96,7 @@ All secrets are passed as environment variables (an `.env` file outside version 
 1. `mssql` (health check),
 2. `migrator` (schemas, optionally synthetic data seed, exits with code 0),
 3. `idp`, then `api`,
-4. `mcp` (after `api`), then `agent` (after `api`, `idp` and `mcp`), and `app`.
+4. `mcp` (after `api` and `idp`), then `agent` (after `api`, `idp` and `mcp`), and `app`.
 
 ## 7.4 CI
 

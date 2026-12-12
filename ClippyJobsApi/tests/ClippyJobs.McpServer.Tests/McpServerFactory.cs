@@ -3,10 +3,13 @@ using ClippyJobs.McpServer.Api.Security;
 using ClippyJobs.McpServer.Domain.Api;
 using ClippyJobs.McpServer.Infrastructure.Api;
 using ClippyJobs.McpServer.Infrastructure.Security;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using ModelContextProtocol.Client;
 using Serilog;
 using Serilog.Core;
@@ -57,6 +60,7 @@ public class McpServerFactory : WebApplicationFactory<AssemblyMarker>
         builder.UseEnvironment("Testing");
         builder.UseSetting("Mcp:ServiceApiKey", ServiceKey);
         builder.UseSetting("Mcp:ApiBaseUrl", "http://api.test/");
+        builder.UseSetting("Mcp:Authority", TestTokens.Issuer);
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "mcp-.log"));
         foreach (var (key, value) in Settings)
         {
@@ -65,6 +69,12 @@ public class McpServerFactory : WebApplicationFactory<AssemblyMarker>
 
         builder.ConfigureServices(services =>
         {
+            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+            {
+                var configuration = new OpenIdConnectConfiguration { Issuer = TestTokens.Issuer };
+                configuration.SigningKeys.Add(TestTokens.SigningKey);
+                options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+            });
             services.AddHttpClient<IRecruiterApi, ClippyJobsApiClient>().ConfigurePrimaryHttpMessageHandler(Api.CreateHandler);
             // Everything down to Trace (HTTP client headers included), except the SDK, which stays at the level of appsettings.json.
             // An own logger instance, not the static Log.Logger, so hosts of parallel tests never log into each other's sink.
