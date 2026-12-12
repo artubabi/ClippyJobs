@@ -1,13 +1,12 @@
 using System.Security.Claims;
 using ClippyJobs.IdentityProvider.Application.Tokens;
+using ClippyJobs.IdentityProvider.Infrastructure.Tokens;
 using OpenIddict.Abstractions;
 
 namespace ClippyJobs.IdentityProvider.Api.Endpoints;
 
 public static class TokenRequestMapper
 {
-    public const string ActorClaim = "act";
-
     /// <param name="subject">For the token exchange grant: the principal of the subject token, which OpenIddict has validated before the endpoint runs.</param>
     public static TokenRequest Map(OpenIddictRequest request, ClaimsPrincipal? subject = null)
     {
@@ -26,7 +25,8 @@ public static class TokenRequestMapper
             return TokenRequest.ForTokenExchange(
                 request.ClientId!,
                 SubjectFrom(subject ?? throw new InvalidOperationException("The subject token principal is missing.")),
-                request.Audiences?.SingleOrDefault(),
+                // More than one audience is not supported: it matches no rule
+                request.Audiences is { Length: > 1 } ? string.Empty : request.Audiences?.SingleOrDefault(),
                 request.GetScopes().ToList());
         }
 
@@ -42,7 +42,7 @@ public static class TokenRequestMapper
 
     private static string? ActorOf(ClaimsPrincipal principal)
     {
-        var claim = principal.FindFirst(ActorClaim);
+        var claim = principal.FindFirst(OpenIddictTokenPrincipalFactory.ActorClaim);
         if (claim is null)
         {
             return null;

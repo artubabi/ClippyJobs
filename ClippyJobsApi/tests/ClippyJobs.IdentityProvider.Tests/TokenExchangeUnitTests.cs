@@ -59,6 +59,15 @@ public class TokenExchangeUnitTests
     }
 
     [Fact]
+    public void More_than_one_audience_maps_to_an_audience_that_matches_no_rule_instead_of_throwing()
+    {
+        var request = Request();
+        request.Audiences = ["aud-b", "aud-c"];
+
+        Assert.Equal(string.Empty, TokenRequestMapper.Map(request, SubjectPrincipal()).Audience);
+    }
+
+    [Fact]
     public void A_request_without_an_audience_leaves_it_to_the_rule()
     {
         var request = TokenRequestMapper.Map(Request(audience: null), SubjectPrincipal());

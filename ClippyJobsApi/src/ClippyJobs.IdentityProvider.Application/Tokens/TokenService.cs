@@ -32,7 +32,13 @@ public class TokenService(
 
     private async Task<TokenResult> ExchangeAsync(TokenRequest request, CancellationToken cancellationToken)
     {
-        var grant = await exchange.ExchangeAsync(request.ClientId!, request.Subject!, request.Audience, request.Scopes ?? [], cancellationToken);
+        // An anonymous request has no client, and so no rules
+        if (string.IsNullOrEmpty(request.ClientId))
+        {
+            return new TokenResult.InvalidGrant();
+        }
+
+        var grant = await exchange.ExchangeAsync(request.ClientId, request.Subject!, request.Audience, request.Scopes ?? [], cancellationToken);
         return grant is null ? new TokenResult.InvalidGrant() : Grant(grant);
     }
 

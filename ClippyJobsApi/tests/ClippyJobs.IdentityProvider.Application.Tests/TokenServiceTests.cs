@@ -113,6 +113,19 @@ public class TokenServiceTests
         }
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task A_token_exchange_without_a_client_is_an_invalid_grant(string? clientId)
+    {
+        var service = CreateService();
+        var subject = new SubjectToken("user-1", ["Operator"], ["aud-a"], DateTimeOffset.UtcNow.AddHours(1), null);
+
+        var result = await service.IssueAsync(new TokenRequest(TokenGrantType.TokenExchange, null, null, clientId, subject), CancellationToken.None);
+
+        Assert.IsType<TokenResult.InvalidGrant>(result);
+    }
+
     [Fact]
     public async Task A_token_exchange_is_granted_with_the_grant_of_the_rule_and_an_invalid_exchange_is_an_invalid_grant()
     {

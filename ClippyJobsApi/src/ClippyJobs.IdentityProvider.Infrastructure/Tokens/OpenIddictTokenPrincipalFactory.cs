@@ -10,6 +10,8 @@ namespace ClippyJobs.IdentityProvider.Infrastructure.Tokens;
 
 public class OpenIddictTokenPrincipalFactory : ITokenPrincipalFactory
 {
+    public const string ActorClaim = "act";
+
     public ClaimsPrincipal Create(TokenGrant grant)
     {
         var identity = new ClaimsIdentity(TokenValidationParameters.DefaultAuthenticationType, Claims.Name, Claims.Role);
@@ -21,7 +23,7 @@ public class OpenIddictTokenPrincipalFactory : ITokenPrincipalFactory
 
         if (grant.Actor is not null)
         {
-            identity.AddClaim(new Claim("act", JsonSerializer.Serialize(new Dictionary<string, string> { [Claims.Subject] = grant.Actor }), JsonClaimValueTypes.Json));
+            identity.AddClaim(new Claim(ActorClaim, JsonSerializer.Serialize(new Dictionary<string, string> { [Claims.Subject] = grant.Actor }), JsonClaimValueTypes.Json));
         }
 
         var principal = new ClaimsPrincipal(identity);
