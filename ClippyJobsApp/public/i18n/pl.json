@@ -288,6 +288,7 @@
       "invalid_request": "Nie można wysłać pytania: jest puste lub za długie albo rozmowa jest za długa. Zacznij nową rozmowę.",
       "agent_unavailable": "Asystent jest niedostępny, bo agent nie może teraz pracować.",
       "tools_unavailable": "Asystent nie może teraz odczytać bieżących danych: serwer MCP nie odpowiada. Spróbuj później.",
+      "token_exchange_failed": "Asystent nie może teraz uzyskać dostępu do bieżących danych: usługa logowania nie udzieliła zgody. Spróbuj później lub zaloguj się ponownie.",
       "answer_withheld": "Odpowiedź została wstrzymana, bo zawierała poufne dane. Zapytaj innymi słowami.",
       "timeout": "Asystent odpowiadał zbyt długo. Zadaj węższe pytanie."
     }

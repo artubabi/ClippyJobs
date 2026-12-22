@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ClippyJobs.Api.Authentication;
+using ClippyJobs.Common.TokenExchange;
 using ClippyJobs.Core.Domain.Assistant;
 using ClippyJobs.Core.Domain.Screening;
 using Microsoft.AspNetCore.Hosting;
@@ -12,7 +13,7 @@ using Serilog.Events;
 
 namespace ClippyJobs.Api.IntegrationTests;
 
-/// <summary>Task 30: <c>POST /assistant/chat</c> (arc42 5.2.12): validation, access, token forwarding, error mapping, rate limit, log hygiene.</summary>
+/// <summary>Task 30: <c>POST /assistant/chat</c> (arc42 5.2.12): validation, access, token exchange, error mapping, rate limit, log hygiene.</summary>
 [Collection(ApiHostDefinition.Name)]
 public class AssistantEndpointsTests(ClippyJobsApiFactory factory)
 {
@@ -28,7 +29,7 @@ public class AssistantEndpointsTests(ClippyJobsApiFactory factory)
         string.Join('\n', [logEvent.RenderMessage(System.Globalization.CultureInfo.InvariantCulture), .. logEvent.Properties.Select(property => $"{property.Key}={property.Value}"), logEvent.Exception?.ToString() ?? string.Empty]);
 
     [Fact]
-    public async Task A_recruiter_gets_the_answer_and_exactly_their_token_reaches_the_agent_call()
+    public async Task A_recruiter_gets_the_answer_and_only_the_exchanged_token_reaches_the_agent_call()
     {
         var token = TestTokens.Create([PolicyNames.Recruiter], $"recruiter-{Guid.NewGuid():N}");
         using var recruiter = factory.CreateClient();
@@ -45,9 +46,43 @@ public class AssistantEndpointsTests(ClippyJobsApiFactory factory)
         Assert.Equal(JsonValueKind.Null, body.GetProperty("limit").ValueKind);
         Assert.Equal(["answer", "sources", "limit"], body.EnumerateObject().Select(property => property.Name));
         var call = Assert.Single(factory.Assistant.Calls.Skip(before));
-        Assert.Equal(token, call.Token);
+        Assert.Equal(FakeTokenEndpoint.ExchangedToken, call.Token);
+        var exchange = Assert.Single(factory.TokenEndpoint.Exchanges, form => form["subject_token"] == token);
+        Assert.Equal(("clippyjobs-api", FakeTokenEndpoint.ClientSecret), (exchange["client_id"], exchange["client_secret"]));
+        Assert.Equal(("clippyjobs-mcp", "mcp:read"), (exchange["audience"], exchange["scope"]));
         Assert.Equal("pl", call.Question.Language);
         Assert.DoesNotContain(token, await response.Content.ReadAsStringAsync(CancellationToken.None), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_identity_provider_that_gives_no_token_is_502_without_an_agent_call()
+    {
+        var failing = new FakeTokenEndpoint { Status = HttpStatusCode.InternalServerError };
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddHttpClient<TokenExchangeClient>().ConfigurePrimaryHttpMessageHandler(failing.CreateHandler)));
+        using var recruiter = host.CreateClient();
+        recruiter.DefaultRequestHeaders.Authorization = new("Bearer", TestTokens.Create([PolicyNames.Recruiter]));
+        var before = factory.Assistant.Calls.Count;
+
+        using var response = await recruiter.PostAsJsonAsync("/assistant/chat", Question(), CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Equal(AssistantErrorCodes.TokenExchangeFailed, (await ReadAsync(response)).GetProperty("code").GetString());
+        Assert.Single(failing.Exchanges);
+        Assert.Equal(before, factory.Assistant.Calls.Count);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("too-short-secret")]
+    public void A_missing_or_short_exchange_secret_stops_the_api_at_start_up(string secret)
+    {
+        using var misconfigured = factory.WithWebHostBuilder(builder => builder.UseSetting("TokenExchange:ClientSecret", secret));
+
+        var exception = Record.Exception(() => misconfigured.CreateClient());
+
+        Assert.NotNull(exception);
+        Assert.Contains("ClientSecret", exception.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -216,6 +251,8 @@ public class AssistantEndpointsTests(ClippyJobsApiFactory factory)
         Assert.DoesNotContain(QuestionMarker, text, StringComparison.Ordinal);
         Assert.DoesNotContain(FakeAssistantClient.AnswerMarker, text, StringComparison.Ordinal);
         Assert.DoesNotContain(token, text, StringComparison.Ordinal);
+        Assert.DoesNotContain(FakeTokenEndpoint.ExchangedToken, text, StringComparison.Ordinal);
+        Assert.DoesNotContain(FakeTokenEndpoint.ClientSecret, text, StringComparison.Ordinal);
         Assert.DoesNotContain("Bearer ", text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("eyJ", text, StringComparison.Ordinal);
     }

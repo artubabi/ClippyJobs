@@ -27,8 +27,8 @@
 | Error code | – | Stable identifier of an error (e.g. `screening.daily_budget_exceeded`), used as a translation key |
 | Agent | `clippyjobs-agent` | Service running a language model loop (Claude Agent SDK) with custom tools |
 | Agent tool | tool | Function exposed to the model and called within the agent loop (e.g. `submit_assessment`) |
-| MCP server | `clippyjobs-mcp` | Separate, read-only service that offers the recruiter panel's data and the documentation as Model Context Protocol tools to AI clients, acting with the recruiter's token ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)) |
-| AI assistant | `POST /assistant/chat`, `app-assistant-panel` | Read-only advisor in the recruiter panel that answers questions about the system and its live data with the MCP server's tools and the recruiter's token, and never acts ([5.3](05-building-block-view.md#assistant-mode)) |
+| MCP server | `clippyjobs-mcp` | Separate, read-only service that offers the recruiter panel's data and the documentation as Model Context Protocol tools to AI clients, acting for the recruiter with exchanged tokens ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)) |
+| AI assistant | `POST /assistant/chat`, `app-assistant-panel` | Read-only advisor in the recruiter panel that answers questions about the system and its live data with the MCP server's tools on the recruiter's behalf, and never acts ([5.3](05-building-block-view.md#assistant-mode)) |
 | Agent loop | – | Cycle of model → tool call → result → model, until completion or a limit is reached |
 | Prompt injection | – | Attack that places instructions in data (e.g. a CV) to change the model's behaviour |
 | Sanitisation | `ICvSanitizer` | Deterministic .NET cleaning of a CV (invisible characters, instruction patterns) before the agent can read it |
@@ -42,6 +42,8 @@
 | Holm correction | – | Method of adjusting p-values for multiple comparisons (several attributes) |
 | IdP | `ClippyJobs.IdentityProvider` | Domain-agnostic identity provider (OpenIddict): authenticates users and clients and issues tokens with their roles |
 | Role | `role` claim | Name assigned to a user or client in the IdP. The API's policies give it meaning. |
+| Token exchange | `POST /connect/token`, RFC 8693 | A client of the IdP trades a user's token for a narrower one with another audience ([5.4](05-building-block-view.md#token-exchange)) |
+| Delegated token | `act` claim | Token made by token exchange: a client acts for the recruiter. The API accepts it for reading only ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)) |
 | JWT / JWKS | – | Digitally signed token / published set of public keys used to verify signatures |
 | Policy | `Recruiter`, `Agent` | Authorisation rule in the API assigned to an endpoint |
 | Token bucket | – | Rate limiting algorithm: a bucket of tokens refilled at a fixed rate, and each request consumes one token |

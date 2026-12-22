@@ -64,6 +64,34 @@ public static class RateLimitingExtensions
     }
 
     /// <summary>
+    /// The policy <paramref name="standard"/> per client IP, except that the requests <paramref name="isSpecial"/> selects use the limit and the
+    /// separate buckets of <paramref name="special"/>. Endpoints name the standard policy.
+    /// </summary>
+    public static IServiceCollection AddClientIpTokenBucketPolicy(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        RateLimitPolicy standard,
+        RateLimitPolicy special,
+        Func<HttpContext, bool> isSpecial)
+    {
+        var standardSettings = ReadSettings(configuration, standard);
+        var specialSettings = ReadSettings(configuration, special);
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(standard.Name, context =>
+            {
+                var (name, settings) = isSpecial(context) ? (special.Name, specialSettings) : (standard.Name, standardSettings);
+                return RateLimitPartition.GetTokenBucketLimiter(
+                    $"{name}:{ClientIpPartition.KeyFor(context.Connection.RemoteIpAddress)}",
+                    _ => BucketOptions(settings));
+            });
+        });
+
+        return services;
+    }
+
+    /// <summary>
     /// A token bucket per key for a limit that needs the authenticated caller, which the rate limiter middleware
     /// (it runs before authentication) does not know. The host acquires a lease itself, e.g. in an endpoint filter.
     /// </summary>

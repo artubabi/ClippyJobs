@@ -1,4 +1,5 @@
 using ClippyJobs.Common.Abstractions;
+using ClippyJobs.Common.TokenExchange;
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Auditing;
 using ClippyJobs.Core.Domain.Candidates;
@@ -62,13 +63,14 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddAssistantClient();
+        services.AddAssistantTokenExchange(configuration);
 
         return services;
     }
 
     /// <summary>
     /// The assistant's client: no resilience handler (a retried question costs twice) and no default HTTP logging,
-    /// which would put the raw header values, the recruiter's token among them, into the log state at Trace level.
+    /// which would put the raw header values, the recruiter's exchanged token among them, into the log state at Trace level.
     /// </summary>
     public static IHttpClientBuilder AddAssistantClient(this IServiceCollection services) =>
         services.AddHttpClient<IAssistantClient, HttpAssistantClient>((serviceProvider, client) =>
@@ -78,6 +80,23 @@ public static class DependencyInjection
                 client.MaxResponseContentBufferSize = HttpAssistantClient.MaxResponseBytes;
             })
             .RemoveAllLoggers();
+
+    /// <summary>
+    /// The exchange of the recruiter's token for one of the MCP server (ADR-019). One attempt with a short time-out: together with the agent status
+    /// call it must fit between the largest <see cref="AssistantOptions.RequestTimeoutSeconds"/> and the read time-out of nginx.
+    /// </summary>
+    public static IHttpClientBuilder AddAssistantTokenExchange(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddTransient<IAssistantTokenExchange, AssistantTokenExchange>();
+        return services.AddTokenExchangeClient(configuration, settings =>
+            {
+                settings.TokenEndpoint = new Uri("http://idp:8080/connect/token");
+                settings.ClientId = "clippyjobs-api";
+                settings.Audience = "clippyjobs-mcp";
+                settings.Scope = "mcp:read";
+            })
+            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(2));
+    }
 
     /// <summary>Registers the typed agent client with its resilience pipeline. Public so tests can run the real pipeline.</summary>
     public static IHttpClientBuilder AddAgentClient(this IServiceCollection services)

@@ -37,7 +37,7 @@ public class McpEndpointTests(McpServerFactory factory) : IClassFixture<McpServe
         Assert.Equal("clippyjobs-mcp", client.ServerInfo?.Name);
         Assert.Equal(14, tools.Count);
         Assert.Equal("Ready", ToolHarness.Data(result).GetProperty("status").GetString());
-        Assert.Contains(factory.Api.Requests, request => request.PathAndQuery == "/agent-status" && request.Authorization == $"Bearer {Token}");
+        Assert.Contains(factory.Api.Requests, request => request.PathAndQuery == "/agent-status" && request.Authorization == $"Bearer {factory.Idp.IssuedFor(Token)}");
     }
 
     [Fact]

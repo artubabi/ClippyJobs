@@ -288,6 +288,7 @@
       "invalid_request": "The question could not be sent: it is empty or too long, or the conversation is too long. Start a new conversation.",
       "agent_unavailable": "The assistant is not available because the agent cannot work right now.",
       "tools_unavailable": "The assistant cannot read the live data right now: the MCP server does not answer. Try again later.",
+      "token_exchange_failed": "The assistant cannot get access to the live data right now: the sign-in service gave no permission. Try again later or sign in again.",
       "answer_withheld": "The answer was withheld because it contained confidential data. Ask in other words.",
       "timeout": "The assistant took too long to answer. Ask a narrower question."
     }

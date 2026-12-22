@@ -1,5 +1,6 @@
 using ClippyJobs.TestSupport;
 using ClippyJobs.Common.Abstractions.Exceptions;
+using ClippyJobs.Common.TokenExchange;
 using ClippyJobs.Core.Domain.Screening;
 using ClippyJobs.Core.Domain.Assistant;
 using ClippyJobs.Api.Endpoints;
@@ -32,6 +33,8 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
 
     public FakeAssistantClient Assistant { get; } = new();
 
+    public FakeTokenEndpoint TokenEndpoint { get; } = new();
+
     public HttpClient CreateAuthenticatedClient(IReadOnlyList<string> roles)
     {
         var client = CreateClient();
@@ -55,6 +58,7 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
         builder.UseSetting("Logging:LogLevel:Default", "Trace"); // let Debug and Trace events reach the capturing sink
         builder.UseSetting("Jwt:Authority", TestTokens.Issuer);
         builder.UseSetting("Jwt:Audience", TestTokens.Audience);
+        builder.UseSetting("TokenExchange:ClientSecret", FakeTokenEndpoint.ClientSecret);
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "api-.log"));
 
         builder.ConfigureServices(services =>
@@ -63,6 +67,7 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
             services.AddSingleton<IAgentClient>(Agent);
             services.RemoveAll<IAssistantClient>();
             services.AddSingleton<IAssistantClient>(Assistant);
+            services.AddHttpClient<TokenExchangeClient>().ConfigurePrimaryHttpMessageHandler(TokenEndpoint.CreateHandler);
             services.AddSerilog(logger => logger.MinimumLevel.Verbose().Enrich.FromLogContext().WriteTo.Sink(LogSink));
             services.AddTransient<IStartupFilter, TestEndpointsStartupFilter>();
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>

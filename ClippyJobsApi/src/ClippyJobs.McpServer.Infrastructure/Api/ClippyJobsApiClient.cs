@@ -14,12 +14,13 @@ using Polly.Timeout;
 namespace ClippyJobs.McpServer.Infrastructure.Api;
 
 /// <summary>
-/// Typed client of the ClippyJobs API. It has <see cref="GetAsync"/> only, sends the recruiter's token and the correlation id
+/// Typed client of the ClippyJobs API. It has <see cref="GetAsync"/> only, sends the exchanged token of the recruiter (never the one of the request) and the correlation id
 /// and reads at most <see cref="ApiClientSettings.MaxApiResponseBytes"/> of an answer (arc42 5.7).
 /// </summary>
 public sealed class ClippyJobsApiClient(
     HttpClient httpClient,
     IRecruiterTokenSource token,
+    IApiTokenExchange exchange,
     ICorrelationIdAccessor correlation,
     IOptions<ApiClientSettings> settings,
     ILogger<ClippyJobsApiClient> logger) : IRecruiterApi
@@ -29,8 +30,18 @@ public sealed class ClippyJobsApiClient(
 
     public async Task<ApiResponse> GetAsync(string relativePath, CancellationToken cancellationToken)
     {
+        string apiToken;
+        try
+        {
+            apiToken = await exchange.ForApiAsync(token.Token, cancellationToken);
+        }
+        catch (ApiTokenExchangeException exception)
+        {
+            return exception.SubjectRefused ? ApiResponse.Unauthenticated : ApiResponse.Unavailable;
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Get, relativePath);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
         if (correlation.CorrelationId is { } correlationId)
         {
             request.Headers.Add(CorrelationHeader, correlationId);

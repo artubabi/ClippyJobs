@@ -116,6 +116,12 @@ describe('AssistantChatService', () => {
     [429, { code: 'rate_limit.exceeded' }, {}, 'assistant.errors.rateLimited'],
     [502, { code: 'assistant.agent_unavailable' }, {}, 'errors.assistant.agent_unavailable'],
     [502, { code: 'assistant.tools_unavailable' }, {}, 'errors.assistant.tools_unavailable'],
+    [
+      502,
+      { code: 'assistant.token_exchange_failed' },
+      {},
+      'errors.assistant.token_exchange_failed',
+    ],
     [502, { code: 'assistant.answer_withheld' }, {}, 'errors.assistant.answer_withheld'],
     [504, { code: 'assistant.timeout' }, {}, 'errors.assistant.timeout'],
     [422, { code: 'assistant.invalid_request' }, {}, 'errors.assistant.invalid_request'],

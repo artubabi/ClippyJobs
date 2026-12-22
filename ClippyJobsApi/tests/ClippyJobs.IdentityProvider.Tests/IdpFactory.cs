@@ -81,6 +81,7 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
         builder.UseSetting("Idp:Clients:2:Exchange:1:Scopes:0", "read-first");
         builder.UseSetting("Idp:Clients:2:Exchange:1:LifetimeMinutes", "2");
         builder.UseSetting("RateLimiting:Token:TokenLimit", "1000");
+        builder.UseSetting("RateLimiting:TokenExchange:TokenLimit", "1000");
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "idp-.log"));
     }
 }

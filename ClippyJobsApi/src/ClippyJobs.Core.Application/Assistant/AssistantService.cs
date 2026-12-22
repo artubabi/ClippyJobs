@@ -14,6 +14,7 @@ namespace ClippyJobs.Core.Application.Assistant;
 /// </summary>
 public class AssistantService(
     IAssistantClient assistant,
+    IAssistantTokenExchange tokenExchange,
     AgentStatusService agentStatus,
     IOptions<AssistantOptions> options,
     ILogger<AssistantService> logger)
@@ -36,13 +37,15 @@ public class AssistantService(
         AssistantAnswer answer;
         try
         {
-            answer = await assistant.AskAsync(question, recruiterToken, cancellationToken);
+            var mcpToken = await tokenExchange.ForMcpServerAsync(recruiterToken, cancellationToken);
+            answer = await assistant.AskAsync(question, mcpToken, cancellationToken);
         }
         catch (AssistantFailedException failure)
         {
             var (code, status) = failure.Reason switch
             {
                 AssistantFailure.ToolsUnavailable => (AssistantErrorCodes.ToolsUnavailable, 502),
+                AssistantFailure.TokenExchangeFailed => (AssistantErrorCodes.TokenExchangeFailed, 502),
                 AssistantFailure.AnswerWithheld => (AssistantErrorCodes.AnswerWithheld, 502),
                 AssistantFailure.Timeout => (AssistantErrorCodes.Timeout, 504),
                 _ => (AssistantErrorCodes.AgentUnavailable, 502),

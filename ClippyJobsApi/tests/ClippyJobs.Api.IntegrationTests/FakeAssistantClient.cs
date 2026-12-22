@@ -23,11 +23,11 @@ public sealed class FakeAssistantClient : IAssistantClient
         }
     }
 
-    public Task<AssistantAnswer> AskAsync(AssistantQuestion question, string recruiterToken, CancellationToken cancellationToken)
+    public Task<AssistantAnswer> AskAsync(AssistantQuestion question, string mcpToken, CancellationToken cancellationToken)
     {
         lock (_calls)
         {
-            _calls.Add((question, recruiterToken));
+            _calls.Add((question, mcpToken));
         }
 
         return Failure is { } failure

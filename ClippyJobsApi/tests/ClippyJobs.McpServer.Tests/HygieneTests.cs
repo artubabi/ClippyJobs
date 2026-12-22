@@ -14,10 +14,9 @@ namespace ClippyJobs.McpServer.Tests;
 public class HygieneTests
 {
     [Fact]
-    public async Task A_sentinel_token_never_appears_in_logs_or_tool_results()
+    public async Task The_request_token_the_exchanged_token_and_the_secret_never_appear_in_logs_or_tool_results()
     {
         var sentinel = TestTokens.Create("sentinel");
-        var parts = sentinel.Split('.');
         await using var factory = new McpServerFactory();
         factory.Api.Json("/job-postings", """[{"id":"1"}]""");
         factory.Api.Json("/agent-status", """{"code":"auth.forbidden"}""", HttpStatusCode.Forbidden);
@@ -34,7 +33,10 @@ public class HygieneTests
 
         texts.Add(ToolHarness.Text(await client.CallToolAsync("search_docs", new Dictionary<string, object?> { ["query"] = "token" }, cancellationToken: CancellationToken.None)));
 
-        Assert.Contains(factory.Api.Requests, request => request.Authorization == $"Bearer {sentinel}");
+        var exchanged = factory.Idp.IssuedFor(sentinel);
+        string[] parts = [.. sentinel.Split('.'), .. exchanged.Split('.'), McpServerFactory.ClientSecret];
+        Assert.Contains(factory.Api.Requests, request => request.Authorization == $"Bearer {exchanged}");
+        Assert.DoesNotContain(factory.Api.Requests, request => request.Authorization == $"Bearer {sentinel}");
         Assert.All(texts, text => Assert.All(parts, part => Assert.DoesNotContain(part, text, StringComparison.Ordinal)));
         var events = factory.LogSink.Events;
         Assert.NotEmpty(events);
