@@ -9,6 +9,7 @@ public class TokenValidationTests(McpServerFactory factory) : IClassFixture<McpS
     public static TheoryData<string, string> InvalidTokens => new()
     {
         { "expired", TestTokens.Create(lifetime: TimeSpan.FromMinutes(-30)) },
+        { "just expired", TestTokens.Create(lifetime: TimeSpan.FromSeconds(-30)) },
         { "wrong issuer", TestTokens.Create(issuer: "https://other-idp.local/") },
         { "wrong audience", TestTokens.Create(audience: "clippyjobs-other") },
         { "panel token (audience of the API)", TestTokens.Create(audience: "clippyjobs-api", scope: null) },

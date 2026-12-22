@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using ClippyJobs.Common.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 
@@ -45,6 +46,7 @@ public static class McpAuthenticationSetup
                 bearer.MapInboundClaims = false;
                 bearer.TokenValidationParameters.RoleClaimType = RoleClaimType;
                 bearer.TokenValidationParameters.NameClaimType = SubjectClaimType;
+                bearer.TokenValidationParameters.ClockSkew = TokenClockSkew.Allowed;
             });
         return services;
     }

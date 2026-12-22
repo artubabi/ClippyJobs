@@ -87,6 +87,16 @@ public class AuthorizationTests(ClippyJobsApiFactory factory)
     }
 
     [Fact]
+    public async Task A_token_that_has_just_expired_is_rejected()
+    {
+        using var client = CreateClient(TestTokens.Create([PolicyNames.Recruiter], lifetime: TimeSpan.FromSeconds(-30)));
+
+        using var response = await client.GetAsync("/me", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Token_signed_with_an_unknown_key_is_rejected()
     {
         using var client = CreateClient("eyJhbGciOiJSUzI1NiJ9.eyJyb2xlIjoiUmVjcnVpdGVyIn0.invalid");
