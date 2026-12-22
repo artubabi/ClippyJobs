@@ -211,26 +211,31 @@ The limit values are defined in [8.4.4](08-crosscutting-concepts.md#844-budget-l
 
 ## 6.7 MCP Tool Call
 
-An MCP client (the agent's assistant mode, [6.8](#68-ai-assistant-question)) reads live data through the MCP server with the recruiter's token ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)). Each HTTP request carries one JSON-RPC message; the server keeps no session.
+An MCP client (the agent's assistant mode, [6.8](#68-ai-assistant-question)) reads live data through the MCP server with a token of the recruiter for the MCP server ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)). Each HTTP request carries one JSON-RPC message; the server keeps no session.
 
 ```mermaid
 sequenceDiagram
     participant C as MCP client
     participant M as clippyjobs-mcp
+    participant I as IdentityProvider
     participant Api as ClippyJobs.Api
 
-    C->>M: POST /mcp tools/call get_application {id}<br/>X-Service-Key, Authorization: Bearer (recruiter), X-Correlation-Id
-    M->>M: service key (constant time) and bearer present, else 401
+    C->>M: POST /mcp tools/call get_application {id}<br/>X-Service-Key, Authorization: Bearer (aud clippyjobs-mcp), X-Correlation-Id
+    M->>M: service key (constant time), then token: signature, lifetime, audience, scope, role, else 401
     M->>M: token bucket of the token's sub, else 429
-    M->>Api: GET /applications/{id} (Bearer forwarded, X-Correlation-Id)
-    Api->>Api: validate JWT + Recruiter policy
+    opt no exchanged token in the cache
+        M->>I: POST /connect/token (token exchange, client clippyjobs-mcp)
+        I-->>M: token aud clippyjobs-api, api:read, act = clippyjobs-mcp
+    end
+    M->>Api: GET /applications/{id} (Bearer: exchanged token, X-Correlation-Id)
+    Api->>Api: validate JWT + Recruiter policy, GET only because of act
     alt allowed
         Api-->>M: 200 application
         M->>M: remove CV text fields, wrap as data, cap the size
         M-->>C: result {kind: clippyjobs.data, notice, data}
-    else agent token / unknown id
-        Api-->>M: 403 / 404 {code}
-        M-->>C: tool error {code: auth.forbidden / pipeline.application_not_found}
+    else unknown id
+        Api-->>M: 404 {code}
+        M-->>C: tool error {code: pipeline.application_not_found}
     end
     M->>M: log tool, outcome, duration, correlation id (no arguments, results or token)
 ```
@@ -240,13 +245,14 @@ The documentation tools answer from the files bundled into the image and make no
 
 ## 6.8 AI Assistant Question
 
-The recruiter asks the assistant in the panel ([5.5](05-building-block-view.md#assistant-ui)). The API forwards the question with the recruiter's token ([5.2.12](05-building-block-view.md#5212-assistant-api)), the agent answers with the read-only tools of the MCP server only ([5.3](05-building-block-view.md#assistant-mode)), each tool call is the flow of [6.7](#67-mcp-tool-call). Nothing of the conversation is stored.
+The recruiter asks the assistant in the panel ([5.5](05-building-block-view.md#assistant-ui)). The API exchanges the recruiter's token for one of the MCP server and sends it with the question ([5.2.12](05-building-block-view.md#5212-assistant-api)), the agent answers with the read-only tools of the MCP server only ([5.3](05-building-block-view.md#assistant-mode)), each tool call is the flow of [6.7](#67-mcp-tool-call). Nothing of the conversation is stored.
 
 ```mermaid
 sequenceDiagram
     actor R as Recruiter
     participant App as ClippyJobsApp
     participant Api as ClippyJobs.Api
+    participant I as IdentityProvider
     participant Ag as clippyjobs-agent
     participant CLI as Claude Code CLI
     participant M as clippyjobs-mcp
@@ -256,8 +262,10 @@ sequenceDiagram
     App->>Api: POST /api/assistant/chat (Bearer, X-Correlation-Id)
     Api->>Api: Recruiter policy, Assistant bucket of the sub (429 + Retry-After), validation (422)
     Api->>Ag: GET /health (agent status, 2 s): not Ready → 502
+    Api->>I: POST /connect/token (token exchange, client clippyjobs-api): no token → 502
+    I-->>Api: token aud clippyjobs-mcp, mcp:read, act = clippyjobs-api
     Api->>Ag: POST /assistant (X-Service-Key, X-Recruiter-Token, X-Correlation-Id)
-    Ag->>CLI: options: allowed = 14 read-only MCP tools, token and MCP key only in the CLI environment
+    Ag->>CLI: options: allowed = 14 read-only MCP tools, MCP token and MCP key only in the CLI environment
     CLI->>M: initialize, tools/list (X-Service-Key, Authorization: Bearer token)
     alt MCP server not connected
         Ag-->>Api: 502 assistant.tools_unavailable

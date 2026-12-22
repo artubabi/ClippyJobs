@@ -96,11 +96,11 @@ public class HttpAssistantClientTests
     private static StubHandler Answering(HttpStatusCode status, string body) =>
         new((_, _) => Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") }));
 
-    private static Task<AssistantAnswer> AskAsync(ServiceProvider provider, string token = "recruiter-token-1") =>
+    private static Task<AssistantAnswer> AskAsync(ServiceProvider provider, string token = "mcp-token-1") =>
         provider.GetRequiredService<IAssistantClient>().AskAsync(Question, token, CancellationToken.None);
 
     [Fact]
-    public async Task Posts_the_question_with_the_service_key_the_recruiters_token_and_the_correlation_id()
+    public async Task Posts_the_question_with_the_service_key_the_exchanged_token_and_the_correlation_id()
     {
         var handler = Answering(HttpStatusCode.OK, """
             {"answer":"An agent assessed it.","sources":[{"kind":"doc","label":"8.1","target":"docs/arc42/08-crosscutting-concepts.md"}],"limit":"budget","turns":3,"costUsd":0.12}
@@ -113,7 +113,7 @@ public class HttpAssistantClientTests
         Assert.Equal(HttpMethod.Post, request.Method);
         Assert.Equal("http://agent:8080/assistant", request.RequestUri!.ToString());
         Assert.Equal(ServiceKey, request.Headers.GetValues("X-Service-Key").Single());
-        Assert.Equal("recruiter-token-1", request.Headers.GetValues("X-Recruiter-Token").Single());
+        Assert.Equal("mcp-token-1", request.Headers.GetValues("X-Recruiter-Token").Single());
         Assert.Equal("corr-assistant", request.Headers.GetValues("X-Correlation-Id").Single());
         Assert.Null(request.Headers.Authorization);
         using var json = JsonDocument.Parse(body);

@@ -3,14 +3,18 @@ using System.Text;
 
 namespace ClippyJobs.McpServer.Tests;
 
-/// <summary>The MCP server validates the recruiter's token itself (arc42 8.3): a token that fails any check is <c>401</c> before an API call is made.</summary>
+/// <summary>The MCP server validates the recruiter's token itself (arc42 8.3): a token that fails any check is <c>401</c> before a token exchange or an API call is made.</summary>
 public class TokenValidationTests(McpServerFactory factory) : IClassFixture<McpServerFactory>
 {
     public static TheoryData<string, string> InvalidTokens => new()
     {
         { "expired", TestTokens.Create(lifetime: TimeSpan.FromMinutes(-30)) },
+        { "just expired", TestTokens.Create(lifetime: TimeSpan.FromSeconds(-30)) },
         { "wrong issuer", TestTokens.Create(issuer: "https://other-idp.local/") },
         { "wrong audience", TestTokens.Create(audience: "clippyjobs-other") },
+        { "panel token (audience of the API)", TestTokens.Create(audience: "clippyjobs-api", scope: null) },
+        { "no scope", TestTokens.Create(scope: null) },
+        { "wrong scope", TestTokens.Create(scope: "mcp:read-other api:read") },
         { "foreign signature", TestTokens.Create(foreignKey: true) },
         { "alg none", TestTokens.WithoutSignature("recruiter") },
         { "forged signature", TestTokens.WithoutSignature("recruiter", "forged-signature") },
@@ -22,20 +26,28 @@ public class TokenValidationTests(McpServerFactory factory) : IClassFixture<McpS
 
     [Theory]
     [MemberData(nameof(InvalidTokens))]
-    public async Task An_invalid_token_is_unauthorized_and_reaches_no_api_call(string reason, string token)
+    public async Task An_invalid_token_is_unauthorized_and_causes_no_exchange_and_no_api_call(string reason, string token)
     {
-        var before = factory.Api.Requests.Count;
+        var before = factory.Api.Requests.Count + factory.Idp.Exchanges.Count;
 
         using var response = await PostInitializeAsync(token);
 
         Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, reason);
-        Assert.Equal(before, factory.Api.Requests.Count);
+        Assert.Equal(before, factory.Api.Requests.Count + factory.Idp.Exchanges.Count);
     }
 
     [Fact]
     public async Task A_valid_recruiter_token_is_accepted()
     {
         using var response = await PostInitializeAsync(TestTokens.Create());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_scope_may_be_one_of_several()
+    {
+        using var response = await PostInitializeAsync(TestTokens.Create(scope: "openid mcp:read"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }

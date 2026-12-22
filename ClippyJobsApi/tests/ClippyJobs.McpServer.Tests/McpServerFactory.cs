@@ -1,3 +1,4 @@
+using ClippyJobs.Common.TokenExchange;
 using ClippyJobs.McpServer.Api;
 using ClippyJobs.McpServer.Api.Security;
 using ClippyJobs.McpServer.Domain.Api;
@@ -17,12 +18,16 @@ using Serilog.Events;
 
 namespace ClippyJobs.McpServer.Tests;
 
-/// <summary>The MCP server in a test host. The typed API client talks to a <see cref="FakeApi"/>, and every log event is captured.</summary>
+/// <summary>The MCP server in a test host. The typed API client talks to a <see cref="FakeApi"/>, the token exchange to a <see cref="FakeIdp"/>, and every log event is captured.</summary>
 public class McpServerFactory : WebApplicationFactory<AssemblyMarker>
 {
     public const string ServiceKey = "test-service-key-0123456789abcdef-0123456789";
 
+    public const string ClientSecret = "test-client-secret-0123456789abcdef-012345";
+
     public FakeApi Api { get; } = new();
+
+    public FakeIdp Idp { get; } = new();
 
     public CapturingSink LogSink { get; } = new();
 
@@ -61,6 +66,7 @@ public class McpServerFactory : WebApplicationFactory<AssemblyMarker>
         builder.UseSetting("Mcp:ServiceApiKey", ServiceKey);
         builder.UseSetting("Mcp:ApiBaseUrl", "http://api.test/");
         builder.UseSetting("Mcp:Authority", TestTokens.Issuer);
+        builder.UseSetting("TokenExchange:ClientSecret", ClientSecret);
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "mcp-.log"));
         foreach (var (key, value) in Settings)
         {
@@ -76,6 +82,7 @@ public class McpServerFactory : WebApplicationFactory<AssemblyMarker>
                 options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
             });
             services.AddHttpClient<IRecruiterApi, ClippyJobsApiClient>().ConfigurePrimaryHttpMessageHandler(Api.CreateHandler);
+            services.AddHttpClient<TokenExchangeClient>().ConfigurePrimaryHttpMessageHandler(Idp.CreateHandler);
             // Everything down to Trace (HTTP client headers included), except the SDK, which stays at the level of appsettings.json.
             // An own logger instance, not the static Log.Logger, so hosts of parallel tests never log into each other's sink.
             var logger = new LoggerConfiguration()

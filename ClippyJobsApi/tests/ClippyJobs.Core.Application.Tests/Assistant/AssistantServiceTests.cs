@@ -11,6 +11,7 @@ namespace ClippyJobs.Core.Application.Tests.Assistant;
 public class AssistantServiceTests
 {
     private const string Token = "recruiter-token-for-the-assistant";
+    private const string McpToken = "exchanged-token-for-the-mcp-server";
     private const string QuestionMarker = "QUESTION-MARKER-9e21";
     private const string AnswerMarker = "ANSWER-MARKER-0c4d";
 
@@ -27,12 +28,25 @@ public class AssistantServiceTests
 
         public List<(AssistantQuestion Question, string Token)> Calls { get; } = [];
 
-        public Task<AssistantAnswer> AskAsync(AssistantQuestion question, string recruiterToken, CancellationToken cancellationToken)
+        public Task<AssistantAnswer> AskAsync(AssistantQuestion question, string mcpToken, CancellationToken cancellationToken)
         {
-            Calls.Add((question, recruiterToken));
+            Calls.Add((question, mcpToken));
             return Failure is { } failure
                 ? throw new AssistantFailedException(failure)
                 : Task.FromResult(new AssistantAnswer(AnswerMarker, [new AssistantSource("page", "Pipeline", "/recruiter/pipeline")], "turns", 8, 0.21m));
+        }
+    }
+
+    private sealed class FakeTokenExchange : IAssistantTokenExchange
+    {
+        public bool Fails { get; init; }
+
+        public List<string> Subjects { get; } = [];
+
+        public Task<string> ForMcpServerAsync(string recruiterToken, CancellationToken cancellationToken)
+        {
+            Subjects.Add(recruiterToken);
+            return Fails ? throw new AssistantFailedException(AssistantFailure.TokenExchangeFailed) : Task.FromResult(McpToken);
         }
     }
 
@@ -52,21 +66,23 @@ public class AssistantServiceTests
     private static AssistantChatRequest Question(string content = QuestionMarker, string role = "user", string? language = "en") =>
         new([new AssistantMessageDto(role, content)], language);
 
-    private static AssistantService Service(FakeAssistant assistant, AgentStatus status = AgentStatus.Ready, CapturingLogger? logger = null) =>
-        new(assistant, new AgentStatusService(new FakeAgent(status)), Options.Create(new AssistantOptions()), logger ?? new CapturingLogger());
+    private static AssistantService Service(FakeAssistant assistant, AgentStatus status = AgentStatus.Ready, CapturingLogger? logger = null, FakeTokenExchange? exchange = null) =>
+        new(assistant, exchange ?? new FakeTokenExchange(), new AgentStatusService(new FakeAgent(status)), Options.Create(new AssistantOptions()), logger ?? new CapturingLogger());
 
     [Fact]
-    public async Task Forwards_the_question_and_the_token_and_returns_answer_sources_and_limit()
+    public async Task Forwards_the_question_with_the_exchanged_token_and_returns_answer_sources_and_limit()
     {
         var assistant = new FakeAssistant();
+        var exchange = new FakeTokenExchange();
 
-        var answer = await Service(assistant).AskAsync(
+        var answer = await Service(assistant, exchange: exchange).AskAsync(
             new AssistantChatRequest([new("user", "First"), new("assistant", "Reply"), new("user", "Second")], "pl"),
             Token,
             CancellationToken.None);
 
         var (question, token) = Assert.Single(assistant.Calls);
-        Assert.Equal(Token, token);
+        Assert.Equal([Token], exchange.Subjects);
+        Assert.Equal(McpToken, token);
         Assert.Equal("pl", question.Language);
         Assert.Equal(90 - AssistantOptions.AgentMarginSeconds, question.TimeoutSeconds);
         Assert.Equal(["user", "assistant", "user"], question.Messages.Select(message => message.Role));
@@ -113,6 +129,20 @@ public class AssistantServiceTests
 
         Assert.Equal((AssistantErrorCodes.AgentUnavailable, 502), (exception.Code, exception.StatusCode));
         Assert.Empty(assistant.Calls);
+    }
+
+    [Fact]
+    public async Task Without_an_exchanged_token_the_agent_is_not_asked()
+    {
+        var assistant = new FakeAssistant();
+        var logger = new CapturingLogger();
+
+        var exception = await Assert.ThrowsAsync<FriendlyException>(() =>
+            Service(assistant, logger: logger, exchange: new FakeTokenExchange { Fails = true }).AskAsync(Question(), Token, CancellationToken.None));
+
+        Assert.Equal((AssistantErrorCodes.TokenExchangeFailed, 502), (exception.Code, exception.StatusCode));
+        Assert.Empty(assistant.Calls);
+        Assert.DoesNotContain(Token, Assert.Single(logger.Lines), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -183,5 +213,6 @@ public class AssistantServiceTests
         Assert.DoesNotContain(QuestionMarker, line, StringComparison.Ordinal);
         Assert.DoesNotContain(AnswerMarker, line, StringComparison.Ordinal);
         Assert.DoesNotContain(Token, line, StringComparison.Ordinal);
+        Assert.DoesNotContain(McpToken, line, StringComparison.Ordinal);
     }
 }

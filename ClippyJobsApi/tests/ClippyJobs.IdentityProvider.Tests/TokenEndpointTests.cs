@@ -126,6 +126,29 @@ public class TokenEndpointTests(IdpFactory factory)
     }
 
     [Fact]
+    public async Task Token_exchange_does_not_use_the_strict_limit_of_the_other_grants()
+    {
+        using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("RateLimiting:Token:TokenLimit", "1"));
+        using var client = limited.CreateClient();
+        var statuses = new List<HttpStatusCode>();
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["grant_type"] = "urn:ietf:params:oauth:grant-type:token-exchange",
+                ["client_id"] = IdpFactory.FirstExchangeClient,
+                ["client_secret"] = IdpFactory.ExchangeSecret,
+                ["subject_token"] = "not-a-token",
+                ["subject_token_type"] = "urn:ietf:params:oauth:token-type:access_token",
+            });
+            using var response = await client.PostAsync("/connect/token", form, CancellationToken.None);
+            statuses.Add(response.StatusCode);
+        }
+
+        Assert.Equal([HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.BadRequest], statuses);
+    }
+
+    [Fact]
     public async Task Rate_limited_response_is_problem_details_with_the_rate_limit_code()
     {
         using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("RateLimiting:Token:TokenLimit", "1"));

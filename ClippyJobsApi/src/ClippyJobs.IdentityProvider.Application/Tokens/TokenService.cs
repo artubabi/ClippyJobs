@@ -12,16 +12,29 @@ public class TokenService(
 {
     public Task<TokenResult> IssueAsync(TokenRequest request, CancellationToken cancellationToken) => request.GrantType switch
     {
-        TokenGrantType.Password => IssueForUserAsync(request.Username!, request.Password!, cancellationToken),
+        TokenGrantType.Password => IssueForUserAsync(request.Username!, request.Password!, request.Resource, cancellationToken),
         TokenGrantType.ClientCredentials => IssueForClientAsync(request.ClientId!, cancellationToken),
         TokenGrantType.TokenExchange => ExchangeAsync(request, cancellationToken),
         _ => throw new InvalidOperationException("The specified grant type is not supported."),
     };
 
-    private async Task<TokenResult> IssueForUserAsync(string login, string password, CancellationToken cancellationToken)
+    private async Task<TokenResult> IssueForUserAsync(string login, string password, string? resource, CancellationToken cancellationToken)
     {
         var user = await authentication.AuthenticateAsync(login, password, cancellationToken);
-        return user is null ? new TokenResult.InvalidGrant() : Grant(grantFactory.ForUser(user));
+        if (user is null)
+        {
+            return new TokenResult.InvalidGrant();
+        }
+
+        if (resource is null)
+        {
+            return Grant(grantFactory.ForUser(user));
+        }
+
+        // OpenIddict already refuses an unregistered resource; this keeps the rule in our code too, after the credentials check
+        return grantFactory.FindResource(resource) is { } known
+            ? Grant(TokenGrantFactory.ForUserAndResource(user, known))
+            : new TokenResult.InvalidGrant();
     }
 
     private async Task<TokenResult> IssueForClientAsync(string clientId, CancellationToken cancellationToken)

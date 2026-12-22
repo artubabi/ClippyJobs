@@ -17,6 +17,7 @@ const KNOWN_CODES = new Set([
   'assistant.invalid_request',
   'assistant.agent_unavailable',
   'assistant.tools_unavailable',
+  'assistant.token_exchange_failed',
   'assistant.answer_withheld',
   'assistant.timeout',
   'auth.forbidden',

@@ -15,7 +15,12 @@ public class TokenServiceTests
     private readonly FakeClientDirectory _clients = new();
     private readonly RecordingTokenPrincipalFactory _principals = new();
 
-    private TokenService CreateService()
+    private static IdpTokenOptions WithResource() => new()
+    {
+        Resources = [new IdpResourceOptions { Uri = "http://r.test/x", Audience = "aud-x", Scopes = ["read-x"], LifetimeMinutes = 10 }],
+    };
+
+    private TokenService CreateService(IdpTokenOptions? options = null)
     {
         _users.Users.Add(new User("alice", _hasher.Hash("S3cret!"), ["Operator", "Reviewer"]));
         _clients.Clients["svc"] = new Client("svc", "unused", ["Writer"]);
@@ -23,7 +28,7 @@ public class TokenServiceTests
             new UserAuthenticationService(_users, _hasher),
             new ClientTokenService(_clients),
             new TokenExchangeService(new ClientTokenService(_clients), TimeProvider.System),
-            new TokenGrantFactory(Options.Create(new IdpTokenOptions())),
+            new TokenGrantFactory(Options.Create(options ?? new IdpTokenOptions())),
             _principals);
     }
 
@@ -40,6 +45,57 @@ public class TokenServiceTests
         Assert.Equal(_users.Users.Single().Id.ToString(), grant.Subject);
         Assert.Equal(["Operator", "Reviewer"], grant.Roles.Order());
         Assert.Equal(TimeSpan.FromMinutes(60), grant.Lifetime);
+    }
+
+    [Fact]
+    public async Task A_password_grant_with_a_configured_resource_has_its_audience_scopes_and_lifetime_and_the_roles_of_the_user()
+    {
+        var service = CreateService(WithResource());
+
+        var result = await service.IssueAsync(TokenRequest.ForPassword("alice", "S3cret!", "http://r.test/x"), CancellationToken.None);
+
+        Assert.IsType<TokenResult.Granted>(result);
+        var grant = _principals.Created.Single().Grant;
+        Assert.Equal("aud-x", grant.Audience);
+        Assert.Equal(["read-x"], grant.Scopes);
+        Assert.Equal(TimeSpan.FromMinutes(10), grant.Lifetime);
+        Assert.Equal(["Operator", "Reviewer"], grant.Roles.Order());
+        Assert.Null(grant.Actor);
+    }
+
+    [Theory]
+    [InlineData("http://r.test/y")]
+    [InlineData("HTTP://R.TEST/X")]
+    [InlineData("")]
+    public async Task A_password_grant_with_an_unknown_resource_is_an_invalid_grant(string resource)
+    {
+        var service = CreateService(WithResource());
+
+        var result = await service.IssueAsync(TokenRequest.ForPassword("alice", "S3cret!", resource), CancellationToken.None);
+
+        Assert.IsType<TokenResult.InvalidGrant>(result);
+        Assert.Empty(_principals.Created);
+    }
+
+    [Fact]
+    public async Task A_resource_is_refused_when_none_is_configured()
+    {
+        var service = CreateService();
+
+        var result = await service.IssueAsync(TokenRequest.ForPassword("alice", "S3cret!", "http://r.test/x"), CancellationToken.None);
+
+        Assert.IsType<TokenResult.InvalidGrant>(result);
+    }
+
+    [Fact]
+    public async Task A_wrong_password_with_a_resource_is_an_invalid_grant()
+    {
+        var service = CreateService(WithResource());
+
+        var result = await service.IssueAsync(TokenRequest.ForPassword("alice", "wrong", "http://r.test/x"), CancellationToken.None);
+
+        Assert.IsType<TokenResult.InvalidGrant>(result);
+        Assert.Empty(_principals.Created);
     }
 
     [Fact]

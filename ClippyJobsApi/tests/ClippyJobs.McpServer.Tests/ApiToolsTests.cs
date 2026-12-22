@@ -45,7 +45,7 @@ public class ApiToolsTests
         var request = Assert.Single(harness.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal(tool.Path, request.PathAndQuery);
-        Assert.Equal($"Bearer {ToolHarness.Token}", request.Authorization);
+        Assert.Equal($"Bearer {ToolHarness.ExchangedToken}", request.Authorization);
         Assert.Equal(ToolHarness.CorrelationId, request.CorrelationId);
     }
 

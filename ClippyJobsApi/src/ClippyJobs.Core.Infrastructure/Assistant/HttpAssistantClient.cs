@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace ClippyJobs.Core.Infrastructure.Assistant;
 
 /// <summary>
-/// Calls the agent's <c>POST /assistant</c> (arc42 5.3) with the service key and the recruiter's token. No retry: a question
+/// Calls the agent's <c>POST /assistant</c> (arc42 5.3) with the service key and the exchanged token of the recruiter. No retry: a question
 /// costs money, and the agent's own time limit is shorter than this client's.
 /// </summary>
 public class HttpAssistantClient(
@@ -24,7 +24,7 @@ public class HttpAssistantClient(
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public async Task<AssistantAnswer> AskAsync(AssistantQuestion question, string recruiterToken, CancellationToken cancellationToken)
+    public async Task<AssistantAnswer> AskAsync(AssistantQuestion question, string mcpToken, CancellationToken cancellationToken)
     {
         var apiKey = options.Value.ApiKey;
         if (http.BaseAddress is null || string.IsNullOrWhiteSpace(apiKey))
@@ -42,7 +42,7 @@ public class HttpAssistantClient(
             }),
         };
         request.Headers.Add(HttpAgentClient.ServiceKeyHeader, apiKey);
-        request.Headers.Add(RecruiterTokenHeader, recruiterToken);
+        request.Headers.Add(RecruiterTokenHeader, mcpToken);
         if (!string.IsNullOrEmpty(correlation.CorrelationId))
         {
             request.Headers.Add(HttpAgentClient.CorrelationHeader, correlation.CorrelationId);

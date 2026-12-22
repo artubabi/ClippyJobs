@@ -1,5 +1,4 @@
 using ClippyJobs.Common;
-using ClippyJobs.Common.RateLimiting;
 using ClippyJobs.IdentityProvider.Api;
 using ClippyJobs.IdentityProvider.Api.Endpoints;
 using ClippyJobs.IdentityProvider.Application;
@@ -14,7 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddClippyJobsSerilog();
 builder.Services.AddClippyJobsHosting();
-builder.Services.AddClientIpTokenBucketPolicies(builder.Configuration, [new RateLimitPolicy(TokenEndpoints.RateLimitPolicy, 10, 1, 30)]);
+builder.Services.AddTokenRateLimits(builder.Configuration);
 builder.Services.AddIdentityProviderApplication();
 builder.Services.AddIdentityProviderInfrastructure(builder.Configuration);
 builder.Services.AddIdpOpenIddict();
@@ -22,6 +21,7 @@ builder.Services.AddIdpOpenIddict();
 var app = builder.Build();
 
 app.UseClippyJobsHosting();
+app.UseTokenGrantDetection();
 app.UseRateLimiter();
 app.UseAuthentication();
 

@@ -142,7 +142,11 @@ public sealed class HttpAgentClientStatusTests : IDisposable
     private static string Http(int status, string body) =>
         $"HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {Encoding.UTF8.GetByteCount(body)}\r\nConnection: close\r\n\r\n{body}";
 
-    private IAgentClient Client(string? baseUrl, string? apiKey = ServiceKey)
+    /// <summary>
+    /// The tests that expect an answer replace the time-out of 2 s, which a fake agent can miss on a busy CI runner. Only the test of the
+    /// time-out itself keeps the one of the production registration.
+    /// </summary>
+    private IAgentClient Client(string? baseUrl, string? apiKey = ServiceKey, bool productionTimeout = false)
     {
         var services = new ServiceCollection();
         services.AddLogging(logging => logging.AddProvider(_logs));
@@ -153,6 +157,11 @@ public sealed class HttpAgentClientStatusTests : IDisposable
             options.ApiKey = apiKey;
         });
         services.AddAgentClient();
+        if (!productionTimeout)
+        {
+            services.AddHttpClient(HttpAgentClient.StatusClientName).ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(30));
+        }
+
         var provider = services.BuildServiceProvider();
         _disposables.Add(provider);
         return provider.GetRequiredService<IAgentClient>();
@@ -218,7 +227,7 @@ public sealed class HttpAgentClientStatusTests : IDisposable
         var agent = Agent(null);
         var stopwatch = Stopwatch.StartNew();
 
-        var status = await Client(agent.BaseUrl).GetStatusAsync(CancellationToken.None);
+        var status = await Client(agent.BaseUrl, productionTimeout: true).GetStatusAsync(CancellationToken.None);
 
         stopwatch.Stop();
         Assert.Equal(AgentStatus.Unreachable, status);

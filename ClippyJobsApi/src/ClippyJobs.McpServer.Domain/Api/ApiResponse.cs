@@ -14,4 +14,6 @@ public enum ApiOutcome
 public sealed record ApiResponse(ApiOutcome Outcome, HttpStatusCode? Status, RawJson? Body, string? ErrorCode)
 {
     public static ApiResponse Unavailable { get; } = new(ApiOutcome.Unavailable, null, null, null);
+
+    public static ApiResponse Unauthenticated { get; } = new(ApiOutcome.Failed, HttpStatusCode.Unauthorized, null, null);
 }

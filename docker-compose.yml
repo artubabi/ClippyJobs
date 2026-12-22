@@ -71,9 +71,20 @@ services:
       Idp__Clients__2__Exchange__0__Audience: clippyjobs-api
       Idp__Clients__2__Exchange__0__Scopes__0: api:read
       Idp__Clients__2__Exchange__0__LifetimeMinutes: ${MCP_API_TOKEN_LIFETIME_MINUTES:-2}
+      Idp__Clients__2__Exchange__1__SubjectAudience: clippyjobs-mcp
+      Idp__Clients__2__Exchange__1__Audience: clippyjobs-api
+      Idp__Clients__2__Exchange__1__Scopes__0: api:read
+      Idp__Clients__2__Exchange__1__LifetimeMinutes: ${MCP_API_TOKEN_LIFETIME_MINUTES:-2}
+      Idp__Token__Resources__0__Uri: http://mcp:8080/mcp
+      Idp__Token__Resources__0__Audience: clippyjobs-mcp
+      Idp__Token__Resources__0__Scopes__0: mcp:read
+      Idp__Token__Resources__0__LifetimeMinutes: ${MCP_DIRECT_TOKEN_LIFETIME_MINUTES:-60}
       RateLimiting__Token__TokenLimit: ${RATE_LIMIT_TOKEN_BURST:-10}
       RateLimiting__Token__TokensPerPeriod: ${RATE_LIMIT_TOKEN_REFILL:-1}
       RateLimiting__Token__ReplenishmentPeriodSeconds: ${RATE_LIMIT_TOKEN_PERIOD_SECONDS:-30}
+      RateLimiting__TokenExchange__TokenLimit: ${RATE_LIMIT_TOKEN_EXCHANGE_BURST:-60}
+      RateLimiting__TokenExchange__TokensPerPeriod: ${RATE_LIMIT_TOKEN_EXCHANGE_REFILL:-1}
+      RateLimiting__TokenExchange__ReplenishmentPeriodSeconds: ${RATE_LIMIT_TOKEN_EXCHANGE_PERIOD_SECONDS:-1}
     networks:
       - default
       - backend
@@ -99,6 +110,7 @@ services:
       Jwt__Authority: http://idp:8080
       Jwt__Audience: clippyjobs-api
       Jwt__RequireHttpsMetadata: "false"
+      TokenExchange__ClientSecret: ${API_IDP_CLIENT_SECRET:?Set API_IDP_CLIENT_SECRET in .env (scripts/init-env.sh)}
       ForwardedHeaders__KnownProxies__0: 172.29.250.10
       AgentService__BaseUrl: http://agent:8080
       AgentService__ApiKey: ${AGENT_SERVICE_API_KEY:-}
@@ -183,8 +195,9 @@ services:
       ASPNETCORE_HTTP_PORTS: "8080"
       Mcp__ApiBaseUrl: http://api:8080/
       Mcp__Authority: http://idp:8080
-      Mcp__Audience: clippyjobs-api
+      Mcp__Audience: clippyjobs-mcp
       Mcp__RequireHttpsMetadata: "false"
+      TokenExchange__ClientSecret: ${MCP_IDP_CLIENT_SECRET:?Set MCP_IDP_CLIENT_SECRET in .env (scripts/init-env.sh)}
       Mcp__ServiceApiKey: ${MCP_SERVICE_API_KEY:-}
       Mcp__MaxResultCharacters: ${MCP_MAX_RESULT_CHARACTERS:-32000}
       Mcp__RequestTimeoutSeconds: ${MCP_REQUEST_TIMEOUT_SECONDS:-30}

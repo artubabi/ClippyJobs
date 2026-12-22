@@ -30,7 +30,7 @@ public static class AssistantEndpoints
         return app;
     }
 
-    /// <summary>The Recruiter policy has validated this token; it is forwarded to the agent and nowhere else.</summary>
+    /// <summary>The Recruiter policy has validated this token; it is exchanged for a token of the MCP server and goes to the identity provider only.</summary>
     private static string BearerToken(HttpContext context) =>
         AuthenticationHeaderValue.TryParse(context.Request.Headers.Authorization, out var header) && header.Parameter is { Length: > 0 } token
             ? token

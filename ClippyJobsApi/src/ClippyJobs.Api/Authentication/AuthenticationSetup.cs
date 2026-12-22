@@ -1,3 +1,4 @@
+using ClippyJobs.Common.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -22,6 +23,7 @@ public static class AuthenticationSetup
                 bearer.MapInboundClaims = false;
                 bearer.TokenValidationParameters.RoleClaimType = RoleClaimType;
                 bearer.TokenValidationParameters.NameClaimType = SubjectClaimType;
+                bearer.TokenValidationParameters.ClockSkew = TokenClockSkew.Allowed;
             });
 
         services.AddSingleton<IAuthorizationHandler, ReadOnlyForDelegatedTokensHandler>();

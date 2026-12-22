@@ -10,7 +10,8 @@ namespace ClippyJobs.McpServer.Tests;
 public static class TestTokens
 {
     public const string Issuer = "https://test-idp.local/";
-    public const string Audience = "clippyjobs-api";
+    public const string Audience = "clippyjobs-mcp";
+    public const string Scope = "mcp:read";
 
     public static RsaSecurityKey SigningKey { get; } = new(RSA.Create(2048)) { KeyId = "test-key" };
 
@@ -21,6 +22,7 @@ public static class TestTokens
         IReadOnlyList<string>? roles = null,
         string issuer = Issuer,
         string audience = Audience,
+        string? scope = Scope,
         TimeSpan? lifetime = null,
         bool foreignKey = false,
         bool withSubject = true,
@@ -30,6 +32,11 @@ public static class TestTokens
         if (withSubject)
         {
             claims.Add(new Claim("sub", subject));
+        }
+
+        if (scope is not null)
+        {
+            claims.Add(new Claim("scope", scope));
         }
 
         var now = DateTime.UtcNow;
@@ -48,5 +55,5 @@ public static class TestTokens
 
     /// <summary>A JWT-shaped token that claims <c>alg: none</c> and the given <c>sub</c>, with whatever signature part is passed.</summary>
     public static string WithoutSignature(string subject, string signature = "") =>
-        $"{Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes("""{"alg":"none"}"""))}.{Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes($$"""{"sub":"{{subject}}","role":"Recruiter","iss":"{{Issuer}}","aud":"{{Audience}}"}"""))}.{signature}";
+        $"{Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes("""{"alg":"none"}"""))}.{Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes($$"""{"sub":"{{subject}}","role":"Recruiter","iss":"{{Issuer}}","aud":"{{Audience}}","scope":"{{Scope}}"}"""))}.{signature}";
 }

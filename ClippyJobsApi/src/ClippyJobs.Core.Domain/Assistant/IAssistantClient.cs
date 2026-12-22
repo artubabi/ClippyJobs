@@ -17,11 +17,12 @@ public enum AssistantFailure
 {
     AgentUnavailable,
     ToolsUnavailable,
+    TokenExchangeFailed,
     AnswerWithheld,
     Timeout,
 }
 
-/// <summary>The agent service gave no answer. Carries the reason, never model output.</summary>
+/// <summary>The assistant gave no answer. Carries the reason, never model output.</summary>
 public class AssistantFailedException(AssistantFailure reason, Exception? innerException = null)
     : Exception($"The assistant gave no answer: {reason}.", innerException)
 {
@@ -30,7 +31,7 @@ public class AssistantFailedException(AssistantFailure reason, Exception? innerE
 
 public interface IAssistantClient
 {
-    /// <summary>Asks the agent's assistant (arc42 5.3) with the recruiter's token, which the agent forwards to the MCP server.</summary>
+    /// <summary>Asks the agent's assistant (arc42 5.3) with the token of <see cref="IAssistantTokenExchange"/>, which the agent forwards to the MCP server.</summary>
     /// <exception cref="AssistantFailedException">The agent gave no answer.</exception>
-    Task<AssistantAnswer> AskAsync(AssistantQuestion question, string recruiterToken, CancellationToken cancellationToken);
+    Task<AssistantAnswer> AskAsync(AssistantQuestion question, string mcpToken, CancellationToken cancellationToken);
 }

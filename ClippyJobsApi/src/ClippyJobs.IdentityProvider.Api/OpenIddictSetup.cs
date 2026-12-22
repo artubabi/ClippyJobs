@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using ClippyJobs.IdentityProvider.Application.Tokens;
 using ClippyJobs.IdentityProvider.Infrastructure.Provisioning;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -28,7 +29,7 @@ public static class OpenIddictSetup
             });
 
         services.AddOptions<OpenIddictServerOptions>()
-            .Configure<IOptions<IdpOptions>>((server, idp) =>
+            .Configure<IOptions<IdpOptions>, IOptions<IdpTokenOptions>>((server, idp, token) =>
             {
                 server.Issuer = new Uri(idp.Value.Issuer);
                 server.SigningCredentials.Add(LoadSigningCredentials(idp.Value.SigningKeyPem));
@@ -37,7 +38,13 @@ public static class OpenIddictSetup
                     server.Audiences.Add(audience);
                 }
 
-                foreach (var scope in idp.Value.ExchangeScopes)
+                // OpenIddict refuses a resource that is not registered (invalid_target)
+                foreach (var resource in token.Value.Resources)
+                {
+                    server.Resources.Add(new Uri(resource.Uri));
+                }
+
+                foreach (var scope in idp.Value.ExchangeScopes.Concat(token.Value.ResourceScopes).Distinct(StringComparer.Ordinal))
                 {
                     server.Scopes.Add(scope);
                 }

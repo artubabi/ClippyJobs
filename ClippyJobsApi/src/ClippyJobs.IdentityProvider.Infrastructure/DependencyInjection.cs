@@ -19,7 +19,10 @@ public static class DependencyInjection
     public static IServiceCollection AddIdentityProviderInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<IdpOptions>(configuration.GetSection("Idp"));
-        services.Configure<IdpTokenOptions>(configuration.GetSection("Idp:Token"));
+        services.AddOptions<IdpTokenOptions>()
+            .Bind(configuration.GetSection("Idp:Token"))
+            .Validate(IdpTokenOptions.IsValid, "Every Idp:Token:Resources entry needs an absolute http(s) URI without fragment or user information (once), an audience, scope names without spaces and a positive lifetime.")
+            .ValidateOnStart();
 
         services.AddDbContext<IdpDbContext>(options => options
             .UseSqlServer(configuration.GetConnectionString("Idp"))

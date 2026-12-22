@@ -1,3 +1,4 @@
+using ClippyJobs.Common.TokenExchange;
 using ClippyJobs.McpServer.Application;
 using ClippyJobs.McpServer.Domain.Api;
 using ClippyJobs.McpServer.Domain.Documentation;
@@ -64,10 +65,22 @@ public static class DependencyInjection
                 client.Timeout = Timeout.InfiniteTimeSpan;
             })
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
-            // The default HTTP client logging puts the raw header values (the recruiter's token) into the structured log state at Trace level,
+            // The default HTTP client logging puts the raw header values (the exchanged token) into the structured log state at Trace level,
             // even where the message shows them redacted. The API client logs its calls itself.
             .RemoveAllLoggers()
             .AddHttpMessageHandler<ReadOnlyGuardHandler>()
+            .AddStandardResilienceHandler(ConfigureResilience);
+
+        services.AddSingleton<ExchangedTokenCache>();
+        services.AddTransient<IApiTokenExchange, ApiTokenExchange>();
+        services.AddTokenExchangeClient(configuration, settings =>
+            {
+                settings.TokenEndpoint = new Uri("http://idp:8080/connect/token");
+                settings.ClientId = "clippyjobs-mcp";
+                settings.Audience = "clippyjobs-api";
+                settings.Scope = "api:read";
+            })
+            .ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan)
             .AddStandardResilienceHandler(ConfigureResilience);
 
         services.AddMcpServer(options => options.ServerInfo = new() { Name = "clippyjobs-mcp", Version = "1.0.0" })
@@ -81,7 +94,7 @@ public static class DependencyInjection
     public static string DocumentationRoot(IConfiguration configuration) =>
         configuration["Mcp:DocumentationRoot"] is { Length: > 0 } root ? root : System.IO.Path.Combine(AppContext.BaseDirectory, "docs-bundle");
 
-    // GET is safe to repeat, so connection failures, time-outs and 502/503/504 are retried twice. Every other answer, a 403 or 404 above all, is final.
+    // A GET is safe to repeat, and so is a token exchange (the identity provider stores no token), so connection failures, time-outs and 502/503/504 are retried twice. Every other answer, a 403 or 404 above all, is final.
     private static void ConfigureResilience(HttpStandardResilienceOptions options)
     {
         options.AttemptTimeout.Timeout = ApiAttemptTimeout;

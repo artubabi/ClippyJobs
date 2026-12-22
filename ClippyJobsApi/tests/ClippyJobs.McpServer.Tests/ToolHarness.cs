@@ -2,6 +2,7 @@ using System.Text.Json;
 using ClippyJobs.Common.Correlation;
 using ClippyJobs.McpServer.Application;
 using ClippyJobs.McpServer.Domain.Documentation;
+using ClippyJobs.McpServer.Domain.Security;
 using ClippyJobs.McpServer.Domain.Tools;
 using ClippyJobs.McpServer.Infrastructure.Api;
 using ClippyJobs.McpServer.Infrastructure.Json;
@@ -17,6 +18,7 @@ namespace ClippyJobs.McpServer.Tests;
 public sealed class ToolHarness
 {
     public const string Token = "recruiter-token";
+    public const string ExchangedToken = "exchanged-recruiter-token";
     public const string CorrelationId = "corr-123";
 
     public ToolHarness(int maxResultCharacters = 32_000, int maxApiResponseBytes = 1024 * 1024)
@@ -30,7 +32,7 @@ public sealed class ToolHarness
         var writer = new JsonToolResultWriter(Limits);
         var projector = new JsonResponseProjector();
         _writer = writer;
-        var reader = new ApiReader(new ClippyJobsApiClient(client, new RecruiterTokenAccessor(accessor), new FixedCorrelation(), apiSettings, NullLogger<ClippyJobsApiClient>.Instance), projector, writer);
+        var reader = new ApiReader(new ClippyJobsApiClient(client, new RecruiterTokenAccessor(accessor), new FakeExchange(), new FixedCorrelation(), apiSettings, NullLogger<ClippyJobsApiClient>.Instance), projector, writer);
         Postings = new PostingReadService(reader);
         Pipeline = new PipelineReadService(reader, new JsonPipelineReader(), projector, writer);
         Screening = new ScreeningReadService(reader, projector, writer);
@@ -78,6 +80,11 @@ public sealed class ToolHarness
         var root = JsonDocument.Parse(Text(result)).RootElement;
         Assert.Equal("clippyjobs.error", root.GetProperty("kind").GetString());
         return root.GetProperty("error");
+    }
+
+    private sealed class FakeExchange : IApiTokenExchange
+    {
+        public Task<string> ForApiAsync(string subjectToken, CancellationToken cancellationToken) => Task.FromResult($"exchanged-{subjectToken}");
     }
 
     private sealed class FixedCorrelation : ICorrelationIdAccessor
