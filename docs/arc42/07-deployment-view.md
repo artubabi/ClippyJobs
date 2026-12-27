@@ -8,7 +8,7 @@
 flowchart TB
     subgraph host["Developer host (Docker)"]
         subgraph def["network: default (host ports, Internet access)"]
-            app["app<br/>clippyjobs-app<br/>nginx + Angular<br/>:5000 → 80"]
+            app["app<br/>clippyjobs-app<br/>nginx + Angular<br/>:8080 → 80"]
             api["api<br/>clippyjobs-api<br/>:5001 → 8080"]
             idp["idp<br/>clippyjobs-idp<br/>:5002 → 8080"]
         end
@@ -48,7 +48,7 @@ flowchart TB
 
 | Service | Image / project | Host port | Notes |
 |---------|-----------------|-----------|-------|
-| `app` | `ClippyJobsApp` (Angular build, nginx) | 5000 | Proxies `/api/` → `api` and `/idp/` → `idp` (prefixes stripped) and sends the security headers of [8.4.6](08-crosscutting-concepts.md#846-browser-security-headers). Has the fixed address `172.29.250.10` in the compose network (subnet `172.29.250.0/24`), because `api` and `idp` trust only this address for `X-Forwarded-For`. |
+| `app` | `ClippyJobsApp` (Angular build, nginx) | 8080 | Proxies `/api/` → `api` and `/idp/` → `idp` (prefixes stripped) and sends the security headers of [8.4.6](08-crosscutting-concepts.md#846-browser-security-headers). Has the fixed address `172.29.250.10` in the compose network (subnet `172.29.250.0/24`), because `api` and `idp` trust only this address for `X-Forwarded-For`. |
 | `api` | `ClippyJobs.Api` | 5001 | Starts after `migrator` completes (`depends_on: service_completed_successfully`). Anonymous `GET /health` includes a database check. Also runs the run-timeout and the fairness audit background services ([5.6](05-building-block-view.md#56-level-2--fairness-audit-execution)), so an audit is started from the recruiter panel and a restart of `api` interrupts a running audit. Writes Serilog files to the `logs` volume (mounted at `/app/logs`). |
 | `idp` | `ClippyJobs.IdentityProvider.Api` (`Dockerfile.idp`) | 5002 | Separate container. Starts after `migrator`. Uses the `idp` schema through the `clippyjobs_idp` login. Provisions the configured users and clients at start-up. Writes Serilog files to the `logs` volume. |
 | `agent` | `clippyjobs-agent` (`ClippyJobsAgent/`, Python) | – | Listens on 8080 on the `backend` network only ([networks](#71-infrastructure--docker-compose-local--demo-environment)). Starts after `api`, `idp` and `mcp`. The only container with the Anthropic API key and the only one whose Internet access is intended. Starts even without `ANTHROPIC_API_KEY` or `AGENT_SERVICE_API_KEY`, then in degraded mode ([7.2](#72-configuration-and-secrets)). Its assistant mode connects to `mcp` on `http://mcp:8080/mcp` with `MCP_SERVICE_API_KEY` ([5.3](05-building-block-view.md#assistant-mode)). |

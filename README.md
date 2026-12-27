@@ -44,10 +44,10 @@ Everything except the agent works without a key: careers portal, sign-in, postin
 
 | What | URL |
 |------|-----|
-| Careers portal | <http://localhost:5000/careers> |
-| Recruiter panel | <http://localhost:5000/recruiter> (sign in with the login and password printed by `scripts/init-env.sh`, see [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets)) |
-| API health | <http://localhost:5000/api/health> (directly: <http://localhost:5001/health>) |
-| Identity provider discovery | <http://localhost:5000/idp/.well-known/openid-configuration> (directly: <http://localhost:5002/.well-known/openid-configuration>) |
+| Careers portal | <http://localhost:8080/careers> |
+| Recruiter panel | <http://localhost:8080/recruiter> (sign in with the login and password printed by `scripts/init-env.sh`, see [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets)) |
+| API health | <http://localhost:8080/api/health> (directly: <http://localhost:5001/health>) |
+| Identity provider discovery | <http://localhost:8080/idp/.well-known/openid-configuration> (directly: <http://localhost:5002/.well-known/openid-configuration>) |
 
 Ports and the role of each container: [arc42 7.1](docs/arc42/07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment).
 
