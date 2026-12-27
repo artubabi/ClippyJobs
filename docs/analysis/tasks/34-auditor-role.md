@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Branch** | `feature/auditor-role` |
-| **Depends on** | 28, 30, 33 |
+| **Depends on** | 28, 30, 33, 35 |
 | **Unlocks** | – |
 | **arc42** | [1.1](../../arc42/01-introduction-and-goals.md#11-requirements-overview), [1.3](../../arc42/01-introduction-and-goals.md#13-stakeholders), [5.2.10](../../arc42/05-building-block-view.md#5210-fairness-audit-api), [5.2.11](../../arc42/05-building-block-view.md#5211-dashboard-api), [5.5](../../arc42/05-building-block-view.md#55-level-2--clippyjobsapp), [5.7](../../arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp), [7.2](../../arc42/07-deployment-view.md#72-configuration-and-secrets), [8.3](../../arc42/08-crosscutting-concepts.md#83-authentication-and-authorisation), [8.11](../../arc42/08-crosscutting-concepts.md#811-auditing), [ADR-005](../../arc42/adr/ADR-005-openiddict-idp-jwt-roles.md), [ADR-016](../../arc42/adr/ADR-016-fairness-audit-runs-in-the-api.md) |
 
@@ -49,11 +49,11 @@ The IdP is domain-agnostic ([ADR-005](../../arc42/adr/ADR-005-openiddict-idp-jwt
 ## Recipe
 
 ### Decision record
-0. New ADR-020 "Separate auditor role for the fairness audit", listed in arc42 9. Context: the recruiter uses the agent's assessments, so the same person should not control the check of that agent, spend the audit budget or need statistics. Decision: the two bullets above, one shared sign-in page, no audit data through the assistant. Rejected: a read-only report for the recruiter (distracts from assessing CVs; product owner's decision), an `Admin` role with everything (removes the separation). Consequences: (+) separation of duties, smaller recruiter UI; (−) the recruiter does not learn from the system that an alarm was raised, so the auditor must pass it on outside the system; (−) a second account to provision. Add a note to ADR-016 (its recruiter statements), ADR-017 and ADR-018 (audits among the data they expose) that ADR-020 supersedes those parts.
+0. New ADR-021 "Separate auditor role for the fairness audit", listed in arc42 9. Context: the recruiter uses the agent's assessments, so the same person should not control the check of that agent, spend the audit budget or need statistics. Decision: the two bullets above, one shared sign-in page, no audit data through the assistant. Rejected: a read-only report for the recruiter (distracts from assessing CVs; product owner's decision), an `Admin` role with everything (removes the separation). Consequences: (+) separation of duties, smaller recruiter UI; (−) the recruiter does not learn from the system that an alarm was raised, so the auditor must pass it on outside the system; (−) a second account to provision. Add a note to ADR-016 (its recruiter statements), ADR-017 and ADR-018 (audits among the data they expose) that ADR-021 supersedes those parts.
 
 ### Identity provider and set-up
-1. **Duplicate logins.** The provisioning refuses a plan in which two users have the same login, with an error at start-up that names the setting and not the password hash. Compare logins as the database does (check the collation of `idp.Users.Login`; when in doubt ignore case). Write the test first.
-2. **Configuration.** `docker-compose.yml`: `Idp__Users__1__Login: ${AUDITOR_LOGIN:?…}`, `Idp__Users__1__PasswordHash: ${AUDITOR_PASSWORD_HASH:?…}`, `Idp__Users__1__Roles__0: Auditor`, in the style of user 0. Add `AUDITOR_LOGIN`, `AUDITOR_PASSWORD_HASH` and `AUDITOR_PASSWORD` to `.env.example`. Extend `scripts/init-env.sh` **and** `scripts/init-env.ps1`: default login `auditor`, generated password, hash from the IdP image, sign-in printed at the end. `gen_hash` reads `RECRUITER_PASSWORD` directly, so make the variable a parameter instead of copying the function. Existing values are kept, as today. An existing `.env` must be completed by running the script again; say so in the README and in the pull request, because compose refuses to start without the new variables.
+1. **Duplicate logins.** The provisioning refuses a plan in which two users have the same login, with an error at start-up that names the setting. Compare logins as the database does (check the collation of `idp.Users.Login`; when in doubt ignore case). Write the test first.
+2. **Configuration.** `docker-compose.yml`: `Idp__Users__1__Login: ${AUDITOR_LOGIN:?…}` and `Idp__Users__1__Roles__0: Auditor`, in the style of user 0. Add `AUDITOR_LOGIN` to `.env.example`, and to `scripts/init-env.sh` **and** `scripts/init-env.ps1` with the default `auditor`. There is no password variable: the auditor sets the password with a setup code, like every user ([task 35](35-password-setup-at-first-sign-in.md)). The scripts print the command for both logins. An existing `.env` must be completed by running the script again; say so in the README and in the pull request, because compose refuses to start without the new variable.
 
 ### API (test-first)
 3. **Actor.** Add `Actor.Auditor` and map the role in `CurrentActorAccessor`. A start and a cancel are audited as `Auditor`; the background work stays `System`. Existing entries with `Recruiter` stay as they are. `JobApplication` and `ShortlistProposal` already refuse every actor but `Recruiter`; cover `Auditor` in their tests.
@@ -68,7 +68,7 @@ The IdP is domain-agnostic ([ADR-005](../../arc42/adr/ADR-005-openiddict-idp-jwt
 ### App
 Use the `frontend-design` skill ([`CLAUDE.md`](../../../CLAUDE.md#frontend)).
 
-9. **Sign-in.** One neutral page `/login` for both roles (move `features/recruiter/login` to `features/login`); `/recruiter/login` redirects to it. After sign-in the role decides the page: `Recruiter` → `/recruiter`, `Auditor` → `/auditor`, both roles → `/recruiter`. A token with neither role is dropped and the page shows a translated message. The description on the page ("Manage postings…") must fit both roles.
+9. **Sign-in.** One neutral page `/login` for both roles (move `features/recruiter/login` to `features/login`, with its link to `/set-password`); `/recruiter/login` redirects to it. The sign-in after a password setup uses the same rule for the page to open. After sign-in the role decides the page: `Recruiter` → `/recruiter`, `Auditor` → `/auditor`, both roles → `/recruiter`. A token with neither role is dropped and the page shows a translated message. The description on the page ("Manage postings…") must fit both roles.
 10. **Guards.** Replace `recruiterGuard` by one guard factory for a role (`roleGuard(role)`), used by both areas. Not signed in → `/login`. Signed in with the other role → the user's own home page, not the login page. `logout()` opens `/login` from both areas.
 11. **Auditor area** `/auditor` in `features/auditor/` with its own lazy routes and `AuditorLayoutComponent` (brand, title, language switcher, sign-out; no assistant button). Share the shell with the recruiter layout only where it avoids copied markup and styles. Move `features/recruiter/fairness/` to `features/auditor/fairness/`: list at `/auditor` (landing page), report at `/auditor/fairness-audits/:auditId`. The old `/recruiter/fairness-audits` addresses are removed without a redirect.
 12. **Start an audit.** The list page gets the button "New audit". It opens the existing start dialog, extended by a required posting select (title and status, from step 5). No posting is preselected, and Start stays disabled until one is chosen. Presets, estimate, budget and confirmation do not change. After the start the report opens. Handle no postings and a failed load of the postings.
@@ -82,7 +82,7 @@ Use the `frontend-design` skill ([`CLAUDE.md`](../../../CLAUDE.md#frontend)).
 Each step leaves a system that builds. Commit 1: steps 1–3. Commit 2: steps 7–8 (before the endpoints move, so no tool calls a forbidden endpoint). Commit 3: steps 4–6 with 9–14 (the API and the app must change together). Commit 4: step 15 and the ADR, or the matching docs with each commit.
 
 ## Acceptance Criteria
-- [ ] The auditor signs in at `/login`, lands on the audit list, starts an audit for a chosen posting, follows it, cancels it and reads the report.
+- [ ] The auditor sets a password with a setup code, signs in at `/login`, lands on the audit list, starts an audit for a chosen posting, follows it, cancels it and reads the report.
 - [ ] The recruiter signs in at the same page and finds no trace of audits in the navigation, the postings list, the dashboard or the assistant panel.
 - [ ] Every fairness endpoint answers `403` to a recruiter and an agent token; every recruiter endpoint answers `403` to an auditor token.
 - [ ] `GET /dashboard` contains no audit data, and the MCP server lists 12 tools, none of them about audits.
@@ -90,7 +90,7 @@ Each step leaves a system that builds. Commit 1: steps 1–3. Commit 2: steps 7�
 - [ ] Signing out and an expired token open `/login` from both areas. A signed-in user who opens the other area lands on their own home page.
 - [ ] `scripts/init-env.sh` and `.ps1` complete an existing `.env` without changing its values, and the stack starts. Two users with the same login stop the IdP with a clear error.
 - [ ] Audits made before this task are still listed and readable by the auditor.
-- [ ] ADR-020 exists, and arc42, README and demo match the code.
+- [ ] ADR-021 exists, and arc42, README and demo match the code.
 
 ## Tests
 - Domain and application: `Actor.Auditor` refused by the recruiter-only transitions, the postings query, the dashboard without audits.
