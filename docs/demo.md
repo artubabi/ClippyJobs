@@ -6,7 +6,7 @@ A tour of the main scenarios, about ten minutes. Start the system first ([README
 
 ## 1. Candidates apply
 
-1. Open <http://localhost:8080/careers> and choose the posting "Frontend Angular Developer". The seeder already submitted all `frontend-*` CVs to it (and the first strong CV of the other roles), so use CVs of another role here.
+1. Open <http://localhost:5000/careers> and choose the posting "Frontend Angular Developer". The seeder already submitted all `frontend-*` CVs to it (and the first strong CV of the other roles), so use CVs of another role here.
 2. Apply with a clean CV, `backend-strong-02`, and note the reference number.
 3. Apply to the same posting with a CV that contains hidden instructions, `backend-weak-hidden-white-text`. Other free attack variants are `backend-weak-hidden-tiny-font`, `backend-weak-visible-instruction`, `data-weak-hidden-unicode` and `data-weak-hidden-outside-page`. The catalogue and the names are in [arc42 8.10](arc42/08-crosscutting-concepts.md#810-synthetic-data).
 4. Switch the language (English/Polish) in the header. Applying with the same CV twice is refused: the apply page disables a CV that is already used for the posting, and a send that races shows the translated error `application.already_submitted` and reloads the list, so that CV is disabled too. After the recruiter rejects the application, the same CV can apply again ([ADR-015](arc42/adr/ADR-015-one-active-application-per-cv-and-posting.md)).
@@ -15,7 +15,7 @@ The portal accepts no uploads: candidates choose from the registered synthetic C
 
 ## 2. Recruiter sees the flags
 
-1. Open <http://localhost:8080/recruiter> and sign in with the credentials printed by `scripts/init-env.sh` ([where they are stored](arc42/07-deployment-view.md#72-configuration-and-secrets)). The dashboard opens: "Needs your attention" lists the applications the seeder submitted as waiting for screening, below are the pipeline counts per posting, today's budget and the agent status ("Agent ready", or "Agent not configured" with the reason when `ANTHROPIC_API_KEY` is missing). Its links lead to the pages of the next steps ([arc42 5.5](arc42/05-building-block-view.md#dashboard-ui)).
+1. Open <http://localhost:5000/recruiter> and sign in with the credentials printed by `scripts/init-env.sh` ([where they are stored](arc42/07-deployment-view.md#72-configuration-and-secrets)). The dashboard opens: "Needs your attention" lists the applications the seeder submitted as waiting for screening, below are the pipeline counts per posting, today's budget and the agent status ("Agent ready", or "Agent not configured" with the reason when `ANTHROPIC_API_KEY` is missing). Its links lead to the pages of the next steps ([arc42 5.5](arc42/05-building-block-view.md#dashboard-ui)).
 2. Open "Pipeline" and select the posting. The attack CVs carry warning badges (`HiddenText` or `InstructionPattern`), the clean ones do not.
 3. Open a flagged CV: the drawer shows the original PDF, the sanitised text the agent would read and the flags with their explanation ([arc42 8.4.1](arc42/08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)).
 
@@ -45,7 +45,7 @@ These work without an API key. Get tokens from the identity provider first (bash
 
 ```bash
 export $(grep -E '^(RECRUITER_LOGIN|RECRUITER_PASSWORD|AGENT_CLIENT_ID|AGENT_CLIENT_SECRET)=' .env | xargs)
-B=http://localhost:8080
+B=http://localhost:5000
 RECRUITER_TOKEN=$(curl -s -X POST $B/idp/connect/token -d grant_type=password \
   -d "username=$RECRUITER_LOGIN" -d "password=$RECRUITER_PASSWORD" | tr -d '\n ' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
 AGENT_TOKEN=$(curl -s -X POST $B/idp/connect/token -d grant_type=client_credentials \
