@@ -41,7 +41,7 @@ Restructure the .NET solution into the [target layout](../README.md#repository-l
 ## Acceptance Criteria
 - [x] `dotnet build ClippyJobsApi/ClippyJobsApi.slnx` succeeds with zero warnings.
 - [x] `dotnet test ClippyJobsApi/ClippyJobsApi.slnx` runs the architecture test and the smoke test, both green.
-- [x] `docker compose up --build` starts the API and `GET http://localhost:5000/` responds.
+- [x] `docker compose up --build` starts the API and `GET http://localhost:5001/` responds.
 - [x] Project references follow the dependency diagram in arc42 5.1.
 
 ## Tests

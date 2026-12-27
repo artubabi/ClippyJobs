@@ -40,7 +40,7 @@ The Angular app has two shells, a public careers area and a recruiter area. It h
    - `errorInterceptor` (functional `HttpInterceptorFn`): translates `errors.<code>` and passes the message to a `NotificationService` (toast or banner). A missing key, a `500` or a network error shows `errors.unexpected_error` with the `correlationId`. Field errors (`errors`) are exposed so forms can show them next to the fields.
    - `correlationIdInterceptor` adds an `X-Correlation-Id` (UUID) to `/api` and `/idp` requests, so a network error without a response body can still show a reference ([arc42 8.7](../../arc42/08-crosscutting-concepts.md#87-error-handling)). The error interceptor only handles these backend URLs (so a failing translation file cannot loop),
    - `provideHttpClient(withInterceptors([...]))` in `app.config.ts`.
-6. API base URL: relative `/api` (nginx proxy). For `ng serve`, add `proxy.conf.json` mapping `/api` → `http://localhost:5000` with the prefix rewritten, and `/idp` → `http://localhost:5001`.
+6. API base URL: relative `/api` (nginx proxy). For `ng serve`, add `proxy.conf.json` mapping `/api` → `http://localhost:5001` with the prefix rewritten, and `/idp` → `http://localhost:5002`.
 7. Accessibility basics: semantic landmarks, focus-visible styles, `lang` attribute updated on language change.
 
 ## Acceptance Criteria

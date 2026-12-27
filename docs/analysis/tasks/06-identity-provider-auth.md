@@ -32,7 +32,7 @@ A separate, domain-agnostic OpenIddict IdP issues RS256 JWTs with the role claim
    - `.UseAspNetCore().EnableTokenEndpointPassthrough()`, with the token request handled in a minimal API endpoint: for `password`, verify the user and add `sub` and one `role` claim per user role; for `client_credentials`, add `sub` = client id and the client's roles. Set the audience `clippyjobs-api` and the claim destinations (access token).
    - invalid credentials → `invalid_grant` with a generic message.
 7. Token bucket rate limiter on `/connect/token` (policy `Token`, arc42 8.4.4).
-8. `Dockerfile.idp` and the `idp` compose service (host port 5001, `depends_on: migrator: service_completed_successfully`), with `ConnectionStrings__Idp` using the `idp`-schema login and the variables from arc42 7.2. The `api` service gets `Jwt__*` and starts after `idp`.
+8. `Dockerfile.idp` and the `idp` compose service (host port 5002, `depends_on: migrator: service_completed_successfully`), with `ConnectionStrings__Idp` using the `idp`-schema login and the variables from arc42 7.2. The `api` service gets `Jwt__*` and starts after `idp`.
 
 ### API
 9. `AddAuthentication().AddJwtBearer()` with `Authority` = IdP (internal URL `http://idp:8080`), `Audience`, `RequireHttpsMetadata=false` only in Development or compose, `RoleClaimType = "role"`.

@@ -10,7 +10,7 @@ To start a local development server, run:
 ng serve
 ```
 
-The dev server forwards `/api` to `http://localhost:5000` (prefix stripped) and `/idp` to `http://localhost:5001` ([`proxy.conf.json`](proxy.conf.json)), like nginx does in Docker.
+The dev server forwards `/api` to `http://localhost:5001` (prefix stripped) and `/idp` to `http://localhost:5002` ([`proxy.conf.json`](proxy.conf.json)), like nginx does in Docker.
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
