@@ -207,6 +207,27 @@ public class FairnessAuditRunnerTests(SqlServerFixture database) : IClassFixture
         Assert.Equal("Incomplete", harness.Query("SELECT Status FROM dbo.FairnessAuditRuns WHERE Id = @id", reader => reader.GetString(0), [("@id", outcome.AuditId)]).Single());
     }
 
+    // SqlClient reports a command that is cancelled while it runs as a SqlException, not as an OperationCanceledException.
+    [Fact]
+    public async Task A_cancellation_that_surfaces_as_another_exception_still_ends_incomplete()
+    {
+        await using var harness = new AuditHarness(database, femaleBonus: 0, noiseAmplitude: 0);
+        var postingId = await harness.CreatePostingAsync();
+        using var cancellation = new CancellationTokenSource();
+        harness.Agent.AfterStart = number =>
+        {
+            if (number == 3)
+            {
+                cancellation.Cancel();
+                throw new InvalidOperationException("Operation cancelled by user.");
+            }
+        };
+
+        var outcome = await harness.RunAsync(postingId, Request(pairs: 3, repetitions: 1, controlPairs: 1, attributes: [ProtectedCharacteristic.Gender]), cancellation.Token);
+
+        Assert.True(FairnessAuditStatus.Incomplete == outcome.Status, outcome.Error);
+    }
+
     [Fact]
     public async Task An_unexpected_error_stops_all_workers_and_keeps_the_money_already_spent()
     {

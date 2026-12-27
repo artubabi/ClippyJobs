@@ -193,6 +193,13 @@ public sealed class AssessmentCollector(
         {
             return created;
         }
+        catch (Exception exception) when (stop.IsCancellationRequested)
+        {
+            // A database command that is cancelled while it runs may throw its own exception (SqlException, DbUpdateException) instead of
+            // OperationCanceledException. The audit is stopping anyway, so this is not a new fatal error.
+            logger.LogWarning(exception, "Assessing application {ApplicationId} was interrupted because the audit stops", applicationId);
+            return created;
+        }
         catch (Exception exception)
         {
             // Anything unexpected ends the audit: the other workers must not keep spending money on a broken audit.
