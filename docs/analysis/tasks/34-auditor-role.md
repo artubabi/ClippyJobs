@@ -18,7 +18,7 @@ A new user role `Auditor` owns the fairness audit: it starts, follows, cancels a
 
 ## Scope
 - In: a seeded demo user with the new role, an API policy, the audit actor, the endpoint move, an endpoint to choose a posting, removal of audits from the dashboard, the MCP server and the assistant, a shared sign-in page, an auditor area in the app, set-up scripts, tests, arc42, one ADR.
-- Out: changes to the audit method, statistics, budget rules or execution ([5.6](../../arc42/05-building-block-view.md#56-level-2--fairness-audit-execution), [8.8](../../arc42/08-crosscutting-concepts.md#88-fairness-audit-concept)); user management; notifications about an alarm; an assistant or MCP access for the auditor; a change of the database schema (none is needed; the only script adds the demo user, step 1).
+- Out: changes to the audit method, statistics, budget rules or execution ([5.6](../../arc42/05-building-block-view.md#56-level-2--fairness-audit-execution), [8.8](../../arc42/08-crosscutting-concepts.md#88-fairness-audit-concept)); user management; notifications about an alarm; an assistant or MCP access for the auditor; a change of the database schema (none is needed, see steps 1 and 3).
 
 ## Access after this task
 
@@ -43,7 +43,7 @@ Paths are relative to `ClippyJobsApi/src/` unless they start with another top-le
 | `ClippyJobsApp/.../job-postings/list/` | The start dialog opens from a posting row | The auditor cannot open that page and `GET /job-postings` is recruiter-only, so the auditor needs another way to choose a posting (step 5) |
 | `ClippyJobsApp/src/app/core/auth/auth.service.ts` | `logout()` navigates only when the URL starts with `/recruiter` | **Trap:** a sign-out or an expired token would leave the auditor on the page |
 
-The IdP is domain-agnostic ([ADR-005](../../arc42/adr/ADR-005-openiddict-idp-jwt-roles.md)): the new role needs a seed script, no role code there.
+The IdP is domain-agnostic ([ADR-005](../../arc42/adr/ADR-005-openiddict-idp-jwt-roles.md)): the new role needs an entry in the list of demo users of the migrator, no role code there.
 
 ## Recipe
 
@@ -51,7 +51,7 @@ The IdP is domain-agnostic ([ADR-005](../../arc42/adr/ADR-005-openiddict-idp-jwt
 0. New ADR-021 "Separate auditor role for the fairness audit", listed in arc42 9. Context: the recruiter uses the agent's assessments, so the same person should not control the check of that agent, spend the audit budget or need statistics. Decision: the two bullets above, one shared sign-in page, no audit data through the assistant. Rejected: a read-only report for the recruiter (distracts from assessing CVs; product owner's decision), an `Admin` role with everything (removes the separation). Consequences: (+) separation of duties, smaller recruiter UI; (−) the recruiter does not learn from the system that an alarm was raised, so the auditor must pass it on outside the system; (−) a second demo account. Add a note to ADR-016 (its recruiter statements), ADR-017 and ADR-018 (audits among the data they expose) that ADR-021 supersedes those parts.
 
 ### Demo user
-1. **Seed script** `ClippyJobs.DbMigrator/Scripts/Users/0002_add_auditor.sql`: the role `Auditor`, the user `auditor` and the link between them, in the style of the recruiter's script ([task 35](35-microsoft-identity-demo-users.md)). The password is the login. No variable in `.env` or `docker-compose.yml` is needed. `scripts/init-env.sh` **and** `scripts/init-env.ps1` print both demo sign-ins at the end.
+1. **Demo user.** Add `auditor` with the role `Auditor` to the list in `DemoUserSeeder` of the migrator ([task 35](35-microsoft-identity-demo-users.md)). The password is the login. No SQL script and no variable in `.env` or `docker-compose.yml` is needed. `scripts/init-env.sh` **and** `scripts/init-env.ps1` print both demo sign-ins at the end.
 2. **Domain-agnostic IdP.** Add `Auditor` to the forbidden words of `DomainAgnosticTests`.
 
 ### API (test-first)
@@ -87,7 +87,7 @@ Each step leaves a system that builds. Commit 1: steps 1–3. Commit 2: steps 7�
 - [ ] `GET /dashboard` contains no audit data, and the MCP server lists 12 tools, none of them about audits.
 - [ ] Starting and cancelling an audit is recorded with the actor `Auditor`, never `Candidate` or `Recruiter`.
 - [ ] Signing out and an expired token open `/login` from both areas. A signed-in user who opens the other area lands on their own home page.
-- [ ] The auditor exists after the migration of an empty and of an existing database, without a change in `.env`.
+- [ ] The auditor exists after the migrator ran on an empty and on an existing database, without a change in `.env`.
 - [ ] Audits made before this task are still listed and readable by the auditor.
 - [ ] The section "Sign in" of the README lists the auditor.
 - [ ] ADR-021 exists, and arc42, README and demo match the code.
