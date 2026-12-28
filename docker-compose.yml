@@ -7,6 +7,9 @@ services:
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
     networks:
       - backend
+      - db-access
+    ports:
+      - "${MSSQL_BIND_ADDRESS:-127.0.0.1}:${MSSQL_HOST_PORT:-14330}:1433"
     volumes:
       - mssql-data:/var/opt/mssql
     healthcheck:
@@ -251,5 +254,9 @@ networks:
   # No route to the host or the Internet: mssql, migrator, api, idp, agent and mcp talk to each other here.
   backend:
     internal: true
+  # Carries the published port of mssql, which an internal network cannot. Without masquerading mssql gets no Internet access.
+  db-access:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
   # Outbound Internet for the agent only (Anthropic API).
   egress:

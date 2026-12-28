@@ -15,7 +15,7 @@ flowchart TB
         subgraph back["network: backend (internal, no Internet)"]
             agent["agent<br/>clippyjobs-agent<br/>no host port"]
             mcp["mcp<br/>clippyjobs-mcp<br/>no host port"]
-            mssql[("mssql<br/>mcr.microsoft.com/mssql/server<br/>volume mssql-data<br/>schemas dbo + idp")]
+            mssql[("mssql<br/>mcr.microsoft.com/mssql/server<br/>volume mssql-data<br/>schemas dbo + idp<br/>127.0.0.1:14330 → 1433")]
             migr["migrator<br/>clippyjobs-dbmigrator<br/>one-off job"]
         end
         subgraph eg["network: egress"]
@@ -44,7 +44,7 @@ flowchart TB
     mcp -.-> logs
 ```
 
-**Networks.** `backend` is `internal: true`: `mssql`, `migrator`, `api`, `idp`, `agent` and `mcp` talk to each other there, and it has no route to the host or the Internet. `api` and `idp` publish host ports and `app` must reach them, so they are also on `default`. `app` is on `default` only, so it cannot reach `agent`, `mcp` or `mssql`. `mcp` is on `backend` only, so neither the host nor the browser can reach it, and it has no Internet access. `agent` is on `backend` and on `egress`, the only network that carries its outbound traffic (Anthropic API). Known gap: `app`, `api` and `idp` still have outbound Internet access through `default` ([D8](11-risks-and-technical-debt.md#112-technical-debt-deliberate-simplifications)).
+**Networks.** `backend` is `internal: true`: `mssql`, `migrator`, `api`, `idp`, `agent` and `mcp` talk to each other there, and it has no route to the host or the Internet. An internal network cannot publish a port, so `mssql` is also on `db-access`, which no other container uses. It carries only the port for database tools, and masquerading is off there, so `mssql` still has no Internet access. `api` and `idp` publish host ports and `app` must reach them, so they are also on `default`. `app` is on `default` only, so it cannot reach `agent`, `mcp` or `mssql`. `mcp` is on `backend` only, so neither the host nor the browser can reach it, and it has no Internet access. `agent` is on `backend` and on `egress`, the only network that carries its outbound traffic (Anthropic API). Known gap: `app`, `api` and `idp` still have outbound Internet access through `default` ([D8](11-risks-and-technical-debt.md#112-technical-debt-deliberate-simplifications)).
 
 | Service | Image / project | Host port | Notes |
 |---------|-----------------|-----------|-------|
@@ -53,7 +53,7 @@ flowchart TB
 | `idp` | `ClippyJobs.IdentityProvider.Api` (`Dockerfile.idp`) | 5002 | Separate container. Starts after `migrator`. Uses the `idp` schema through the `clippyjobs_idp` login. Provisions the configured users and clients at start-up. Writes Serilog files to the `logs` volume. |
 | `agent` | `clippyjobs-agent` (`ClippyJobsAgent/`, Python) | – | Listens on 8080 on the `backend` network only ([networks](#71-infrastructure--docker-compose-local--demo-environment)). Starts after `api`, `idp` and `mcp`. The only container with the Anthropic API key and the only one whose Internet access is intended. Starts even without `ANTHROPIC_API_KEY` or `AGENT_SERVICE_API_KEY`, then in degraded mode ([7.2](#72-configuration-and-secrets)). Its assistant mode connects to `mcp` on `http://mcp:8080/mcp` with `MCP_SERVICE_API_KEY` ([5.3](05-building-block-view.md#assistant-mode)). |
 | `mcp` | `ClippyJobs.McpServer.Api` (`Dockerfile.mcp`, build context: the repository root, because the image bundles `README.md`, `docs/demo.md` and `docs/arc42`; `Dockerfile.mcp.dockerignore` limits the context) | – | Read-only MCP server on `http://mcp:8080/mcp` ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)), on the `backend` network only; its client is the agent's assistant mode. Starts after `api` and `idp`. Health check: `dotnet ClippyJobs.McpServer.Api.dll healthcheck` (anonymous `GET /health`, no API call). Without `MCP_SERVICE_API_KEY`, or with a key or client secret shorter than 32 characters, the container stops at start-up and the rest of the system runs on, without the AI assistant. A change of the documentation needs a rebuild of the image. Writes Serilog files to the `logs` volume. |
-| `mssql` | MS SQL Server 2022 (container, image pinned to a specific tag) | – | Data in the `mssql-data` volume, `sqlcmd` health check |
+| `mssql` | MS SQL Server 2022 (container, image pinned to a specific tag) | 14330, on `127.0.0.1` only | The host port is for database tools ([README](../../README.md#database-access)); the containers use `mssql:1433`. Data in the `mssql-data` volume, `sqlcmd` health check |
 | `migrator` | `ClippyJobs.DbMigrator` (`Dockerfile.migrator`) | – | Starts after `mssql` is healthy. Runs the DbUp scripts (Core and `idp` schemas), then the seeder (when `SEED_SYNTHETIC_DATA=true`), and exits. Writes Serilog files to the `logs` volume. |
 
 ## 7.2 Configuration and Secrets
@@ -62,6 +62,7 @@ All secrets are passed as environment variables (an `.env` file outside version 
 
 | Variable | Used by | Description |
 |----------|---------|-------------|
+| `MSSQL_BIND_ADDRESS`, `MSSQL_HOST_PORT` | compose | Host address and port on which SQL Server is published (defaults `127.0.0.1` and `14330`, not 1433, which a SQL Server on the host may use). Another address opens the database to that network: Docker publishes ports past host firewalls such as `ufw`, so restrict access in the network firewall and never use `0.0.0.0`. |
 | `MSSQL_SA_PASSWORD` | mssql, migrator, api | Database administrator password (local environment only). Compose builds `ConnectionStrings__ClippyJobs` from it. |
 | `IDP_DB_PASSWORD` | migrator, idp | Password of the `clippyjobs_idp` SQL login, which is limited to the `idp` schema. The migrator creates the login. The IdP uses it in `ConnectionStrings__Idp`. |
 | `ConnectionStrings__ClippyJobs` | api, migrator | Core database connection string |
