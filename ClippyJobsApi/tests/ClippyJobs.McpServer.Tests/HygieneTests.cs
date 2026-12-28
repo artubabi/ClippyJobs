@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using ClippyJobs.McpServer.Api;
 using ClippyJobs.McpServer.Api.Security;
 using ClippyJobs.McpServer.Infrastructure.Security;
 using System.Security.Claims;
@@ -78,6 +79,14 @@ public class HygieneTests
             Assert.DoesNotContain(key, validation.Message, StringComparison.Ordinal);
         }
     }
+
+    [Theory]
+    [InlineData(null, 8443)]
+    [InlineData("", 8443)]
+    [InlineData("9443", 9443)]
+    [InlineData("9443;9444", 9443)]
+    public void The_health_probe_asks_over_https(string? ports, int expected) =>
+        Assert.Equal(new Uri($"https://localhost:{expected}/health"), HealthProbe.Address(ports));
 
     [Fact]
     public void The_rate_limit_partition_is_the_verified_subject_and_unidentified_without_one()

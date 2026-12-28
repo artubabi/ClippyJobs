@@ -48,13 +48,13 @@ docker compose cp app:/certs/ca.crt ca.crt
 |---|---|
 | Windows (PowerShell) | `Import-Certificate -FilePath ca.crt -CertStoreLocation Cert:\CurrentUser\Root` and confirm the question |
 | macOS | `security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db ca.crt` |
-| Linux (Debian, Ubuntu) | For Chrome: `certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n ClippyJobs -i ca.crt` (package `libnss3-tools`) |
+| Linux (Debian, Ubuntu) | For Chrome (package `libnss3-tools`, Chrome started at least once): `certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n ClippyJobs -i ca.crt` |
 | Firefox on any system | Settings, "View Certificates", "Authorities", "Import", and tick "identify websites" |
 
 Restart the browser afterwards. The import trusts only ClippyJobs: the key of the authority no longer exists, so nobody can sign another certificate with it.
 
-- `docker compose down -v` deletes the certificates, and they are renewed after about two years when you run `docker compose up`. Both need a new import. `docker compose logs certs` says when they were created.
-- To undo the import, delete the certificate "ClippyJobs local CA" in the same place.
+- `docker compose down -v` deletes the certificates, and `docker compose up` renews them after about two years. After a renewal run `docker compose restart`, because running services keep the old certificates. `docker compose logs certs` says whether they were created or kept.
+- New certificates need a new import. Delete the old "ClippyJobs local CA" first, in the same place; on Linux with `certutil -d sql:$HOME/.pki/nssdb -D -n ClippyJobs`. This also undoes the import.
 - If Docker runs in a virtual machine and the browser outside it, copy `ca.crt` to that computer and forward the ports 8443, 5001 and 5002 to its `localhost`, for example `vagrant ssh -- -L 8443:127.0.0.1:8443 -L 5001:127.0.0.1:5001 -L 5002:127.0.0.1:5002`. The certificates are valid only for `localhost`.
 
 ### What needs an Anthropic API key

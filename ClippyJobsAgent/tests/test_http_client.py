@@ -8,6 +8,8 @@ import httpx
 import pytest
 
 from clippyjobs_agent import api_client
+from clippyjobs_agent.app import create_app
+from clippyjobs_agent.settings import Settings
 
 
 def contexts(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
@@ -52,3 +54,10 @@ def test_with_a_ca_file_certificate_and_name_are_checked(monkeypatch: pytest.Mon
 def test_a_missing_ca_file_stops_the_service(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         api_client.create_http_client(str(tmp_path / "missing.crt"))
+
+
+def test_the_service_uses_the_configured_authority(settings: Settings, tmp_path: Path) -> None:
+    missing = str(tmp_path / "missing.crt")
+
+    with pytest.raises(FileNotFoundError):
+        create_app(settings.model_copy(update={"clippyjobs_ca_file": missing}))
