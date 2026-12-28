@@ -11,7 +11,7 @@ The agent only advises. It reads sanitised CV text through a small set of run-sc
 | Needed for | Tool |
 |------------|------|
 | Running the system and the [demo](docs/demo.md) | Docker with Compose v2, `curl` (for the security demos) |
-| `scripts/init-env.sh` | bash and openssl (and Docker: the password hash is computed in the identity provider image, so no local .NET SDK is needed). `scripts/init-env.ps1` needs PowerShell 7 and Docker |
+| `scripts/init-env.sh` | bash and openssl. `scripts/init-env.ps1` needs PowerShell 7 |
 | Local development | .NET SDK of [`ClippyJobsApi/global.json`](ClippyJobsApi/global.json), Node.js LTS, Python 3.12 and [uv](https://docs.astral.sh/uv/) |
 | Screening runs and the fairness audit | An Anthropic API key (see [below](#what-needs-an-anthropic-api-key)) |
 
@@ -26,7 +26,7 @@ scripts/init-env.sh        # PowerShell 7: scripts/init-env.ps1
 docker compose up --build
 ```
 
-`scripts/init-env.sh` copies [`.env.example`](.env.example) to `.env` when it is missing and fills every empty secret: the SQL Server passwords, the RS256 key of the identity provider, the recruiter login and password (and its hash), the agent client id and secret, the secrets of the token-exchange clients (`API_IDP_CLIENT_SECRET`, `MCP_IDP_CLIENT_SECRET`), the agent service key and the MCP service key (`MCP_SERVICE_API_KEY`). Values that are already set are kept, so it is safe to run again. It prints the recruiter login and password at the end (they are also stored in `.env`). Optional settings (agent, AI assistant, screening and rate limits, fairness audit, CV limits, MCP server limits) are listed with their defaults, commented out, in `.env.example`: remove the `# ` to change one and run `docker compose up -d <service>`. The meaning of every variable is in [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets).
+`scripts/init-env.sh` copies [`.env.example`](.env.example) to `.env` when it is missing and fills every empty secret: the SQL Server passwords, the RS256 key of the identity provider, the agent client id and secret, the secrets of the token-exchange clients (`API_IDP_CLIENT_SECRET`, `MCP_IDP_CLIENT_SECRET`), the agent service key and the MCP service key (`MCP_SERVICE_API_KEY`). Values that are already set are kept, so it is safe to run again. `RECRUITER_*` lines in a `.env` from an earlier version have no effect and can be deleted. Optional settings (agent, AI assistant, screening and rate limits, fairness audit, CV limits, MCP server limits) are listed with their defaults, commented out, in `.env.example`: remove the `# ` to change one and run `docker compose up -d <service>`. The meaning of every variable is in [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets).
 
 To enable the agent, put your key into `.env` before starting, or afterwards run `docker compose up -d agent` (it recreates the container; a plain `restart` would keep the old environment):
 
@@ -45,11 +45,21 @@ Everything except the agent works without a key: careers portal, sign-in, postin
 | What | URL |
 |------|-----|
 | Careers portal | <http://localhost:8080/careers> |
-| Recruiter panel | <http://localhost:8080/recruiter> (sign in with the login and password printed by `scripts/init-env.sh`, see [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets)) |
+| Recruiter panel | <http://localhost:8080/recruiter> ([sign in](#sign-in)) |
 | API health | <http://localhost:8080/api/health> (directly: <http://localhost:5001/health>) |
 | Identity provider discovery | <http://localhost:8080/idp/.well-known/openid-configuration> (directly: <http://localhost:5002/.well-known/openid-configuration>) |
 
 Ports and the role of each container: [arc42 7.1](docs/arc42/07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment).
+
+## Sign in
+
+The recruiter panel asks for a login at <http://localhost:8080/recruiter/login>. The database migrator creates these demo users:
+
+| Login | Password | Role | Can do |
+|---|---|---|---|
+| `recruiter` | `recruiter` | `Recruiter` | Everything in the recruiter panel |
+
+The password is the same as the login because this is a demonstration version ([ADR-020](docs/arc42/adr/ADR-020-demo-users-in-microsoft-identity.md)). Never put real data into it.
 
 ## Database access
 

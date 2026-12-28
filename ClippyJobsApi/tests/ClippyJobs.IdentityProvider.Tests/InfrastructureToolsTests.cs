@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using ClippyJobs.IdentityProvider.Application.Tools;
-using ClippyJobs.IdentityProvider.Domain.Users;
 using ClippyJobs.IdentityProvider.Infrastructure;
 using ClippyJobs.IdentityProvider.Infrastructure.Persistence;
 using ClippyJobs.IdentityProvider.Infrastructure.Security;
@@ -32,12 +31,11 @@ public class InfrastructureToolsTests
     }
 
     [Fact]
-    public void Tools_registration_provides_the_hasher_and_the_key_generator_without_a_database_or_hosted_service()
+    public void Tools_registration_provides_the_key_generator_without_a_database_or_hosted_service()
     {
         var services = new ServiceCollection().AddIdentityProviderTools();
 
         using var provider = services.BuildServiceProvider();
-        Assert.IsType<IdentityPasswordHasher>(provider.GetRequiredService<IPasswordHasher>());
         Assert.IsType<RsaSigningKeyGenerator>(provider.GetRequiredService<ISigningKeyGenerator>());
         Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(IdpDbContext) || descriptor.ServiceType == typeof(IHostedService));
     }

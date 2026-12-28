@@ -11,7 +11,7 @@ Entities must be mapped to MS SQL. The database schema should be explicit, revie
 - EF Core (SQL Server provider) maps entities through `IEntityTypeConfiguration<T>`.
 - The schema is created only by SQL scripts executed by DbUp in the `ClippyJobs.DbMigrator` console application. EF Core Migrations are not used.
 - One database with two schemas: Core tables in the default schema and IdP tables in the `idp` schema, with separate script folders ([8.2](../08-crosscutting-concepts.md#82-persistence)).
-- DbUp scripts contain schema only. Synthetic data is produced by `ClippyJobs.SyntheticData` ([ADR-010](ADR-010-pdf-cv-and-synthetic-data-library.md)).
+- DbUp scripts contain schema only. Synthetic data is produced by `ClippyJobs.SyntheticData` ([ADR-010](ADR-010-pdf-cv-and-synthetic-data-library.md)), and the demo users are created in code ([ADR-020](ADR-020-demo-users-in-microsoft-identity.md)).
 - An integration test verifies that the EF model matches the migrated schema.
 
 ## Consequences

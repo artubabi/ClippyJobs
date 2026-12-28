@@ -1,16 +1,14 @@
-using ClippyJobs.Common.Abstractions;
-using ClippyJobs.IdentityProvider.Domain.Users;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClippyJobs.IdentityProvider.Infrastructure.Persistence;
 
-public class IdpDbContext(DbContextOptions<IdpDbContext> options) : DbContext(options), IUnitOfWork
+public class IdpDbContext(DbContextOptions<IdpDbContext> options) : IdentityDbContext<IdentityUser<Guid>, IdentityRole<Guid>, Guid>(options)
 {
-    public DbSet<User> Users => Set<User>();
-
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    protected override void OnModelCreating(ModelBuilder builder)
     {
-        modelBuilder.HasDefaultSchema("idp");
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(IdpDbContext).Assembly);
+        builder.HasDefaultSchema("idp");
+        base.OnModelCreating(builder);
     }
 }

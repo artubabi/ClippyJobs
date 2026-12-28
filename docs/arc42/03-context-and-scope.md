@@ -31,7 +31,7 @@ Out of scope:
 - Interview scheduling. Interviews happen outside the system, and the recruiter only moves the application to `Interviewed`.
 - Integrations with external calendars and ATS/HR systems.
 - Real personal data.
-- User management. The users and roles of the IdP are provisioned from configuration.
+- User management. The migrator creates the fixed demo users ([ADR-020](adr/ADR-020-demo-users-in-microsoft-identity.md)).
 
 ## 3.2 Technical Context
 

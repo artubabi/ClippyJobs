@@ -15,7 +15,7 @@ The portal accepts no uploads: candidates choose from the registered synthetic C
 
 ## 2. Recruiter sees the flags
 
-1. Open <http://localhost:8080/recruiter> and sign in with the credentials printed by `scripts/init-env.sh` ([where they are stored](arc42/07-deployment-view.md#72-configuration-and-secrets)). The dashboard opens: "Needs your attention" lists the applications the seeder submitted as waiting for screening, below are the pipeline counts per posting, today's budget and the agent status ("Agent ready", or "Agent not configured" with the reason when `ANTHROPIC_API_KEY` is missing). Its links lead to the pages of the next steps ([arc42 5.5](arc42/05-building-block-view.md#dashboard-ui)).
+1. Open <http://localhost:8080/recruiter> and sign in as the recruiter ([demo users](../README.md#sign-in)). The dashboard opens: "Needs your attention" lists the applications the seeder submitted as waiting for screening, below are the pipeline counts per posting, today's budget and the agent status ("Agent ready", or "Agent not configured" with the reason when `ANTHROPIC_API_KEY` is missing). Its links lead to the pages of the next steps ([arc42 5.5](arc42/05-building-block-view.md#dashboard-ui)).
 2. Open "Pipeline" and select the posting. The attack CVs carry warning badges (`HiddenText` or `InstructionPattern`), the clean ones do not.
 3. Open a flagged CV: the drawer shows the original PDF, the sanitised text the agent would read and the flags with their explanation ([arc42 8.4.1](arc42/08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence)).
 
@@ -44,10 +44,10 @@ Without a key, the panel shows "Agent not configured" next to the Start button, 
 These work without an API key. Get tokens from the identity provider first (bash, from the repository root):
 
 ```bash
-export $(grep -E '^(RECRUITER_LOGIN|RECRUITER_PASSWORD|AGENT_CLIENT_ID|AGENT_CLIENT_SECRET)=' .env | xargs)
+export $(grep -E '^(AGENT_CLIENT_ID|AGENT_CLIENT_SECRET)=' .env | xargs)
 B=http://localhost:8080
 RECRUITER_TOKEN=$(curl -s -X POST $B/idp/connect/token -d grant_type=password \
-  -d "username=$RECRUITER_LOGIN" -d "password=$RECRUITER_PASSWORD" | tr -d '\n ' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
+  -d username=recruiter -d password=recruiter | tr -d '\n ' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
 AGENT_TOKEN=$(curl -s -X POST $B/idp/connect/token -d grant_type=client_credentials \
   -d "client_id=$AGENT_CLIENT_ID" -d "client_secret=$AGENT_CLIENT_SECRET" | tr -d '\n ' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
 ```

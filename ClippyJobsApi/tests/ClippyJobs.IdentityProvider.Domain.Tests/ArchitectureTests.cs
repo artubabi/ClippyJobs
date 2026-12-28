@@ -5,7 +5,7 @@ namespace ClippyJobs.IdentityProvider.Domain.Tests;
 public class ArchitectureTests
 {
     [Fact]
-    public void Domain_project_references_only_the_common_abstractions()
+    public void Domain_project_references_nothing()
     {
         var csproj = Path.Combine(FindApiRoot(), "src", "ClippyJobs.IdentityProvider.Domain", "ClippyJobs.IdentityProvider.Domain.csproj");
 
@@ -15,7 +15,7 @@ public class ArchitectureTests
             .Select(e => (string?)e.Attribute("Include"))
             .ToList();
 
-        Assert.Equal(["..\\ClippyJobs.Common.Abstractions\\ClippyJobs.Common.Abstractions.csproj"], references);
+        Assert.Empty(references);
     }
 
     private static string FindApiRoot()

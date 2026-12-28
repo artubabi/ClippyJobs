@@ -26,7 +26,7 @@
 
 | ID | Simplification | Consequence |
 |----|----------------|-------------|
-| D1 | IdP with users and clients provisioned from configuration, no MFA, user management or refresh tokens | Not production-ready. OpenIddict allows adding these features later without changing the API policies. |
+| D1 | Fixed demo users whose password is the login ([ADR-020](adr/ADR-020-demo-users-in-microsoft-identity.md)), no MFA, lockout, user management or refresh tokens in the IdP | Not production-ready. OpenIddict and Microsoft Identity allow adding these features later without changing the API policies. |
 | D2 | No CV upload, candidate accounts, contact data or status tracking | Candidates apply only with predefined CVs. The process is a demonstration, not a real careers site. |
 | D3 | Polling of run status instead of push (SignalR/SSE) | Higher latency and traffic, acceptable for a single user |
 | D4 | Rule-based sanitiser | Limited effectiveness against new attacks (R1) |

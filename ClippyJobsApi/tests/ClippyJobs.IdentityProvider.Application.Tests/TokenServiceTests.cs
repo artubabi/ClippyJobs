@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using ClippyJobs.IdentityProvider.Application.Authentication;
 using ClippyJobs.IdentityProvider.Application.Clients;
 using ClippyJobs.IdentityProvider.Application.Tokens;
 using ClippyJobs.IdentityProvider.Domain.Clients;
@@ -10,8 +9,7 @@ namespace ClippyJobs.IdentityProvider.Application.Tests;
 
 public class TokenServiceTests
 {
-    private readonly CountingPasswordHasher _hasher = new();
-    private readonly FakeUserRepository _users = new();
+    private readonly FakeUserDirectory _users = new();
     private readonly FakeClientDirectory _clients = new();
     private readonly RecordingTokenPrincipalFactory _principals = new();
 
@@ -22,10 +20,10 @@ public class TokenServiceTests
 
     private TokenService CreateService(IdpTokenOptions? options = null)
     {
-        _users.Users.Add(new User("alice", _hasher.Hash("S3cret!"), ["Operator", "Reviewer"]));
+        _users.Users[("alice", "S3cret!")] = new AuthenticatedUser(Guid.NewGuid(), ["Operator", "Reviewer"]);
         _clients.Clients["svc"] = new Client("svc", "unused", ["Writer"]);
         return new TokenService(
-            new UserAuthenticationService(_users, _hasher),
+            _users,
             new ClientTokenService(_clients),
             new TokenExchangeService(new ClientTokenService(_clients), TimeProvider.System),
             new TokenGrantFactory(Options.Create(options ?? new IdpTokenOptions())),
@@ -42,7 +40,7 @@ public class TokenServiceTests
         var granted = Assert.IsType<TokenResult.Granted>(result);
         Assert.Same(_principals.Created.Single().Principal, granted.Principal);
         var grant = _principals.Created.Single().Grant;
-        Assert.Equal(_users.Users.Single().Id.ToString(), grant.Subject);
+        Assert.Equal(_users.Users.Values.Single().Id.ToString(), grant.Subject);
         Assert.Equal(["Operator", "Reviewer"], grant.Roles.Order());
         Assert.Equal(TimeSpan.FromMinutes(60), grant.Lifetime);
     }
@@ -110,15 +108,13 @@ public class TokenServiceTests
     }
 
     [Fact]
-    public async Task A_password_grant_for_an_unknown_login_is_an_invalid_grant_and_still_verifies_the_dummy_hash()
+    public async Task A_password_grant_for_an_unknown_login_is_an_invalid_grant()
     {
         var service = CreateService();
-        var before = _hasher.VerifyCalls;
 
         var result = await service.IssueAsync(TokenRequest.ForPassword("nobody", "S3cret!"), CancellationToken.None);
 
         Assert.IsType<TokenResult.InvalidGrant>(result);
-        Assert.Equal(1, _hasher.VerifyCalls - before);
         Assert.Empty(_principals.Created);
     }
 

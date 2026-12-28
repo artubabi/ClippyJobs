@@ -10,9 +10,6 @@ public static class IdpCommands
     {
         switch (args)
         {
-            case ["hash", var password]:
-                Console.WriteLine(Run<PasswordHashService, string>(service => service.Hash(password)));
-                return true;
             case ["generate-key"]:
                 Console.WriteLine(Run<SigningKeyService, string>(service => service.GenerateConfigurationValue()));
                 return true;

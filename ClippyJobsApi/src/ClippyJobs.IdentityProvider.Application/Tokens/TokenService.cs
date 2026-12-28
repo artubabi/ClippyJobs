@@ -1,10 +1,10 @@
-using ClippyJobs.IdentityProvider.Application.Authentication;
 using ClippyJobs.IdentityProvider.Application.Clients;
+using ClippyJobs.IdentityProvider.Domain.Users;
 
 namespace ClippyJobs.IdentityProvider.Application.Tokens;
 
 public class TokenService(
-    UserAuthenticationService authentication,
+    IUserDirectory users,
     ClientTokenService clients,
     TokenExchangeService exchange,
     TokenGrantFactory grantFactory,
@@ -20,7 +20,7 @@ public class TokenService(
 
     private async Task<TokenResult> IssueForUserAsync(string login, string password, string? resource, CancellationToken cancellationToken)
     {
-        var user = await authentication.AuthenticateAsync(login, password, cancellationToken);
+        var user = await users.AuthenticateAsync(login, password, cancellationToken);
         if (user is null)
         {
             return new TokenResult.InvalidGrant();

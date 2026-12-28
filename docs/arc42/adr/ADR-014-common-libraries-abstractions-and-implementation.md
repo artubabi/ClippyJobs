@@ -2,7 +2,7 @@
 
 [← Back to architecture decisions](../09-architecture-decisions.md)
 
-**Status:** Accepted
+**Status:** Accepted. Since [ADR-020](ADR-020-demo-users-in-microsoft-identity.md) the IdP needs no repository of its own, and its Domain and Application layers no longer reference `Common.Abstractions`.
 
 ## Context
 Core and the identity provider (IdP) need the same building blocks: aggregate and repository contracts, the unit of work, the clock, `FriendlyException`, and the hosting code (Serilog, correlation id, error handling, rate limiting). The IdP must not depend on Core ([ADR-005](ADR-005-openiddict-idp-jwt-roles.md)), yet it should follow the same layering ([ADR-001](ADR-001-modular-core-clean-architecture.md)). The Domain layers must keep depending on nothing but package-free code.
