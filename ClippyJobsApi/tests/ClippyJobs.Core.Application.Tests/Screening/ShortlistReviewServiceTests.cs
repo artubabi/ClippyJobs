@@ -277,6 +277,7 @@ public class ShortlistReviewServiceTests
 
     [Theory]
     [InlineData(Actor.Agent)]
+    [InlineData(Actor.Auditor)]
     [InlineData(Actor.Candidate)]
     [InlineData(Actor.System)]
     public async Task Only_the_recruiter_decides_and_nothing_is_saved_otherwise(Actor actor)

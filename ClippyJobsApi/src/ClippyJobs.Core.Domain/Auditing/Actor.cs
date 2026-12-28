@@ -5,5 +5,6 @@ public enum Actor
     Candidate,
     Recruiter,
     Agent,
+    Auditor,
     System,
 }

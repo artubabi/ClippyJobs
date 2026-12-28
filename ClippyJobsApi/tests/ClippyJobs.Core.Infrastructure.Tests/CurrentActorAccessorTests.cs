@@ -46,6 +46,12 @@ public class CurrentActorAccessorTests
         Assert.Equal(Actor.Agent, ActorFor(ContextWithRoles(["Agent"])));
     }
 
+    [Fact]
+    public void Auditor_role_maps_to_auditor()
+    {
+        Assert.Equal(Actor.Auditor, ActorFor(ContextWithRoles(["Auditor"])));
+    }
+
     private static DefaultHttpContext AnonymousEndpointContext(IReadOnlyList<string> roles)
     {
         var context = ContextWithRoles(roles);
@@ -57,6 +63,7 @@ public class CurrentActorAccessorTests
     [
         ["Recruiter"],
         ["Agent"],
+        ["Auditor"],
         ["Recruiter", "Agent"],
     ];
 

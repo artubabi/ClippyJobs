@@ -126,6 +126,7 @@ public class ShortlistProposalTests
 
     [Theory]
     [InlineData(Actor.Agent)]
+    [InlineData(Actor.Auditor)]
     [InlineData(Actor.Candidate)]
     [InlineData(Actor.System)]
     public void Only_a_recruiter_can_decide(Actor actor)

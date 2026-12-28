@@ -73,7 +73,7 @@ set_if_empty AGENT_SERVICE_API_KEY gen_service_key
 set_if_empty MCP_SERVICE_API_KEY gen_service_key
 
 echo
-echo "Demo sign-in: recruiter / recruiter"
+echo "Demo sign-ins: recruiter / recruiter, auditor / auditor"
 if [[ -z "$(value_of ANTHROPIC_API_KEY)" ]]; then
   echo "ANTHROPIC_API_KEY is empty: the system starts, but screening runs and the fairness audit are refused."
 fi
