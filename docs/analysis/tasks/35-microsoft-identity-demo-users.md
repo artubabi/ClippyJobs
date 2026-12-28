@@ -15,6 +15,7 @@ Users, their password hashes and their roles are stored in the database in the t
 ## Decisions (made by the product owner, do not reopen)
 - This is a demonstration version: password = login. There is no password setup at the first sign-in, no setup code and no password reset.
 - Full Microsoft Identity with its users and roles tables replaces the IdP's own `Users` and `UserRoles` tables.
+- Passwords are hashed only by the `PasswordHasher` of Microsoft Identity with its default settings. No custom algorithm, format or parameters.
 - A database migration script inserts the users, not the configuration. This task creates `recruiter` / `recruiter` with the role `Recruiter`; [task 34](34-auditor-role.md) adds the auditor.
 - Accounts from before this task are not kept. An old `recruiter` gets the password `recruiter`; an account with any other login is removed.
 
@@ -54,7 +55,7 @@ Paths are relative to `ClippyJobsApi/`.
 6. **Domain and Application.** The Identity types stay in Infrastructure. Domain gets the port `IUserDirectory` with `AuthenticateAsync(login, password, cancellationToken)`, which returns the user's id and role names, or nothing. `TokenService` and `TokenGrantFactory` use it. Remove `User`, `UserRole`, `IUserRepository`, `UserAuthenticationService`, their implementations and mappings, and what nothing else uses afterwards (check `EfRepository` and `IUnitOfWork`).
 7. **Implementation** in Infrastructure with `UserManager`: find the user, check the password, read the roles. An unknown login verifies a dummy hash and gives the same `invalid_grant` as a wrong password. The token does not change: `sub` is the user's id, one `role` claim per role.
 8. **Provisioning.** Remove the users from `ProvisioningPlan`, `IdentityProvisioningService` and `IdpOptions`. Clients stay.
-9. **Command.** `hash` stays: it creates the hashes for the scripts of step 3. `IPasswordHasher` keeps only `Hash`.
+9. **Command.** `hash` stays: it creates the hashes for the scripts of step 3. The port `IPasswordHasher` keeps only `Hash`, and its implementation only calls the `PasswordHasher` of Microsoft Identity. `UserManager` and the dummy hash of step 7 use the hasher that `AddIdentityCore` registers.
 
 ### Configuration and scripts
 10. Remove `RECRUITER_LOGIN`, `RECRUITER_PASSWORD_HASH` and `RECRUITER_PASSWORD` from `docker-compose.yml`, `.env.example`, `scripts/init-env.sh` and `scripts/init-env.ps1`, with the functions that nothing else uses. The scripts no longer build the IdP image to compute a hash. At the end they print the demo sign-in `recruiter` / `recruiter`. Old lines in an existing `.env` have no effect; the README says that they can be deleted.
@@ -76,6 +77,7 @@ Paths are relative to `ClippyJobsApi/`.
 
 ## Tests
 - Application: `TokenService` and `TokenGrantFactory` with a fake `IUserDirectory` (success, failure, several roles); provisioning handles only clients.
+- IdP: the `PasswordHasher` of Microsoft Identity answers `Success` for the hash of every seeded user, not `SuccessRehashNeeded` (the hash has the current default format and parameters).
 - IdP integration (SQL Server): the seeded user signs in and gets the `role` claim; password = login for every seeded user; the identical failure and the one hash verification; the migration on a database with an old `recruiter` and an old user with another login; script order; model and schema match (existing test); restart of the host changes no user.
 - `IdpFactory` provisions `alice` through the configuration today: create the user and the roles `Operator` and `Reviewer` with `UserManager` and `RoleManager` instead. `UserManager` checks the Identity password rules when it creates a user, so the test password must meet them; the seed script is not affected.
 - Update `ApiLayeringTests` and the Domain and Application tests of the removed types.
