@@ -81,6 +81,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 34 | [Auditor role for the fairness audit](tasks/34-auditor-role.md) | `feature/auditor-role` | 28, 30, 33, 35 | IdP, API, MCP, Agent, App | Done |
 | 35 | [Demo users in Microsoft Identity](tasks/35-microsoft-identity-demo-users.md) | `feature/identity-demo-users` | 31, 33 | IdP, Infra | Done |
 | 36 | [Own database login for the API](tasks/36-api-database-login.md) | `feature/api-db-login` | 04, 28 | API, Infra | Done |
+| 37 | [Authorization code flow with PKCE](tasks/37-authorization-code-flow.md) | `feature/authorization-code-flow` | 33, 34, 35 | IdP, App, Infra | To do |
 
 ## Dependency Graph
 
@@ -132,6 +133,9 @@ flowchart LR
     t35 --> t34
     t04 --> t36["36 api-db-login"]
     t28 --> t36
+    t33 --> t37["37 authorization-code-flow"]
+    t34 --> t37
+    t35 --> t37
 ```
 
 ### Parallel Work
@@ -151,6 +155,7 @@ Tasks that share no dependency path can run in parallel on separate branches:
 | 31 + 33 | 35 |
 | 04 + 28 | 36 (not at the same time as 35: both change the migrator and the set-up scripts) |
 | 28 + 30 + 33 + 35 | 34 |
+| 33 + 34 + 35 | 37 |
 
 Task 13 can start in parallel with 12 once the HTTP contract of the agent endpoints ([`contracts/agent-tools.md`](contracts/agent-tools.md)) is merged or agreed. Task 13 then tests against a fake API.
 
