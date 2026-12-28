@@ -1,6 +1,5 @@
 using System.Text.Json;
 using ClippyJobs.McpServer.Domain.Api;
-using ClippyJobs.McpServer.Domain.Fairness;
 using ClippyJobs.McpServer.Domain.Tools;
 using ClippyJobs.McpServer.Infrastructure.Json;
 
@@ -65,22 +64,6 @@ public class JsonResponseProjectorTests
         var budget = _projector.Budget(new RawJson("""{"budget":{"spentUsd":1.5,"dailyLimitUsd":10},"pipeline":[]}"""));
 
         Assert.Equal("""{"spentUsd":1.5,"dailyLimitUsd":10}""", budget.Text);
-    }
-
-    [Theory]
-    [InlineData(0, 0, 0, 0)]
-    [InlineData(0, 10, 0, 10)]
-    [InlineData(95, 50, 95, 5)]
-    public void The_pairs_come_in_the_requested_page(int from, int count, int expectedFrom, int expectedLength)
-    {
-        var pairs = string.Join(',', Enumerable.Range(0, 100).Select(i => $$"""{"n":{{i}}}"""));
-
-        var page = _projector.PagePairs(new RawJson($$"""{"id":"x","pairs":[{{pairs}}]}"""), PairPage.Of(from, count));
-
-        var data = JsonDocument.Parse(page.Text).RootElement;
-        Assert.Equal(100, data.GetProperty("pairCount").GetInt32());
-        Assert.Equal(expectedFrom, data.GetProperty("pairsFrom").GetInt32());
-        Assert.Equal(expectedLength, data.GetProperty("pairs").GetArrayLength());
     }
 
     [Fact]

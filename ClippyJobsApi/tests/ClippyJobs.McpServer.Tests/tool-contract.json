@@ -78,44 +78,6 @@
     }
   },
   {
-    "name": "get_fairness_audit",
-    "description": "Reads one fairness audit: configuration, progress, budget and cost, alarm thresholds, the statistical result per attribute (rates, medians, effects, raw and adjusted p-values, A/A noise, alarm, insufficient power) and the number of counterfactual pairs. The pairs themselves come in pages: set pairsCount (at most 50) and pairsFrom.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "description": "Id of the fairness audit (a GUID from list_fairness_audits).",
-          "type": "string",
-          "format": "uuid"
-        },
-        "pairsFrom": {
-          "description": "Position of the first pair to return, from 0, in creation order.",
-          "type": "integer",
-          "default": 0,
-          "minimum": 0,
-          "maximum": 100000
-        },
-        "pairsCount": {
-          "description": "How many pairs to return, 0 to 50. Default 0: results only.",
-          "type": "integer",
-          "default": 0,
-          "minimum": 0,
-          "maximum": 50
-        }
-      },
-      "required": [
-        "id"
-      ]
-    },
-    "annotations": {
-      "title": null,
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": true
-    }
-  },
-  {
     "name": "get_posting",
     "description": "Reads one job posting with its description and its ordered requirements (description, kind Mandatory or NiceToHave, weight 1 to 5).",
     "inputSchema": {
@@ -204,21 +166,6 @@
       "required": [
         "postingId"
       ]
-    },
-    "annotations": {
-      "title": null,
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": true
-    }
-  },
-  {
-    "name": "list_fairness_audits",
-    "description": "Lists the fairness audits, newest first: id, posting, status (Running, Completed, Incomplete, Failed), audited attributes, pairs per attribute, repetitions, dates and whether the alarm was raised.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
     },
     "annotations": {
       "title": null,

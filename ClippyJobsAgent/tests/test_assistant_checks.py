@@ -49,8 +49,6 @@ def page(target: str) -> dict[str, str]:
         "/recruiter/screening",
         f"/recruiter/screening?posting={POSTING}",
         f"/recruiter/screening/runs/{POSTING}",
-        "/recruiter/fairness-audits",
-        f"/recruiter/fairness-audits/{POSTING}",
     ],
 )
 def test_recruiter_routes_are_allowed_page_sources(target: str) -> None:
@@ -73,6 +71,9 @@ def test_recruiter_routes_are_allowed_page_sources(target: str) -> None:
         f"/recruiter/screening/runs/{POSTING}/extra",
         "/careers",
         "/recruiter/login",
+        "/recruiter/fairness-audits",
+        "/auditor",
+        f"/auditor/fairness-audits/{POSTING}",
         "/api/applications",
         " /recruiter",
     ],
@@ -128,7 +129,7 @@ def test_doc_references_come_from_documentation_tools_only() -> None:
 
 def test_sources_are_deduplicated_cleaned_and_capped() -> None:
     raw: list[Any] = [page("/recruiter"), page("/recruiter")] + [
-        page(f"/recruiter/fairness-audits/{POSTING[:-1]}{digit}") for digit in "0123456789"
+        page(f"/recruiter/screening/runs/{POSTING[:-1]}{digit}") for digit in "0123456789"
     ]
     raw.append({"kind": "page", "label": "  Many\n spaces  ", "target": "/recruiter/screening"})
     raw.append({"kind": "page", "label": "x" * 121, "target": "/recruiter"})

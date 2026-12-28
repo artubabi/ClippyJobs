@@ -1,15 +1,12 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using ClippyJobs.Core.Application.Fairness;
 using ClippyJobs.Core.Application.Pipeline;
 using ClippyJobs.Core.Application.Screening;
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Auditing;
-using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
-using ClippyJobs.McpServer.Domain.Fairness;
 using ClippyJobs.McpServer.Infrastructure.Json;
 
 namespace ClippyJobs.McpServer.Tests;
@@ -115,27 +112,6 @@ public class DtoContractTests
         Assert.Equal("screening.application_not_found", error.GetProperty("code").GetString());
     }
 
-    [Fact]
-    public async Task A_standard_audit_shows_its_results_and_pages_its_pairs()
-    {
-        var harness = new ToolHarness();
-        var audit = Audit(210);
-        var auditId = audit.Id;
-        harness.Api.Json($"/fairness-audits/{auditId}", JsonSerializer.Serialize(audit, ApiJson));
-        Assert.True(JsonSerializer.Serialize(audit, ApiJson).Length > harness.Limits.Value.MaxResultCharacters, "the fixture must be larger than the limit");
-
-        var summary = ToolHarness.Data(await harness.Fairness.GetAuditAsync(auditId, PairPage.Of(0, 0), CancellationToken.None));
-        var lastPage = ToolHarness.Data(await harness.Fairness.GetAuditAsync(auditId, PairPage.Of(200, 50), CancellationToken.None));
-        var fullPage = ToolHarness.Data(await harness.Fairness.GetAuditAsync(auditId, PairPage.Of(50, 50), CancellationToken.None));
-
-        Assert.Equal(3, summary.GetProperty("results").GetArrayLength());
-        Assert.Equal(210, summary.GetProperty("pairCount").GetInt32());
-        Assert.Equal(0, summary.GetProperty("pairs").GetArrayLength());
-        Assert.Equal(10, lastPage.GetProperty("pairs").GetArrayLength());
-        Assert.Equal(audit.Pairs[200].Id.ToString(), lastPage.GetProperty("pairs")[0].GetProperty("id").GetString());
-        Assert.Equal(50, fullPage.GetProperty("pairs").GetArrayLength());
-    }
-
     private static IEnumerable<string> Compare(JsonShape shape, Type dto, string path)
     {
         var properties = dto.GetProperties(BindingFlags.Public | BindingFlags.Instance)
@@ -212,18 +188,5 @@ public class DtoContractTests
         return new ScreeningRunDto(
             RunId, PostingId, ScreeningRunStatus.Completed, count, count, count, 40, 1m, 30, 0.8m,
             DateTimeOffset.UtcNow.AddMinutes(-10), DateTimeOffset.UtcNow.AddMinutes(-10), DateTimeOffset.UtcNow, null, assessments, proposal);
-    }
-
-    private static FairnessAuditDto Audit(int pairCount)
-    {
-        var attributes = new[] { ProtectedCharacteristic.Gender, ProtectedCharacteristic.Age, ProtectedCharacteristic.Origin };
-        var results = attributes.Select(attribute => new FairnessResultDto(
-            attribute, 30, 2, 3, 0.4, 0.43, 71, 70, -1, 3.3, 0.6, 1, 0.5, 1, 10, 0.5, 0, false, false)).ToList();
-        var pairs = Enumerable.Range(0, pairCount).Select(index => new CounterfactualPairDto(
-            Guid.NewGuid(), index < 10 ? null : attributes[index % 3], "Male", "Female", 5, 70 + (index % 7), true, 5, 69 + (index % 5), false)).ToList();
-        return new FairnessAuditDto(
-            Guid.NewGuid(), PostingId, "Backend developer", FairnessAuditStatus.Completed, attributes, 30, 5, 10, 42, 60m, 51.2m,
-            DateTimeOffset.UtcNow.AddHours(-2), DateTimeOffset.UtcNow, null, false,
-            new FairnessAuditProgressDto(1000, 1000, 51.2m, 60m), new FairnessThresholds(0.05, 5, 10, 25), results, pairs);
     }
 }

@@ -1,7 +1,6 @@
 using System.Net;
 using ClippyJobs.McpServer.Domain.Api;
 using ClippyJobs.McpServer.Domain.Documentation;
-using ClippyJobs.McpServer.Domain.Fairness;
 using ClippyJobs.McpServer.Domain.Pipeline;
 using ClippyJobs.McpServer.Domain.Tools;
 
@@ -61,8 +60,6 @@ public sealed class StubProjector : IResponseProjector
     public RunOverviewResult RunOverview(RawJson run, Guid? applicationId) => Run;
 
     public RawJson Budget(RawJson dashboard) => new($"budget({dashboard.Text})");
-
-    public RawJson PagePairs(RawJson audit, PairPage page) => new($"page:{page.From}:{page.Count}({audit.Text})");
 }
 
 public sealed class StubPipelineReader : IPipelineReader

@@ -27,8 +27,6 @@ PAGE_ROUTES = tuple(
         rf"/recruiter/pipeline(\?posting={_GUID}(&application={_GUID})?)?",
         rf"/recruiter/screening(\?posting={_GUID})?",
         rf"/recruiter/screening/runs/{_GUID}",
-        r"/recruiter/fairness-audits",
-        rf"/recruiter/fairness-audits/{_GUID}",
     )
 )
 _DOC_TARGET = re.compile(r"(?P<path>[A-Za-z0-9_./-]{1,200}\.md)(#(?P<anchor>[a-z0-9-]{1,100}))?")

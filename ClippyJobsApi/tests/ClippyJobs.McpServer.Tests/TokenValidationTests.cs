@@ -21,6 +21,7 @@ public class TokenValidationTests(McpServerFactory factory) : IClassFixture<McpS
         { "not yet valid", TestTokens.Create(lifetime: TimeSpan.FromHours(2), notBeforeIn: TimeSpan.FromMinutes(30)) },
         { "no role", TestTokens.Create(roles: []) },
         { "agent role only", TestTokens.Create(roles: ["Agent"]) },
+        { "auditor role only", TestTokens.Create(roles: ["Auditor"]) },
         { "not a jwt", "not-a-jwt" },
     };
 

@@ -21,11 +21,11 @@ public class HygieneTests
         factory.Api.Json("/job-postings", """[{"id":"1"}]""");
         factory.Api.Json("/agent-status", """{"code":"auth.forbidden"}""", HttpStatusCode.Forbidden);
         factory.Api.Json("/dashboard", """{"code":"auth.unauthenticated"}""", HttpStatusCode.Unauthorized);
-        factory.Api.Json("/fairness-audits", """{"code":"unexpected_error"}""", HttpStatusCode.InternalServerError);
+        factory.Api.Json("/screening-runs", """{"code":"unexpected_error"}""", HttpStatusCode.InternalServerError);
         await using var client = await factory.ConnectAsync(sentinel);
 
         var texts = new List<string>();
-        foreach (var tool in new[] { "list_postings", "get_agent_status", "get_budget_status", "list_fairness_audits", "list_screening_runs" })
+        foreach (var tool in new[] { "list_postings", "get_agent_status", "get_budget_status", "list_screening_runs" })
         {
             var result = await client.CallToolAsync(tool, new Dictionary<string, object?>(), cancellationToken: CancellationToken.None);
             texts.Add(ToolHarness.Text(result));
