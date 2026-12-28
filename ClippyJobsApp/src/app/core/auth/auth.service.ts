@@ -4,12 +4,12 @@ import { Router } from '@angular/router';
 import { map, tap } from 'rxjs';
 import { IDP_BASE_URL } from '../http/backend-urls';
 import { NOTIFY_ON_ERROR } from '../http/notify-on-error';
-import { RECRUITER_LOGIN_URL } from './roles';
+import { AUDITOR_HOME_URL, LOGIN_URL, RECRUITER_HOME_URL, homeUrlFor } from './roles';
 
 export const TOKEN_STORAGE_KEY = 'clippyjobs.accessToken';
 
 const TOKEN_ENDPOINT = `${IDP_BASE_URL}/connect/token`;
-const RECRUITER_AREA_PREFIX = '/recruiter';
+const PROTECTED_AREAS = [RECRUITER_HOME_URL, AUDITOR_HOME_URL];
 
 interface TokenResponse {
   access_token: string;
@@ -57,6 +57,7 @@ export class AuthService {
 
   readonly isAuthenticated = computed(() => this.session() !== undefined);
   readonly roles = computed(() => this.session()?.roles ?? []);
+  readonly homeUrl = computed(() => homeUrlFor(this.roles()));
   readonly accessToken = computed(() => this.session()?.token);
 
   constructor() {
@@ -84,8 +85,8 @@ export class AuthService {
     clearTimeout(this.expiryTimer);
     this.session.set(undefined);
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-    if (this.router.url.startsWith(RECRUITER_AREA_PREFIX)) {
-      void this.router.navigateByUrl(RECRUITER_LOGIN_URL);
+    if (PROTECTED_AREAS.some((area) => this.router.url.startsWith(area))) {
+      void this.router.navigateByUrl(LOGIN_URL);
     }
   }
 

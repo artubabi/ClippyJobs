@@ -1,6 +1,5 @@
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Dashboard;
-using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
 using Microsoft.EntityFrameworkCore;
@@ -72,17 +71,6 @@ public class DashboardReader(ClippyJobsDbContext context) : IDashboardReader
             .ToListAsync(cancellationToken);
 
         return [.. rows.Select(row => new PendingProposalOverview(row.ProposalId, row.RunId, row.JobPostingId, row.Proposed, row.FinishedAt))];
-    }
-
-    public async Task<AuditOverview?> GetLatestAuditAsync(CancellationToken cancellationToken)
-    {
-        var audit = await context.Set<FairnessAuditRun>().AsNoTracking()
-            .Include("_results")
-            .OrderByDescending(run => run.CreatedAt)
-            .ThenByDescending(run => run.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        return audit is null ? null : new AuditOverview(audit.Id, audit.JobPostingId, audit.Status, audit.CreatedAt, audit.FinishedAt, audit.HasAlarm);
     }
 
     private async Task<IReadOnlyList<RunOverview>> OverviewsAsync(IQueryable<ScreeningRun> runs, CancellationToken cancellationToken)

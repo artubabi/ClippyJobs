@@ -13,8 +13,6 @@ describe('isAllowedPage', () => {
     '/recruiter/screening',
     `/recruiter/screening?posting=${ID}`,
     `/recruiter/screening/runs/${ID}`,
-    '/recruiter/fairness-audits',
-    `/recruiter/fairness-audits/${ID}`,
   ])('allows the recruiter route %s', (target) => {
     expect(isAllowedPage(target)).toBe(true);
   });
@@ -25,6 +23,9 @@ describe('isAllowedPage', () => {
     'javascript:alert(1)',
     '/recruiter/../careers',
     '/recruiter/login',
+    '/recruiter/fairness-audits',
+    '/auditor',
+    `/auditor/fairness-audits/${ID}`,
     '/recruiter/job-postings/new',
     '/recruiter/pipeline?posting=x',
     `/recruiter/screening/runs/${ID}/x`,

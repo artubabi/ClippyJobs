@@ -2,12 +2,11 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { RECRUITER_HOME_URL } from '../../../core/auth/roles';
-import { AuthService } from '../../../core/auth/auth.service';
-import { ApiError } from '../../../core/http/api-error';
-import { BrandComponent } from '../../../shared/brand/brand.component';
-import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
-import { SheetComponent } from '../../../shared/sheet/sheet.component';
+import { AuthService } from '../../core/auth/auth.service';
+import { ApiError } from '../../core/http/api-error';
+import { BrandComponent } from '../../shared/brand/brand.component';
+import { LanguageSwitcherComponent } from '../../shared/language-switcher/language-switcher.component';
+import { SheetComponent } from '../../shared/sheet/sheet.component';
 
 const RATE_LIMITED_STATUS = 429;
 const REJECTED_CREDENTIALS_STATUSES = [400, 401];
@@ -45,12 +44,25 @@ export class LoginComponent {
     this.submitting.set(true);
     this.errorKey.set(undefined);
     this.auth.login(login, password).subscribe({
-      next: () => void this.router.navigateByUrl(RECRUITER_HOME_URL),
+      next: () => this.openHomePage(),
       error: (error: unknown) => {
         this.submitting.set(false);
         this.errorKey.set(errorKeyFor(error));
       },
     });
+  }
+
+  private openHomePage() {
+    const homeUrl = this.auth.homeUrl();
+    if (homeUrl) {
+      void this.router.navigateByUrl(homeUrl);
+      return;
+    }
+
+    // A valid account without a role of this app has no page to open, so its token is dropped.
+    this.auth.logout();
+    this.submitting.set(false);
+    this.errorKey.set('login.noAccess');
   }
 }
 

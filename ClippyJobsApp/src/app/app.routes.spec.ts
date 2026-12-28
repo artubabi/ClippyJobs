@@ -94,7 +94,6 @@ describe('routes', () => {
   it.each([
     ['/recruiter/pipeline', 'Pipeline'],
     ['/recruiter/screening', 'Screening'],
-    ['/recruiter/fairness-audits', 'Fairness audits'],
   ])('renders the page at %s', async (url, title) => {
     await harness.navigateByUrl(url);
 
@@ -129,7 +128,7 @@ describe('routes', () => {
     expect(text('app-recruiter-layout nav a.active')).toBe('Job postings');
   });
 
-  it.each(['/unknown', '/careers/a/b/c/d', '/recruiter/unknown'])(
+  it.each(['/unknown', '/careers/a/b/c/d', '/recruiter/unknown', '/recruiter/fairness-audits'])(
     'shows the not-found page for %s',
     async (url) => {
       await harness.navigateByUrl(url);
@@ -141,20 +140,20 @@ describe('routes', () => {
   describe('when signed out', () => {
     beforeEach(() => sessionStorage.clear());
 
-    it.each(['/recruiter', '/recruiter/pipeline', '/recruiter/unknown'])(
+    it.each(['/recruiter', '/recruiter/pipeline', '/auditor', '/auditor/fairness-audits/a-1'])(
       'sends %s to the login page',
       async (url) => {
         await harness.navigateByUrl(url);
 
-        expect(TestBed.inject(Router).url).toBe('/recruiter/login');
+        expect(TestBed.inject(Router).url).toBe('/login');
         expect(text('app-login h1')).toBe('Sign in');
       },
     );
 
-    it('keeps the login page reachable', async () => {
-      await harness.navigateByUrl('/recruiter/login');
+    it.each(['/login', '/recruiter/login'])('opens the login page at %s', async (url) => {
+      await harness.navigateByUrl(url);
 
-      expect(TestBed.inject(Router).url).toBe('/recruiter/login');
+      expect(TestBed.inject(Router).url).toBe('/login');
       expect(text('app-login h1')).toBe('Sign in');
     });
 
@@ -165,14 +164,47 @@ describe('routes', () => {
     });
   });
 
-  describe('when signed in without the recruiter role', () => {
+  describe('when signed in as an auditor', () => {
+    beforeEach(() => {
+      sessionStorage.clear();
+      signInWithRole('Auditor');
+    });
+
+    it('renders the auditor layout with the audits under /auditor', async () => {
+      await harness.navigateByUrl('/auditor');
+
+      expect(text('app-auditor-layout header')).toContain('Auditor panel');
+      expect(text('app-auditor-layout app-fairness-list h1')).toBe('Fairness audits');
+      TestBed.inject(HttpTestingController).expectOne('/api/fairness-audits');
+    });
+
+    it('opens the report of an audit', async () => {
+      await harness.navigateByUrl('/auditor/fairness-audits/a-1');
+
+      TestBed.inject(HttpTestingController).expectOne('/api/fairness-audits/a-1');
+    });
+
+    it.each(['/recruiter', '/recruiter/pipeline'])('sends %s to the auditor area', async (url) => {
+      await harness.navigateByUrl(url);
+
+      expect(TestBed.inject(Router).url).toBe('/auditor');
+    });
+  });
+
+  it('sends a recruiter from the auditor area to the recruiter area', async () => {
+    await harness.navigateByUrl('/auditor');
+
+    expect(TestBed.inject(Router).url).toBe('/recruiter');
+  });
+
+  describe('when signed in without a role of this app', () => {
     it('sends the recruiter area to the login page', async () => {
       sessionStorage.clear();
       signInWithRole('Agent');
 
       await harness.navigateByUrl('/recruiter/pipeline');
 
-      expect(TestBed.inject(Router).url).toBe('/recruiter/login');
+      expect(TestBed.inject(Router).url).toBe('/login');
     });
   });
 });

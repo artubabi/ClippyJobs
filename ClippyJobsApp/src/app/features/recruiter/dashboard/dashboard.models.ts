@@ -1,5 +1,4 @@
 import { JobPostingStatus } from '../job-postings/job-posting.models';
-import { FairnessAuditStatus } from '../fairness/fairness.models';
 import { PipelineStage } from '../pipeline/pipeline.models';
 import { ScreeningRunStatus } from '../screening/screening.models';
 import { AgentStatus } from '../agent-status/agent-status.models';
@@ -58,15 +57,6 @@ export interface Dashboard {
   postings: { draft: number; published: number; closed: number };
   recentRuns: RecentRun[];
   budget: { spentUsd: number; dailyLimitUsd: number; runBudgetUsd: number };
-  fairness: {
-    id: string;
-    jobPostingId: string;
-    postingTitle: string;
-    status: FairnessAuditStatus;
-    createdAt: string;
-    finishedAt: string | null;
-    hasAlarm: boolean;
-  } | null;
   agent: { status: AgentStatus };
 }
 

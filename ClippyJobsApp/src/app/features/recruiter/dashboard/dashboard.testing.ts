@@ -7,7 +7,6 @@ export function emptyDashboard(overrides: Partial<Dashboard> = {}): Dashboard {
     postings: { draft: 0, published: 0, closed: 0 },
     recentRuns: [],
     budget: { spentUsd: 0, dailyLimitUsd: 10, runBudgetUsd: 1 },
-    fairness: null,
     agent: { status: 'Ready' },
     ...overrides,
   };
@@ -66,15 +65,6 @@ export function fullDashboard(overrides: Partial<Dashboard> = {}): Dashboard {
       },
     ],
     budget: { spentUsd: 3.25, dailyLimitUsd: 10, runBudgetUsd: 1 },
-    fairness: {
-      id: 'fa-1',
-      jobPostingId: 'p-1',
-      postingTitle: 'Backend developer',
-      status: 'Completed',
-      createdAt: '2026-11-26T12:00:00Z',
-      finishedAt: '2026-11-26T13:00:00Z',
-      hasAlarm: true,
-    },
     ...overrides,
   });
 }

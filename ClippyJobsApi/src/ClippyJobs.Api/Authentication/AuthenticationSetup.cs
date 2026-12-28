@@ -30,6 +30,7 @@ public static class AuthenticationSetup
         services.AddAuthorizationBuilder()
             .AddPolicy(PolicyNames.Recruiter, policy => policy.RequireRole(PolicyNames.Recruiter).AddRequirements(new ReadOnlyForDelegatedTokensRequirement()))
             .AddPolicy(PolicyNames.Agent, policy => policy.RequireRole(PolicyNames.Agent).AddRequirements(new ReadOnlyForDelegatedTokensRequirement()))
+            .AddPolicy(PolicyNames.Auditor, policy => policy.RequireRole(PolicyNames.Auditor).AddRequirements(new ReadOnlyForDelegatedTokensRequirement()))
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().AddRequirements(new ReadOnlyForDelegatedTokensRequirement()).Build());
 
         return services;

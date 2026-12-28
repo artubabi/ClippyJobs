@@ -1,0 +1,16 @@
+:host {
+  display: block;
+}
+
+// One section, so no side navigation: the sheet stands in the middle.
+main {
+  max-width: 56rem;
+  margin-inline: auto;
+  padding: var(--space-8);
+}
+
+@media (width < 48rem) {
+  main {
+    padding-inline: var(--space-4);
+  }
+}

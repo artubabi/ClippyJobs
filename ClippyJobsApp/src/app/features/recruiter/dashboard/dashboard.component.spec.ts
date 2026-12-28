@@ -126,14 +126,6 @@ describe('DashboardComponent', () => {
       expect(text('.budget .note')).toContain('Enough left for another run');
     });
 
-    it('shows the latest audit with its verdict in words', () => {
-      expect(element.querySelector('.fairness a')?.getAttribute('href')).toBe(
-        '/recruiter/fairness-audits/fa-1',
-      );
-      expect(text('.fairness .audit-status')).toBe('Completed');
-      expect(text('.fairness .verdict')).toBe('Possible bias');
-    });
-
     it('counts the postings by status', () => {
       expect(all('.counts dt')).toEqual(['Published', 'Draft', 'Closed']);
       expect(all('.counts dd')).toEqual(['2', '1', '1']);
@@ -152,7 +144,7 @@ describe('DashboardComponent', () => {
     expect(element.querySelector('.task')).toBeNull();
     expect(text('.pipeline .none')).toContain('No published or closed postings yet.');
     expect(text('.runs .none')).toContain('No screening runs yet.');
-    expect(text('.fairness .none')).toBe('No audit yet.');
+    expect(element.querySelector('.fairness')).toBeNull();
     expect(all('.counts dd')).toEqual(['0', '0', '0']);
     expect(text('.budget-used')).toBe('0.00 of 10.00 USD used today (UTC)');
   });
@@ -161,17 +153,6 @@ describe('DashboardComponent', () => {
     await answer(emptyDashboard({ budget: { spentUsd: 9.5, dailyLimitUsd: 10, runBudgetUsd: 1 } }));
 
     expect(text('.budget .note')).toContain('Not enough left for another run');
-  });
-
-  it.each([
-    ['Running' as const, 'Not available'],
-    ['Completed' as const, 'No alarm'],
-  ])('shows a %s audit without alarm as "%s"', async (status, verdict) => {
-    await answer(
-      fullDashboard({ fairness: { ...fullDashboard().fairness!, status, hasAlarm: false } }),
-    );
-
-    expect(text('.fairness .verdict')).toBe(verdict);
   });
 
   it.each([

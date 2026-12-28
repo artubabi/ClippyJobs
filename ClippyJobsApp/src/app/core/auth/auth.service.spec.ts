@@ -124,7 +124,17 @@ describe('AuthService', () => {
 
     service.logout();
 
-    expect(navigate).toHaveBeenCalledWith('/recruiter/login');
+    expect(navigate).toHaveBeenCalledWith('/login');
+  });
+
+  it('goes to the login page on logout from the auditor area', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/auditor/fairness-audits/a-1');
+
+    TestBed.inject(AuthService).logout();
+
+    expect(navigate).toHaveBeenCalledWith('/login');
   });
 
   it('does not navigate on logout outside the recruiter area', () => {

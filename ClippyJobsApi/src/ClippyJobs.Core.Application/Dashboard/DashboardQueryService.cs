@@ -23,7 +23,6 @@ public class DashboardQueryService(IDashboardReader reader, DailyBudgetService d
         var recentRuns = await reader.ListRecentRunsAsync(RecentRunCount, cancellationToken);
         var stoppedRuns = await reader.ListStoppedRunsAsync(clock.UtcNow - StoppedRunWindow, AttentionListSize, cancellationToken);
         var proposals = await reader.ListPendingProposalsAsync(AttentionListSize, cancellationToken);
-        var audit = await reader.GetLatestAuditAsync(cancellationToken);
         var budget = await dailyBudget.GetTodayAsync(cancellationToken);
 
         var titles = postings.ToDictionary(posting => posting.JobPostingId, posting => posting.Title);
@@ -47,7 +46,6 @@ public class DashboardQueryService(IDashboardReader reader, DailyBudgetService d
             new PostingCountsDto(Count(postings, JobStatus.Draft), Count(postings, JobStatus.Published), Count(postings, JobStatus.Closed)),
             [.. recentRuns.Select(run => new RecentRunDto(run.RunId, run.JobPostingId, TitleOf(run.JobPostingId), run.Status, run.AssessedCount, run.TotalCount, run.CostUsd, run.CreatedAt))],
             new BudgetDto(budget.CommittedUsd, budget.DailyLimitUsd, budget.RunBudgetUsd),
-            audit is null ? null : new LatestAuditDto(audit.AuditId, audit.JobPostingId, TitleOf(audit.JobPostingId), audit.Status, audit.CreatedAt, audit.FinishedAt, audit.HasAlarm),
             await agent);
     }
 

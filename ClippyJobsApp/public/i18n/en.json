@@ -5,7 +5,8 @@
   "common": {
     "comingSoon": "Coming soon.",
     "dismiss": "Dismiss",
-    "correlationId": "Reference: {{ id }}"
+    "correlationId": "Reference: {{ id }}",
+    "signOut": "Sign out"
   },
   "language": {
     "label": "Language",
@@ -64,10 +65,11 @@
       "dashboard": "Dashboard",
       "jobPostings": "Job postings",
       "pipeline": "Pipeline",
-      "screening": "Screening",
-      "fairnessAudits": "Fairness audits"
-    },
-    "signOut": "Sign out"
+      "screening": "Screening"
+    }
+  },
+  "auditor": {
+    "title": "Auditor panel"
   },
   "agentStatus": {
     "status": {
@@ -104,7 +106,6 @@
         "overview": "Overview",
         "application": "Applications",
         "runs": "Screening runs",
-        "fairness": "Fairness audits",
         "troubleshooting": "Troubleshooting"
       },
       "questions": {
@@ -116,8 +117,6 @@
         "history": "Who moved applications to the shortlist, and why?",
         "lastRun": "What happened in the last screening run?",
         "budget": "How much of today's screening budget is left?",
-        "latestAudit": "What did the latest fairness audit find?",
-        "testPower": "What does “insufficient test power” mean?",
         "startDisabled": "Why is the Start button of screening disabled?",
         "tooMany": "Why did I get a 429 error?"
       }
@@ -172,12 +171,6 @@
       "room": "Enough left for another run, which reserves up to {{run}} USD.",
       "noRoom": "Not enough left for another run, which reserves up to {{run}} USD. New runs are refused until the next UTC day."
     },
-    "fairness": {
-      "title": "Latest fairness audit",
-      "empty": "No audit yet.",
-      "started": "Started {{date}}",
-      "all": "All audits"
-    },
     "postings": {
       "title": "Job postings",
       "manage": "Manage postings"
@@ -185,13 +178,14 @@
   },
   "login": {
     "title": "Sign in",
-    "description": "Manage postings, applications and screening results.",
+    "description": "For recruiters and auditors. Candidates apply without an account.",
     "loginLabel": "Login",
     "passwordLabel": "Password",
     "submit": "Sign in",
     "submitting": "Signing in…",
     "invalidCredentials": "The login or password is incorrect. Check both and try again.",
-    "missingFields": "Enter your login and password."
+    "missingFields": "Enter your login and password.",
+    "noAccess": "This account has no access to ClippyJobs. Sign in with a recruiter or auditor account."
   },
   "notFound": {
     "title": "Page not found",
@@ -281,7 +275,7 @@
       "invalid_transition": "This fairness audit has already ended.",
       "invalid_request": "Check the audit settings: some values are outside their limits.",
       "already_running": "Another fairness audit is running. Start a new one when it has ended.",
-      "agent_unavailable": "The agent is not ready, so the audit cannot start. Check the agent status on the dashboard.",
+      "agent_unavailable": "The agent is not ready, so the audit cannot start. Ask whoever runs ClippyJobs to check the agent service.",
       "not_running": "This fairness audit is not running any more."
     },
     "assistant": {
@@ -318,10 +312,7 @@
       "emptyFiltered": "No postings with this status.",
       "loading": "Loading postings…",
       "loadFailed": "The postings could not be loaded.",
-      "retry": "Try again",
-      "columnActions": "Actions",
-      "audit": "Fairness audit",
-      "auditFor": "Fairness audit for {{ title }}"
+      "retry": "Try again"
     },
     "editor": {
       "back": "Back to job postings",
@@ -647,10 +638,8 @@
       "columnAlarm": "Result",
       "scope": "{{ pairs }} pairs per attribute, {{ repetitions }} assessments per CV",
       "emptyTitle": "No fairness audits yet",
-      "emptyText": "Audits are started from the job postings list: every posting has the action “Fairness audit”. The report appears here as soon as the audit starts.",
-      "toPostings": "Go to job postings",
-      "whereToStart": "To start an audit, open the",
-      "postingsLink": "job postings list and choose “Fairness audit” for a posting."
+      "emptyText": "Choose “New audit” to check how the assistant treats CVs that differ in one protected attribute. The report appears here as soon as the audit starts.",
+      "new": "New audit"
     },
     "detail": {
       "back": "Back to fairness audits",
@@ -724,7 +713,7 @@
       "cancelFailed": "The audit could not be cancelled. Try again."
     },
     "start": {
-      "title": "Fairness audit of {{ title }}",
+      "title": "New fairness audit",
       "intro": "The assistant assesses pairs of CVs that differ only in one protected attribute. Choose how thorough the audit is and how much it may spend.",
       "presetLegend": "Size",
       "preset": {
@@ -763,7 +752,6 @@
       "cancel": "Cancel",
       "start": "Start audit",
       "starting": "Starting…",
-      "settingsFailed": "The audit settings could not be loaded.",
       "fieldErrors": {
         "attributes": {
           "required": "Choose at least one attribute.",
@@ -786,7 +774,12 @@
           "below_reservation": "Enter at least {{ min }} USD."
         },
         "unknown": "Check this value."
-      }
+      },
+      "posting": "Job posting",
+      "choosePosting": "Choose a job posting",
+      "noPostings": "There are no job postings to audit yet. A recruiter has to create one first.",
+      "close": "Close",
+      "loadFailed": "The data for a new audit could not be loaded."
     }
   }
 }

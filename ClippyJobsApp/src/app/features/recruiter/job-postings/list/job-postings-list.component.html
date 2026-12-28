@@ -44,11 +44,6 @@
               <th scope="col" class="created">
                 {{ 'jobPostings.list.columnCreated' | transloco }}
               </th>
-              <th scope="col" class="actions">
-                <span class="visually-hidden">{{
-                  'jobPostings.list.columnActions' | transloco
-                }}</span>
-              </th>
             </tr>
           </thead>
           <tbody>
@@ -62,18 +57,6 @@
                 </td>
                 <td class="number">{{ posting.requirementCount }}</td>
                 <td class="created">{{ created(posting) }}</td>
-                <td class="actions">
-                  <button
-                    type="button"
-                    class="audit-action"
-                    [attr.aria-label]="
-                      'jobPostings.list.auditFor' | transloco: { title: posting.title }
-                    "
-                    (click)="openAudit(posting)"
-                  >
-                    {{ 'jobPostings.list.audit' | transloco }}
-                  </button>
-                </td>
               </tr>
             }
           </tbody>
@@ -101,12 +84,3 @@
     }
   </div>
 </app-sheet>
-
-@if (auditPosting(); as posting) {
-  <app-fairness-start-dialog
-    [postingId]="posting.id"
-    [postingTitle]="posting.title"
-    (started)="auditStarted($event)"
-    (cancelled)="closeAudit()"
-  />
-}

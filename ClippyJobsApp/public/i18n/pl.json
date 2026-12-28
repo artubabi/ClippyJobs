@@ -5,7 +5,8 @@
   "common": {
     "comingSoon": "Wkrótce.",
     "dismiss": "Zamknij",
-    "correlationId": "Numer referencyjny: {{ id }}"
+    "correlationId": "Numer referencyjny: {{ id }}",
+    "signOut": "Wyloguj się"
   },
   "language": {
     "label": "Język",
@@ -64,10 +65,11 @@
       "dashboard": "Pulpit",
       "jobPostings": "Ogłoszenia",
       "pipeline": "Proces rekrutacji",
-      "screening": "Selekcja",
-      "fairnessAudits": "Audyty uczciwości"
-    },
-    "signOut": "Wyloguj się"
+      "screening": "Selekcja"
+    }
+  },
+  "auditor": {
+    "title": "Panel audytora"
   },
   "agentStatus": {
     "status": {
@@ -104,7 +106,6 @@
         "overview": "Przegląd",
         "application": "Aplikacje",
         "runs": "Przebiegi selekcji",
-        "fairness": "Audyty uczciwości",
         "troubleshooting": "Rozwiązywanie problemów"
       },
       "questions": {
@@ -116,8 +117,6 @@
         "history": "Kto przeniósł aplikacje na krótką listę i dlaczego?",
         "lastRun": "Co się stało w ostatnim przebiegu selekcji?",
         "budget": "Ile zostało z dzisiejszego budżetu selekcji?",
-        "latestAudit": "Co wykazał ostatni audyt uczciwości?",
-        "testPower": "Co oznacza „niewystarczająca moc testu”?",
         "startDisabled": "Dlaczego przycisk Start selekcji jest nieaktywny?",
         "tooMany": "Skąd błąd 429?"
       }
@@ -172,12 +171,6 @@
       "room": "Wystarczy na kolejną selekcję, która rezerwuje do {{run}} USD.",
       "noRoom": "Nie wystarczy na kolejną selekcję, która rezerwuje do {{run}} USD. Nowe selekcje są odrzucane do następnego dnia (UTC)."
     },
-    "fairness": {
-      "title": "Ostatni audyt uczciwości",
-      "empty": "Nie ma jeszcze audytu.",
-      "started": "Rozpoczęty {{date}}",
-      "all": "Wszystkie audyty"
-    },
     "postings": {
       "title": "Ogłoszenia",
       "manage": "Zarządzaj ogłoszeniami"
@@ -185,13 +178,14 @@
   },
   "login": {
     "title": "Zaloguj się",
-    "description": "Zarządzaj ogłoszeniami, aplikacjami i wynikami selekcji.",
+    "description": "Dla rekruterów i audytorów. Kandydaci aplikują bez konta.",
     "loginLabel": "Login",
     "passwordLabel": "Hasło",
     "submit": "Zaloguj się",
     "submitting": "Logowanie…",
     "invalidCredentials": "Login lub hasło są nieprawidłowe. Sprawdź oba pola i spróbuj ponownie.",
-    "missingFields": "Wpisz login i hasło."
+    "missingFields": "Wpisz login i hasło.",
+    "noAccess": "To konto nie ma dostępu do ClippyJobs. Zaloguj się na konto rekrutera lub audytora."
   },
   "notFound": {
     "title": "Nie znaleziono strony",
@@ -281,7 +275,7 @@
       "invalid_transition": "Ten audyt sprawiedliwości już się zakończył.",
       "invalid_request": "Sprawdź ustawienia audytu: niektóre wartości są poza dozwolonym zakresem.",
       "already_running": "Trwa inny audyt sprawiedliwości. Uruchom nowy, gdy tamten się zakończy.",
-      "agent_unavailable": "Agent nie jest gotowy, więc audytu nie można uruchomić. Sprawdź status agenta na pulpicie.",
+      "agent_unavailable": "Agent nie jest gotowy, więc audytu nie można uruchomić. Poproś osobę zarządzającą ClippyJobs o sprawdzenie usługi agenta.",
       "not_running": "Ten audyt sprawiedliwości już nie trwa."
     },
     "assistant": {
@@ -318,10 +312,7 @@
       "emptyFiltered": "Brak ogłoszeń o tym statusie.",
       "loading": "Wczytywanie ogłoszeń…",
       "loadFailed": "Nie udało się wczytać ogłoszeń.",
-      "retry": "Spróbuj ponownie",
-      "columnActions": "Akcje",
-      "audit": "Audyt sprawiedliwości",
-      "auditFor": "Audyt sprawiedliwości dla {{ title }}"
+      "retry": "Spróbuj ponownie"
     },
     "editor": {
       "back": "Wróć do ogłoszeń",
@@ -647,10 +638,8 @@
       "columnAlarm": "Wynik",
       "scope": "{{ pairs }} par na atrybut, {{ repetitions }} ocen każdego CV",
       "emptyTitle": "Nie ma jeszcze audytów sprawiedliwości",
-      "emptyText": "Audyty uruchamia się z listy ogłoszeń: każde ogłoszenie ma akcję „Audyt sprawiedliwości”. Raport pojawi się tutaj, gdy tylko audyt wystartuje.",
-      "toPostings": "Przejdź do ogłoszeń",
-      "whereToStart": "Aby uruchomić audyt, otwórz",
-      "postingsLink": "listę ogłoszeń i wybierz „Audyt sprawiedliwości” przy ogłoszeniu."
+      "emptyText": "Wybierz „Nowy audyt”, aby sprawdzić, jak asystent traktuje CV różniące się jednym atrybutem chronionym. Raport pojawi się tutaj, gdy tylko audyt wystartuje.",
+      "new": "Nowy audyt"
     },
     "detail": {
       "back": "Wróć do audytów sprawiedliwości",
@@ -724,7 +713,7 @@
       "cancelFailed": "Nie udało się anulować audytu. Spróbuj ponownie."
     },
     "start": {
-      "title": "Audyt sprawiedliwości: {{ title }}",
+      "title": "Nowy audyt sprawiedliwości",
       "intro": "Asystent ocenia pary CV, które różnią się tylko jedną cechą chronioną. Wybierz, jak dokładny ma być audyt i ile może kosztować.",
       "presetLegend": "Zakres",
       "preset": {
@@ -763,7 +752,6 @@
       "cancel": "Anuluj",
       "start": "Uruchom audyt",
       "starting": "Uruchamianie…",
-      "settingsFailed": "Nie udało się wczytać ustawień audytu.",
       "fieldErrors": {
         "attributes": {
           "required": "Wybierz co najmniej jedną cechę.",
@@ -786,7 +774,12 @@
           "below_reservation": "Podaj co najmniej {{ min }} USD."
         },
         "unknown": "Sprawdź tę wartość."
-      }
+      },
+      "posting": "Ogłoszenie",
+      "choosePosting": "Wybierz ogłoszenie",
+      "noPostings": "Nie ma jeszcze ogłoszeń do audytu. Najpierw rekruter musi je utworzyć.",
+      "close": "Zamknij",
+      "loadFailed": "Nie udało się wczytać danych do nowego audytu."
     }
   }
 }

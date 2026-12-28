@@ -182,31 +182,6 @@
           </p>
         </section>
 
-        <section class="block fairness" aria-labelledby="fairness-title">
-          <h2 id="fairness-title">{{ 'dashboard.fairness.title' | transloco }}</h2>
-          @if (board.fairness; as audit) {
-            <p>
-              <a [routerLink]="auditUrl(audit.id)">{{ audit.postingTitle }}</a>
-            </p>
-            <p class="note">
-              {{ 'dashboard.fairness.started' | transloco: { date: date(audit.createdAt) } }}
-              <span [class]="'audit-status status-' + audit.status.toLowerCase()">
-                {{ 'fairness.status.' + audit.status | transloco }}
-              </span>
-            </p>
-            @if (audit.status === 'Running' || audit.status === 'Failed') {
-              <p class="verdict verdict-none">{{ 'fairness.alarm.pending' | transloco }}</p>
-            } @else if (audit.hasAlarm) {
-              <p class="verdict verdict-alarm">{{ 'fairness.alarm.yes' | transloco }}</p>
-            } @else {
-              <p class="verdict verdict-none">{{ 'fairness.alarm.no' | transloco }}</p>
-            }
-          } @else {
-            <p class="none">{{ 'dashboard.fairness.empty' | transloco }}</p>
-          }
-          <a [routerLink]="fairnessUrl">{{ 'dashboard.fairness.all' | transloco }}</a>
-        </section>
-
         <section class="block postings" aria-labelledby="postings-title">
           <h2 id="postings-title">{{ 'dashboard.postings.title' | transloco }}</h2>
           <dl class="counts">

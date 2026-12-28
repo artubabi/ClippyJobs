@@ -7,12 +7,33 @@
   aria-describedby="audit-start-intro"
 >
   <h2 id="audit-start-title" #heading tabindex="-1">
-    {{ 'fairness.start.title' | transloco: { title: postingTitle() } }}
+    {{ 'fairness.start.title' | transloco }}
   </h2>
   <p id="audit-start-intro">{{ 'fairness.start.intro' | transloco }}</p>
 
-  @if (settings(); as limits) {
+  @if (settings() && postings().length === 0) {
+    <div class="load-failed no-postings">
+      <p>{{ 'fairness.start.noPostings' | transloco }}</p>
+      <div class="buttons">
+        <button type="button" class="button secondary" (click)="cancel()">
+          {{ 'fairness.start.close' | transloco }}
+        </button>
+      </div>
+    </div>
+  } @else if (settings(); as limits) {
     <form [formGroup]="form" (submit)="start($event)" novalidate>
+      <div class="field">
+        <label for="audit-posting">{{ 'fairness.start.posting' | transloco }}</label>
+        <select id="audit-posting" [formControl]="posting" aria-required="true">
+          <option value="" disabled>{{ 'fairness.start.choosePosting' | transloco }}</option>
+          @for (item of postings(); track item.id) {
+            <option [value]="item.id">
+              {{ item.title }} ({{ 'jobPostings.status.' + item.status | transloco }})
+            </option>
+          }
+        </select>
+      </div>
+
       <fieldset class="presets">
         <legend>{{ 'fairness.start.presetLegend' | transloco }}</legend>
         @for (name of presetNames; track name) {
@@ -176,14 +197,14 @@
         </button>
       </div>
     </form>
-  } @else if (settingsFailed()) {
+  } @else if (loadFailed()) {
     <div class="load-failed" role="alert">
-      <p>{{ 'fairness.start.settingsFailed' | transloco }}</p>
+      <p>{{ 'fairness.start.loadFailed' | transloco }}</p>
       <div class="buttons">
         <button type="button" class="button secondary" (click)="cancel()">
           {{ 'fairness.start.cancel' | transloco }}
         </button>
-        <button type="button" class="button" (click)="loadSettings()">
+        <button type="button" class="button" (click)="load()">
           {{ 'fairness.retry' | transloco }}
         </button>
       </div>

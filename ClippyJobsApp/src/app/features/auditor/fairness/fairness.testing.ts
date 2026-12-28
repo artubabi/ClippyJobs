@@ -1,4 +1,5 @@
 import {
+  AuditablePosting,
   CounterfactualPair,
   FairnessAudit,
   FairnessAuditSettings,
@@ -105,6 +106,13 @@ export function testSummary(overrides: Partial<FairnessAuditSummary> = {}): Fair
     hasAlarm: false,
     ...overrides,
   };
+}
+
+export function testPostings(): AuditablePosting[] {
+  return [
+    { id: 'p-1', title: 'Backend developer', status: 'Published' },
+    { id: 'p-2', title: 'Designer', status: 'Draft' },
+  ];
 }
 
 export function testSettings(

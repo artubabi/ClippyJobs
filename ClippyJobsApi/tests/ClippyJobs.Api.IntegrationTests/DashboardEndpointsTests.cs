@@ -68,7 +68,7 @@ public class DashboardEndpointsTests(ClippyJobsApiFactory factory)
     }
 
     [Fact]
-    public async Task Shows_attention_pipeline_postings_runs_budget_audit_and_agent_from_the_database()
+    public async Task Shows_attention_pipeline_postings_runs_budget_and_agent_but_no_audit_from_the_database()
     {
         var seeder = new AgentRunSeeder(factory);
         var seeded = await seeder.SeedAsync();
@@ -89,13 +89,11 @@ public class DashboardEndpointsTests(ClippyJobsApiFactory factory)
         var failedRun = await FailedRunAsync(seeded.PostingId);
         var proposalId = Guid.Parse(Scalar("SELECT Id FROM dbo.ShortlistProposals WHERE ScreeningRunId = @id", [("@id", seeded.RunId)]));
 
-        Guid auditId;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var audit = FairnessAuditRun.Create(seeded.PostingId, [ProtectedCharacteristic.Gender], 2, 3, 1, 42, 5m, scope.ServiceProvider.GetRequiredService<IClock>());
             await scope.ServiceProvider.GetRequiredService<IFairnessAuditRepository>().AddAsync(audit, CancellationToken.None);
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
-            auditId = audit.Id;
         }
 
         using (var recruiter = factory.CreateAuthenticatedClient([PolicyNames.Recruiter]))
@@ -144,11 +142,7 @@ public class DashboardEndpointsTests(ClippyJobsApiFactory factory)
         Assert.Equal(100000m, budget.GetProperty("dailyLimitUsd").GetDecimal());
         Assert.Equal(1m, budget.GetProperty("runBudgetUsd").GetDecimal());
 
-        var fairness = body.GetProperty("fairness");
-        Assert.Equal(auditId.ToString(), fairness.GetProperty("id").GetString());
-        Assert.Equal("Running", fairness.GetProperty("status").GetString());
-        Assert.False(fairness.GetProperty("hasAlarm").GetBoolean());
-        Assert.Equal("Agent posting", fairness.GetProperty("postingTitle").GetString());
+        Assert.False(body.TryGetProperty("fairness", out _));
 
         Assert.Equal("Ready", body.GetProperty("agent").GetProperty("status").GetString());
 
@@ -253,7 +247,7 @@ public sealed class DashboardEmptyDatabaseTests(ClippyJobsApiFactory factory) : 
         Assert.Equal(0, body.GetProperty("postings").GetProperty("closed").GetInt32());
         Assert.Empty(body.GetProperty("recentRuns").EnumerateArray());
         Assert.Equal(0m, body.GetProperty("budget").GetProperty("spentUsd").GetDecimal());
-        Assert.Equal(JsonValueKind.Null, body.GetProperty("fairness").ValueKind);
+        Assert.False(body.TryGetProperty("fairness", out _));
         Assert.Equal("Ready", body.GetProperty("agent").GetProperty("status").GetString());
     }
 }

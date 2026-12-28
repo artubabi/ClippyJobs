@@ -4,9 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { PartialMatchRouteSnapshot, Route, Router, UrlTree, provideRouter } from '@angular/router';
 import { fakeToken, secondsFromNow } from '../../../testing/fake-token';
 import { TOKEN_STORAGE_KEY } from './auth.service';
-import { recruiterGuard } from './recruiter.guard';
+import { roleGuard } from './role.guard';
 
-describe('recruiterGuard', () => {
+describe('roleGuard', () => {
   beforeEach(() => {
     sessionStorage.clear();
     TestBed.configureTestingModule({
@@ -16,13 +16,13 @@ describe('recruiterGuard', () => {
 
   afterEach(() => sessionStorage.clear());
 
-  function runGuard() {
+  function runGuard(role = 'Recruiter') {
     return TestBed.runInInjectionContext(() =>
-      recruiterGuard({} as Route, [], {} as PartialMatchRouteSnapshot),
+      roleGuard(role)({} as Route, [], {} as PartialMatchRouteSnapshot),
     );
   }
 
-  function signInWith(role: string | undefined) {
+  function signInWith(role: string | string[] | undefined) {
     sessionStorage.setItem(
       TOKEN_STORAGE_KEY,
       fakeToken({ exp: secondsFromNow(3600), ...(role ? { role } : {}) }),
@@ -40,19 +40,41 @@ describe('recruiterGuard', () => {
     expect(runGuard()).toBe(true);
   });
 
-  it('sends an anonymous visitor to the login page', () => {
-    expect(redirectTarget(runGuard())).toBe('/recruiter/login');
+  it('allows a signed-in auditor', () => {
+    signInWith('Auditor');
+
+    expect(runGuard('Auditor')).toBe(true);
   });
 
-  it('sends a signed-in user without the recruiter role to the login page', () => {
+  it('allows a user with both roles in both areas', () => {
+    signInWith(['Recruiter', 'Auditor']);
+
+    expect(runGuard('Recruiter')).toBe(true);
+    expect(runGuard('Auditor')).toBe(true);
+  });
+
+  it.each([
+    ['Auditor', 'Recruiter', '/auditor'],
+    ['Recruiter', 'Auditor', '/recruiter'],
+  ])('sends a signed-in %s from the %s area to %s', (own, area, home) => {
+    signInWith(own);
+
+    expect(redirectTarget(runGuard(area))).toBe(home);
+  });
+
+  it('sends an anonymous visitor to the login page', () => {
+    expect(redirectTarget(runGuard())).toBe('/login');
+  });
+
+  it('sends a signed-in user without an area of their own to the login page', () => {
     signInWith('Agent');
 
-    expect(redirectTarget(runGuard())).toBe('/recruiter/login');
+    expect(redirectTarget(runGuard())).toBe('/login');
   });
 
   it('sends a signed-in user without any role to the login page', () => {
     signInWith(undefined);
 
-    expect(redirectTarget(runGuard())).toBe('/recruiter/login');
+    expect(redirectTarget(runGuard())).toBe('/login');
   });
 });

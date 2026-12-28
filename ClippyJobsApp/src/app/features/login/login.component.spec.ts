@@ -2,11 +2,11 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { TOKEN_STORAGE_KEY } from '../../../core/auth/auth.service';
-import { errorInterceptor } from '../../../core/http/error.interceptor';
-import { NotificationService } from '../../../core/notifications/notification.service';
-import { fakeToken, secondsFromNow } from '../../../../testing/fake-token';
-import { translocoTesting } from '../../../../testing/transloco-testing';
+import { TOKEN_STORAGE_KEY } from '../../core/auth/auth.service';
+import { errorInterceptor } from '../../core/http/error.interceptor';
+import { NotificationService } from '../../core/notifications/notification.service';
+import { fakeToken, secondsFromNow } from '../../../testing/fake-token';
+import { translocoTesting } from '../../../testing/transloco-testing';
 import { LoginComponent } from './login.component';
 
 describe('LoginComponent', () => {
@@ -85,6 +85,29 @@ describe('LoginComponent', () => {
 
     expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).not.toBeNull();
     expect(navigate).toHaveBeenCalledWith('/recruiter');
+  });
+
+  it('opens the auditor area for an auditor', async () => {
+    await submit('eve', 'secret');
+    controller
+      .expectOne('/idp/connect/token')
+      .flush({ access_token: fakeToken({ exp: secondsFromNow(3600), role: 'Auditor' }) });
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith('/auditor');
+  });
+
+  it('refuses an account without a role of this app and drops its token', async () => {
+    await submit('svc', 'secret');
+    controller
+      .expectOne('/idp/connect/token')
+      .flush({ access_token: fakeToken({ exp: secondsFromNow(3600), role: 'Agent' }) });
+    await fixture.whenStable();
+
+    expect(errorText()).toContain('This account has no access to ClippyJobs.');
+    expect(submitButton().disabled).toBe(false);
+    expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('disables the button while signing in', async () => {

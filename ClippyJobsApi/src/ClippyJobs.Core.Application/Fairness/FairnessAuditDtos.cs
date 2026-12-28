@@ -1,4 +1,5 @@
 using ClippyJobs.Core.Domain.Fairness;
+using ClippyJobs.Core.Domain.Jobs;
 
 namespace ClippyJobs.Core.Application.Fairness;
 
@@ -13,6 +14,8 @@ public sealed record FairnessAuditSummaryDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? FinishedAt,
     bool HasAlarm);
+
+public sealed record AuditablePostingDto(Guid Id, string Title, JobStatus Status);
 
 public sealed record FairnessResultDto(
     ProtectedCharacteristic Attribute,

@@ -11,6 +11,7 @@ public enum EndpointAccess
     Anonymous,
     Recruiter,
     Agent,
+    Auditor,
 }
 
 /// <summary>Reads the access rule of every endpoint from its metadata. Anything that is not exactly one allowed rule is a violation.</summary>
@@ -56,8 +57,9 @@ public static partial class EndpointPolicyAudit
         {
             [PolicyNames.Recruiter] => (EndpointAccess.Recruiter, null),
             [PolicyNames.Agent] => (EndpointAccess.Agent, null),
+            [PolicyNames.Auditor] => (EndpointAccess.Auditor, null),
             [] => (null, "has no AllowAnonymous and no policy (it would fall back to any authenticated caller)"),
-            _ => (null, $"has the policies [{string.Join(", ", policies.Select(policy => policy ?? "<default>"))}] instead of exactly Recruiter or Agent"),
+            _ => (null, $"has the policies [{string.Join(", ", policies.Select(policy => policy ?? "<default>"))}] instead of exactly one of Recruiter, Agent and Auditor"),
         };
     }
 

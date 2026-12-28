@@ -8,7 +8,6 @@ import { formatDateTime } from '../../../core/i18n/format-date';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { visibleInterval } from '../../../core/refresh/visible-interval';
 import { SheetComponent } from '../../../shared/sheet/sheet.component';
-import { fairnessAuditUrl, FAIRNESS_URL } from '../fairness/fairness.urls';
 import { JOB_POSTINGS_URL } from '../job-postings/job-postings.urls';
 import { PIPELINE_URL } from '../pipeline/pipeline.urls';
 import { SCREENING_URL, screeningRunUrl } from '../screening/screening.urls';
@@ -37,7 +36,6 @@ export class DashboardComponent {
   protected readonly pipelineUrl = PIPELINE_URL;
   protected readonly screeningUrl = SCREENING_URL;
   protected readonly postingsUrl = JOB_POSTINGS_URL;
-  protected readonly fairnessUrl = FAIRNESS_URL;
 
   protected readonly dashboard = signal<Dashboard | undefined>(undefined);
   protected readonly failed = signal(false);
@@ -76,10 +74,6 @@ export class DashboardComponent {
 
   protected runUrl(runId: string) {
     return screeningRunUrl(runId);
-  }
-
-  protected auditUrl(auditId: string) {
-    return fairnessAuditUrl(auditId);
   }
 
   protected date(isoDate: string | null) {

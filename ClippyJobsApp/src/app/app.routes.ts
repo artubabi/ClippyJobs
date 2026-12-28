@@ -12,5 +12,13 @@ export const routes: Routes = [
     loadChildren: () =>
       import('./features/recruiter/recruiter.routes').then((m) => m.RECRUITER_ROUTES),
   },
+  {
+    path: 'login',
+    loadComponent: () => import('./features/login/login.component').then((m) => m.LoginComponent),
+  },
+  {
+    path: 'auditor',
+    loadChildren: () => import('./features/auditor/auditor.routes').then((m) => m.AUDITOR_ROUTES),
+  },
   { path: '**', component: NotFoundComponent },
 ];

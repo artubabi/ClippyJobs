@@ -1,11 +1,12 @@
 <app-sheet>
   <div class="heading">
-    <h1>{{ 'fairness.list.title' | transloco }}</h1>
+    <div class="title-row">
+      <h1>{{ 'fairness.list.title' | transloco }}</h1>
+      <button type="button" class="button new-audit" (click)="openDialog()">
+        {{ 'fairness.list.new' | transloco }}
+      </button>
+    </div>
     <p class="lead">{{ 'fairness.list.lead' | transloco }}</p>
-    <p class="where">
-      {{ 'fairness.list.whereToStart' | transloco }}
-      <a [routerLink]="postingsUrl">{{ 'fairness.list.postingsLink' | transloco }}</a>
-    </p>
   </div>
 
   <div>
@@ -59,9 +60,6 @@
         <div class="empty" aria-live="polite">
           <p class="empty-title">{{ 'fairness.list.emptyTitle' | transloco }}</p>
           <p>{{ 'fairness.list.emptyText' | transloco }}</p>
-          <a class="button secondary" [routerLink]="postingsUrl">
-            {{ 'fairness.list.toPostings' | transloco }}
-          </a>
         </div>
       }
     } @else if (failed()) {
@@ -76,3 +74,7 @@
     }
   </div>
 </app-sheet>
+
+@if (starting()) {
+  <app-fairness-start-dialog (started)="auditStarted($event)" (cancelled)="closeDialog()" />
+}

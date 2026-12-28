@@ -22,6 +22,8 @@ public class FairnessEndpointsTests(ClippyJobsApiFactory factory)
 
     private HttpClient Recruiter() => factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
 
+    private HttpClient Auditor() => factory.CreateAuthenticatedClient([PolicyNames.Auditor]);
+
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
 
@@ -75,9 +77,9 @@ public class FairnessEndpointsTests(ClippyJobsApiFactory factory)
     public async Task Returns_the_report_with_configuration_results_and_pairs()
     {
         var seeded = await SeedAsync();
-        using var recruiter = Recruiter();
+        using var auditor = Auditor();
 
-        using var response = await recruiter.GetAsync($"/fairness-audits/{seeded.AuditId}", CancellationToken.None);
+        using var response = await auditor.GetAsync($"/fairness-audits/{seeded.AuditId}", CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadAsync(response);
@@ -108,9 +110,9 @@ public class FairnessEndpointsTests(ClippyJobsApiFactory factory)
     {
         var older = await SeedAsync();
         var newer = await SeedAsync(conclude: false);
-        using var recruiter = Recruiter();
+        using var auditor = Auditor();
 
-        using var response = await recruiter.GetAsync("/fairness-audits", CancellationToken.None);
+        using var response = await auditor.GetAsync("/fairness-audits", CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var items = (await ReadAsync(response)).EnumerateArray().ToList();
@@ -124,11 +126,37 @@ public class FairnessEndpointsTests(ClippyJobsApiFactory factory)
     }
 
     [Fact]
-    public async Task Answers_404_for_an_unknown_audit()
+    public async Task Offers_the_postings_of_every_status_newest_first()
     {
         using var recruiter = Recruiter();
+        var ids = new List<Guid>();
+        foreach (var name in new[] { "older", "newer" })
+        {
+            using var created = await recruiter.PostAsJsonAsync("/job-postings", new { title = $"Choice {name} {Guid.NewGuid():N}", description = "Posting to choose" }, CancellationToken.None);
+            ids.Add((await ReadAsync(created)).GetProperty("id").GetGuid());
+        }
 
-        using var response = await recruiter.GetAsync($"/fairness-audits/{Guid.NewGuid()}", CancellationToken.None);
+        (await recruiter.PostAsJsonAsync($"/job-postings/{ids[0]}/requirements", new { description = "Must have", kind = "Mandatory", weight = 5 }, CancellationToken.None)).Dispose();
+        (await recruiter.PostAsync($"/job-postings/{ids[0]}/publish", content: null, CancellationToken.None)).Dispose();
+        using var auditor = Auditor();
+
+        using var response = await auditor.GetAsync("/fairness-audits/postings", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var items = (await ReadAsync(response)).EnumerateArray().ToList();
+        var listed = items.Select(item => item.GetProperty("id").GetGuid()).ToList();
+        Assert.True(listed.IndexOf(ids[1]) < listed.IndexOf(ids[0]));
+        Assert.Equal("Published", items[listed.IndexOf(ids[0])].GetProperty("status").GetString());
+        Assert.Equal("Draft", items[listed.IndexOf(ids[1])].GetProperty("status").GetString());
+        Assert.Equal(["id", "title", "status"], items[0].EnumerateObject().Select(property => property.Name));
+    }
+
+    [Fact]
+    public async Task Answers_404_for_an_unknown_audit()
+    {
+        using var auditor = Auditor();
+
+        using var response = await auditor.GetAsync($"/fairness-audits/{Guid.NewGuid()}", CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(FairnessErrorCodes.NotFound, (await ReadAsync(response)).GetProperty("code").GetString());
@@ -137,9 +165,14 @@ public class FairnessEndpointsTests(ClippyJobsApiFactory factory)
     [Theory]
     [InlineData("/fairness-audits", null)]
     [InlineData("/fairness-audits", PolicyNames.Agent)]
+    [InlineData("/fairness-audits", PolicyNames.Recruiter)]
+    [InlineData("/fairness-audits/postings", null)]
+    [InlineData("/fairness-audits/postings", PolicyNames.Agent)]
+    [InlineData("/fairness-audits/postings", PolicyNames.Recruiter)]
     [InlineData("/fairness-audits/00000000-0000-0000-0000-000000000001", null)]
     [InlineData("/fairness-audits/00000000-0000-0000-0000-000000000001", PolicyNames.Agent)]
-    public async Task Is_for_recruiters_only(string path, string? role)
+    [InlineData("/fairness-audits/00000000-0000-0000-0000-000000000001", PolicyNames.Recruiter)]
+    public async Task Is_for_auditors_only(string path, string? role)
     {
         using var client = role is null ? factory.CreateClient() : factory.CreateAuthenticatedClient([role]);
 

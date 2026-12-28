@@ -1,5 +1,4 @@
 using ClippyJobs.Core.Domain.Applications;
-using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
 
@@ -12,8 +11,6 @@ public sealed record PostingOverview(Guid JobPostingId, string Title, JobStatus 
 public sealed record RunOverview(Guid RunId, Guid JobPostingId, ScreeningRunStatus Status, int AssessedCount, int TotalCount, decimal CostUsd, DateTimeOffset CreatedAt, DateTimeOffset? FinishedAt);
 
 public sealed record PendingProposalOverview(Guid ProposalId, Guid RunId, Guid JobPostingId, int ProposedCount, DateTimeOffset? RunFinishedAt);
-
-public sealed record AuditOverview(Guid AuditId, Guid JobPostingId, FairnessAuditStatus Status, DateTimeOffset CreatedAt, DateTimeOffset? FinishedAt, bool HasAlarm);
 
 /// <summary>Counts and short lists for the recruiter dashboard. Only <c>Recruitment</c> applications and runs are visible, and nothing personal.</summary>
 public interface IDashboardReader
@@ -28,6 +25,4 @@ public interface IDashboardReader
 
     /// <summary>Proposals in <c>PendingReview</c> whose run is final, so the recruiter can decide; the latest first.</summary>
     Task<IReadOnlyList<PendingProposalOverview>> ListPendingProposalsAsync(int count, CancellationToken cancellationToken);
-
-    Task<AuditOverview?> GetLatestAuditAsync(CancellationToken cancellationToken);
 }

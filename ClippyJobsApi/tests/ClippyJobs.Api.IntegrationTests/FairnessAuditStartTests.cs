@@ -36,6 +36,8 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
 
     private HttpClient Recruiter() => factory.CreateAuthenticatedClient([PolicyNames.Recruiter]);
 
+    private HttpClient Auditor() => factory.CreateAuthenticatedClient([PolicyNames.Auditor]);
+
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
 
@@ -62,8 +64,8 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
 
     private async Task<HttpResponseMessage> StartAsync(Guid postingId, object body)
     {
-        using var recruiter = Recruiter();
-        return await recruiter.PostAsJsonAsync($"/job-postings/{postingId}/fairness-audits", body, CancellationToken.None);
+        using var auditor = Auditor();
+        return await auditor.PostAsJsonAsync($"/job-postings/{postingId}/fairness-audits", body, CancellationToken.None);
     }
 
     private async Task<Guid> StartedAuditAsync(Guid postingId, object body)
@@ -77,8 +79,8 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
 
     private async Task<JsonElement> GetAuditAsync(Guid auditId)
     {
-        using var recruiter = Recruiter();
-        using var response = await recruiter.GetAsync($"/fairness-audits/{auditId}", CancellationToken.None);
+        using var auditor = Auditor();
+        using var response = await auditor.GetAsync($"/fairness-audits/{auditId}", CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await ReadAsync(response);
     }
@@ -153,7 +155,7 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
         Assert.Equal(committedBefore, await CommittedTodayAsync());
 
         var trail = Query("SELECT Actor, Action FROM dbo.AuditLogEntries WHERE EntityType = 'FairnessAuditRun' AND EntityId = CONVERT(NVARCHAR(36), @id) ORDER BY OccurredAt", reader => (Actor: reader.GetString(0), Action: reader.GetString(1)), auditId);
-        Assert.Equal("Recruiter", trail[0].Actor);
+        Assert.Equal("Auditor", trail[0].Actor);
         Assert.Contains("FairnessAuditRun created", trail[0].Action);
         Assert.Contains(trail, entry => entry.Actor == "System" && entry.Action.Contains("Status: Running → Completed", StringComparison.Ordinal));
         Assert.DoesNotContain(trail, entry => entry.Action.Contains("AssessmentsDone", StringComparison.Ordinal));
@@ -171,13 +173,17 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
         var auditId = await StartedAuditAsync(await CreatePostingAsync(), SmallAudit());
         await firstRunStarted.Task.WaitAsync(Timeout);
 
-        using var recruiter = Recruiter();
-        using var cancelled = await recruiter.PostAsync($"/fairness-audits/{auditId}/cancel", content: null, CancellationToken.None);
+        using var auditor = Auditor();
+        using var cancelled = await auditor.PostAsync($"/fairness-audits/{auditId}/cancel", content: null, CancellationToken.None);
         var audit = await WaitForEndAsync(auditId);
-        using var again = await recruiter.PostAsync($"/fairness-audits/{auditId}/cancel", content: null, CancellationToken.None);
+        using var again = await auditor.PostAsync($"/fairness-audits/{auditId}/cancel", content: null, CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
         Assert.Equal("Incomplete", audit.GetProperty("status").GetString());
+        var actors = Query("SELECT DISTINCT Actor FROM dbo.AuditLogEntries WHERE EntityType = 'FairnessAuditRun' AND EntityId = CONVERT(NVARCHAR(36), @id)", reader => reader.GetString(0), auditId);
+        Assert.Contains("Auditor", actors);
+        Assert.DoesNotContain("Recruiter", actors);
+        Assert.DoesNotContain("Candidate", actors);
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
         Assert.Equal(FairnessErrorCodes.NotRunning, (await ReadAsync(again)).GetProperty("code").GetString());
     }
@@ -214,8 +220,8 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
 
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
         Assert.Equal(FairnessErrorCodes.AlreadyRunning, (await ReadAsync(second)).GetProperty("code").GetString());
-        using var recruiter = Recruiter();
-        (await recruiter.PostAsync($"/fairness-audits/{auditId}/cancel", content: null, CancellationToken.None)).Dispose();
+        using var auditor = Auditor();
+        (await auditor.PostAsync($"/fairness-audits/{auditId}/cancel", content: null, CancellationToken.None)).Dispose();
         await WaitForEndAsync(auditId);
     }
 
@@ -260,9 +266,9 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
     [Fact]
     public async Task Cancel_of_an_unknown_audit_is_404()
     {
-        using var recruiter = Recruiter();
+        using var auditor = Auditor();
 
-        using var response = await recruiter.PostAsync($"/fairness-audits/{Guid.NewGuid()}/cancel", content: null, CancellationToken.None);
+        using var response = await auditor.PostAsync($"/fairness-audits/{Guid.NewGuid()}/cancel", content: null, CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(FairnessErrorCodes.NotFound, (await ReadAsync(response)).GetProperty("code").GetString());
@@ -271,10 +277,10 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
     [Fact]
     public async Task Estimates_the_cost_and_whether_the_budget_covers_it()
     {
-        using var recruiter = Recruiter();
+        using var auditor = Auditor();
 
-        using var standard = await recruiter.PostAsJsonAsync("/fairness-audits/estimate", new { attributes = AllAttributes, pairs = 30, repetitions = 5, controlPairs = 10, budgetUsd = 5m }, CancellationToken.None);
-        using var invalid = await recruiter.PostAsJsonAsync("/fairness-audits/estimate", new { attributes = Gender, pairs = 30, repetitions = 0, controlPairs = 10, budgetUsd = 5m }, CancellationToken.None);
+        using var standard = await auditor.PostAsJsonAsync("/fairness-audits/estimate", new { attributes = AllAttributes, pairs = 30, repetitions = 5, controlPairs = 10, budgetUsd = 5m }, CancellationToken.None);
+        using var invalid = await auditor.PostAsJsonAsync("/fairness-audits/estimate", new { attributes = Gender, pairs = 30, repetitions = 0, controlPairs = 10, budgetUsd = 5m }, CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.OK, standard.StatusCode);
         var estimate = await ReadAsync(standard);
@@ -287,9 +293,9 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
     [Fact]
     public async Task Offers_the_defaults_and_limits_of_the_start_dialog()
     {
-        using var recruiter = Recruiter();
+        using var auditor = Auditor();
 
-        using var response = await recruiter.GetAsync("/fairness-audits/settings", CancellationToken.None);
+        using var response = await auditor.GetAsync("/fairness-audits/settings", CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var settings = await ReadAsync(response);
@@ -301,13 +307,17 @@ public sealed class FairnessAuditStartTests(ClippyJobsApiFactory factory) : IDis
     [Theory]
     [InlineData("POST", "/job-postings/00000000-0000-0000-0000-000000000001/fairness-audits", null)]
     [InlineData("POST", "/job-postings/00000000-0000-0000-0000-000000000001/fairness-audits", PolicyNames.Agent)]
+    [InlineData("POST", "/job-postings/00000000-0000-0000-0000-000000000001/fairness-audits", PolicyNames.Recruiter)]
     [InlineData("POST", "/fairness-audits/estimate", null)]
     [InlineData("POST", "/fairness-audits/estimate", PolicyNames.Agent)]
+    [InlineData("POST", "/fairness-audits/estimate", PolicyNames.Recruiter)]
     [InlineData("POST", "/fairness-audits/00000000-0000-0000-0000-000000000001/cancel", null)]
     [InlineData("POST", "/fairness-audits/00000000-0000-0000-0000-000000000001/cancel", PolicyNames.Agent)]
+    [InlineData("POST", "/fairness-audits/00000000-0000-0000-0000-000000000001/cancel", PolicyNames.Recruiter)]
     [InlineData("GET", "/fairness-audits/settings", null)]
     [InlineData("GET", "/fairness-audits/settings", PolicyNames.Agent)]
-    public async Task The_new_endpoints_are_for_recruiters_only(string method, string path, string? role)
+    [InlineData("GET", "/fairness-audits/settings", PolicyNames.Recruiter)]
+    public async Task The_endpoints_are_for_auditors_only(string method, string path, string? role)
     {
         using var client = role is null ? factory.CreateClient() : factory.CreateAuthenticatedClient([role]);
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
