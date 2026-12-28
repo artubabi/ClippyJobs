@@ -1,4 +1,3 @@
-using ClippyJobs.McpServer.Domain.Fairness;
 using ClippyJobs.McpServer.Domain.Pipeline;
 using ClippyJobs.McpServer.Infrastructure.Tools.Fluent;
 using ClippyJobs.McpServer.Application;
@@ -61,20 +60,6 @@ public static class ToolCatalog
         ToolBuilder.Named("get_agent_status")
             .Describes("Whether the screening agent can work: Ready, NotConfigured (the model key or the service key is missing, so runs are refused) or Unreachable (the agent container does not answer).")
             .Calls<ScreeningReadService>((screening, _, ct) => screening.GetAgentStatusAsync(ct)),
-
-        ToolBuilder.Named("list_fairness_audits")
-            .Describes("Lists the fairness audits, newest first: id, posting, status (Running, Completed, Incomplete, Failed), audited attributes, pairs per attribute, repetitions, dates and whether the alarm was raised.")
-            .Calls<FairnessReadService>((fairness, _, ct) => fairness.ListAuditsAsync(ct)),
-
-        ToolBuilder.Named("get_fairness_audit")
-            .Describes("Reads one fairness audit: configuration, progress, budget and cost, alarm thresholds, the statistical result per attribute (rates, medians, effects, raw and adjusted p-values, A/A noise, alarm, insufficient power) and the number of counterfactual pairs. The pairs themselves come in pages: set pairsCount (at most 50) and pairsFrom.")
-            .Takes(
-            [
-                ToolArgument.Id("id", "Id of the fairness audit (a GUID from list_fairness_audits)."),
-                ToolArgument.Number("pairsFrom", "Position of the first pair to return, from 0, in creation order.", 0, 0, 100_000),
-                ToolArgument.Number("pairsCount", "How many pairs to return, 0 to 50. Default 0: results only.", 0, 0, PairPage.MaxCount),
-            ])
-            .Calls<FairnessReadService>((fairness, arguments, ct) => fairness.GetAuditAsync(arguments.Id("id"), PairPage.Of(arguments.Number("pairsFrom"), arguments.Number("pairsCount")), ct)),
 
         ToolBuilder.Named("search_docs")
             .Describes("Searches the ClippyJobs documentation (README, demo walkthrough and the arc42 architecture documentation) for sections that contain the words of the query, case-insensitively. Returns the best sections with path, heading, anchor and a short snippet; read one with read_doc.")

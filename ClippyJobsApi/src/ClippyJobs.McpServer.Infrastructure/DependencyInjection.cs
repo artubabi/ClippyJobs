@@ -56,7 +56,6 @@ public static class DependencyInjection
         services.AddTransient<PostingReadService>();
         services.AddTransient<PipelineReadService>();
         services.AddTransient<ScreeningReadService>();
-        services.AddTransient<FairnessReadService>();
         services.AddTransient<DocumentationReadService>();
 
         services.AddHttpClient<IRecruiterApi, ClippyJobsApiClient>((provider, client) =>

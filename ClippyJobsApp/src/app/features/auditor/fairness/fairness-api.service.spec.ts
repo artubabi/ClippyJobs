@@ -44,6 +44,12 @@ describe('FairnessApiService', () => {
     expect(controller.expectOne('/api/fairness-audits/settings').request.method).toBe('GET');
   });
 
+  it('reads the postings an audit can be started for', () => {
+    service.postings().subscribe();
+
+    expect(controller.expectOne('/api/fairness-audits/postings').request.method).toBe('GET');
+  });
+
   it('estimates an audit with the options of the dialog', () => {
     service.estimate(request).subscribe();
 

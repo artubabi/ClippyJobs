@@ -68,7 +68,7 @@ Set-IfEmpty 'API_IDP_CLIENT_SECRET' { Get-Random-Hex 32 }
 Set-IfEmpty 'MCP_IDP_CLIENT_SECRET' { Get-Random-Hex 32 }
 
 Write-Host ''
-Write-Host 'Demo sign-in: recruiter / recruiter'
+Write-Host 'Demo sign-ins: recruiter / recruiter, auditor / auditor'
 if ((Get-EnvValue 'ANTHROPIC_API_KEY') -eq '') {
     Write-Host 'ANTHROPIC_API_KEY is empty: the system starts, but screening runs and the fairness audit are refused.'
 }

@@ -48,8 +48,6 @@ export const PAGE_ROUTES = [
   `/recruiter/pipeline(\\?posting=${GUID}(&application=${GUID})?)?`,
   `/recruiter/screening(\\?posting=${GUID})?`,
   `/recruiter/screening/runs/${GUID}`,
-  '/recruiter/fairness-audits',
-  `/recruiter/fairness-audits/${GUID}`,
 ].map((pattern) => new RegExp(`^${pattern}$`));
 
 export function isAllowedPage(target: string) {
@@ -62,6 +60,5 @@ export const EXAMPLE_AREAS = [
   { area: 'overview', questions: ['waiting', 'attention'] },
   { area: 'application', questions: ['score', 'history'] },
   { area: 'runs', questions: ['lastRun', 'budget'] },
-  { area: 'fairness', questions: ['latestAudit', 'testPower'] },
   { area: 'troubleshooting', questions: ['startDisabled', 'tooMany'] },
 ] as const;

@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { API_BASE_URL } from '../../../core/http/backend-urls';
 import { NOTIFY_ON_ERROR } from '../../../core/http/notify-on-error';
 import {
+  AuditablePosting,
   FairnessAudit,
   FairnessAuditEstimate,
   FairnessAuditRequest,
@@ -25,6 +26,12 @@ export class FairnessApiService {
 
   get(auditId: string) {
     return this.http.get<FairnessAudit>(`${API_BASE_URL}/fairness-audits/${auditId}`, {
+      context: INLINE_ERRORS,
+    });
+  }
+
+  postings() {
+    return this.http.get<AuditablePosting[]>(`${API_BASE_URL}/fairness-audits/postings`, {
       context: INLINE_ERRORS,
     });
   }

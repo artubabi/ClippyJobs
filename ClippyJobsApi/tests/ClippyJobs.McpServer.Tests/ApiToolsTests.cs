@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using ClippyJobs.McpServer.Domain.Fairness;
 using ClippyJobs.McpServer.Domain.Pipeline;
 using ClippyJobs.McpServer.Domain.Tools;
 
@@ -26,8 +25,6 @@ public class ApiToolsTests
         new("get_screening_run", $"/screening-runs/{Id}", api => api.Screening.GetRunAsync(Id, null, CancellationToken.None)),
         new("get_budget_status", "/dashboard", api => api.Screening.GetBudgetStatusAsync(CancellationToken.None)),
         new("get_agent_status", "/agent-status", api => api.Screening.GetAgentStatusAsync(CancellationToken.None)),
-        new("list_fairness_audits", "/fairness-audits", api => api.Fairness.ListAuditsAsync(CancellationToken.None)),
-        new("get_fairness_audit", $"/fairness-audits/{Id}", api => api.Fairness.GetAuditAsync(Id, PairPage.Of(0, 0), CancellationToken.None)),
     ];
 
     [Theory]

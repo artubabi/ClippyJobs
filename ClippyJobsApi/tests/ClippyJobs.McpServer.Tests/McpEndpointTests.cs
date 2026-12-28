@@ -35,7 +35,8 @@ public class McpEndpointTests(McpServerFactory factory) : IClassFixture<McpServe
         var result = await client.CallToolAsync("get_agent_status", new Dictionary<string, object?>(), cancellationToken: CancellationToken.None);
 
         Assert.Equal("clippyjobs-mcp", client.ServerInfo?.Name);
-        Assert.Equal(14, tools.Count);
+        Assert.Equal(12, tools.Count);
+        Assert.DoesNotContain(tools, tool => tool.Name.Contains("fairness", StringComparison.Ordinal));
         Assert.Equal("Ready", ToolHarness.Data(result).GetProperty("status").GetString());
         Assert.Contains(factory.Api.Requests, request => request.PathAndQuery == "/agent-status" && request.Authorization == $"Bearer {factory.Idp.IssuedFor(Token)}");
     }
@@ -137,12 +138,12 @@ public class McpEndpointTests(McpServerFactory factory) : IClassFixture<McpServe
     [Fact]
     public async Task Tool_calls_are_logged_with_the_tool_the_status_and_the_correlation_id()
     {
-        factory.Api.Json("/fairness-audits", "[]");
+        factory.Api.Json("/screening-runs", "[]");
         await using var client = await factory.ConnectAsync(Token);
 
-        await client.CallToolAsync("list_fairness_audits", new Dictionary<string, object?>(), cancellationToken: CancellationToken.None);
+        await client.CallToolAsync("list_screening_runs", new Dictionary<string, object?>(), cancellationToken: CancellationToken.None);
 
-        var entry = factory.LogSink.Events.Last(logEvent => logEvent.Properties.TryGetValue("Tool", out var tool) && tool.ToString() == "\"list_fairness_audits\"");
+        var entry = factory.LogSink.Events.Last(logEvent => logEvent.Properties.TryGetValue("Tool", out var tool) && tool.ToString() == "\"list_screening_runs\"");
         Assert.Equal("\"ok\"", entry.Properties["Status"].ToString());
         Assert.True(entry.Properties.ContainsKey("CorrelationId"));
     }

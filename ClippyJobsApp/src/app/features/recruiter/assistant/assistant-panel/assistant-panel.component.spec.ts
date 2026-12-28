@@ -133,7 +133,7 @@ describe('AssistantPanelComponent', () => {
     const groups = Array.from(element.querySelectorAll('.example-group h3')).map((h) =>
       h.textContent?.trim(),
     );
-    expect(groups).toHaveLength(6);
+    expect(groups).toHaveLength(5);
     expect(element.querySelector('details')?.open).toBe(true);
     element.querySelector<HTMLButtonElement>('.example')!.click();
 

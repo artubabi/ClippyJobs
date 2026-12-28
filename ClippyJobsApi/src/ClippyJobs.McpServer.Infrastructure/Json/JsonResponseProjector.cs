@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using ClippyJobs.McpServer.Domain.Api;
-using ClippyJobs.McpServer.Domain.Fairness;
 using ClippyJobs.McpServer.Domain.Tools;
 
 namespace ClippyJobs.McpServer.Infrastructure.Json;
@@ -41,22 +40,6 @@ public sealed class JsonResponseProjector : IResponseProjector
     }
 
     public RawJson Budget(RawJson dashboard) => Write(Parse(dashboard)?["budget"]?.DeepClone());
-
-    public RawJson PagePairs(RawJson audit, PairPage page)
-    {
-        if (Parse(audit) is not JsonObject obj)
-        {
-            return audit;
-        }
-
-        var pairs = obj["pairs"] as JsonArray ?? [];
-        var selected = pairs.Skip(page.From).Take(page.Count).Select(pair => pair?.DeepClone()).ToList();
-        obj.Remove("pairs");
-        obj["pairCount"] = pairs.Count;
-        obj["pairsFrom"] = page.From;
-        obj["pairs"] = new JsonArray([.. selected]);
-        return Write(obj);
-    }
 
     private static JsonNode? Parse(RawJson json) => JsonNode.Parse(json.Text);
 

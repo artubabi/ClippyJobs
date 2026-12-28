@@ -114,6 +114,7 @@ public class JobApplicationPipelineTests
 
         [Theory]
         [InlineData(Actor.Agent)]
+        [InlineData(Actor.Auditor)]
         [InlineData(Actor.Candidate)]
         [InlineData(Actor.System)]
         public void Only_the_recruiter_may_shortlist(Actor actor)
@@ -183,6 +184,7 @@ public class JobApplicationPipelineTests
 
         [Theory]
         [InlineData(Actor.Agent)]
+        [InlineData(Actor.Auditor)]
         [InlineData(Actor.Candidate)]
         [InlineData(Actor.System)]
         public void Only_the_recruiter_may_move(Actor actor)
@@ -266,6 +268,7 @@ public class JobApplicationPipelineTests
 
         [Theory]
         [InlineData(Actor.Agent)]
+        [InlineData(Actor.Auditor)]
         [InlineData(Actor.Candidate)]
         [InlineData(Actor.System)]
         public void Only_the_recruiter_may_reject(Actor actor)
@@ -322,6 +325,7 @@ public class JobApplicationPipelineTests
 
         [Theory]
         [InlineData(Actor.Agent)]
+        [InlineData(Actor.Auditor)]
         [InlineData(Actor.Candidate)]
         [InlineData(Actor.System)]
         public void Only_the_recruiter_may_step_back(Actor actor)

@@ -2,7 +2,7 @@
 
 [← Back to contents](README.md)
 
-## 6.1 Recruiter Sign-in
+## 6.1 User Sign-in
 
 ```mermaid
 sequenceDiagram
@@ -25,7 +25,7 @@ sequenceDiagram
     Api-->>App: 200 list of postings
 ```
 
-The agent obtains its token the same way, with `grant_type=client_credentials` and its client credentials. The token carries the roles configured for that client. Token lifetimes are listed in [8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation).
+An auditor signs in the same way: the role in the token opens the auditor area, and the API applies the `Auditor` policy ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)). The agent obtains its token the same way, with `grant_type=client_credentials` and its client credentials. The token carries the roles configured for that client. Token lifetimes are listed in [8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation).
 
 ## 6.2 CV Seeding and Candidate Application (including a CV with a hidden instruction)
 
@@ -154,7 +154,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    actor R as Recruiter
+    actor A as Auditor
     participant App as ClippyJobsApp
     participant API as ClippyJobs.Api
     participant BG as FairnessAuditHostedService
@@ -163,13 +163,14 @@ sequenceDiagram
     participant DB as MS SQL
     participant Ag as clippyjobs-agent
 
-    R->>App: postings list → "Fairness audit" (preset, attributes, budget)
+    A->>App: list of audits → "New audit" (posting, preset, attributes, budget)
+    App->>API: GET /api/fairness-audits/settings, /postings
     App->>API: POST /api/fairness-audits/estimate (debounced)
     API-->>App: planned runs, estimated cost, budget covers?
-    R->>App: confirm the cost, Start
+    A->>App: confirm the cost, Start
     App->>API: POST /api/job-postings/{id}/fairness-audits
     API->>Core: FairnessAuditService.Start (validate, one at a time, agent ready)
-    Core->>DB: FairnessAuditRun (Running), actor Recruiter
+    Core->>DB: FairnessAuditRun (Running), actor Auditor
     API-->>App: 202 { id } → report page
     Core->>BG: hand over the audit id (in-memory queue)
     loop for each protected attribute and base CV
@@ -265,7 +266,7 @@ sequenceDiagram
     Api->>I: POST /connect/token (token exchange, client clippyjobs-api): no token → 502
     I-->>Api: token aud clippyjobs-mcp, mcp:read, act = clippyjobs-api
     Api->>Ag: POST /assistant (X-Service-Key, X-Recruiter-Token, X-Correlation-Id)
-    Ag->>CLI: options: allowed = 14 read-only MCP tools, MCP token and MCP key only in the CLI environment
+    Ag->>CLI: options: allowed = 12 read-only MCP tools, MCP token and MCP key only in the CLI environment
     CLI->>M: initialize, tools/list (X-Service-Key, Authorization: Bearer token)
     alt MCP server not connected
         Ag-->>Api: 502 assistant.tools_unavailable

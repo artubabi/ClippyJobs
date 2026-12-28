@@ -228,6 +228,7 @@ public class PipelineServiceTests
 
     [Theory]
     [InlineData(Actor.Agent)]
+    [InlineData(Actor.Auditor)]
     [InlineData(Actor.Candidate)]
     [InlineData(Actor.System)]
     public async Task Rejecting_as_anyone_but_the_recruiter_fails_and_saves_nothing(Actor actor)

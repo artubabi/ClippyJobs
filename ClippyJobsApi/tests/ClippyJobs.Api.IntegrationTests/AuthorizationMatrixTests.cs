@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ClippyJobs.Api.IntegrationTests;
 
 /// <summary>
-/// Task 17 (QS-2, QS-8): every mapped endpoint has exactly one access rule and answers anonymous, recruiter and agent callers accordingly.
+/// Task 17 (QS-2, QS-8): every mapped endpoint has exactly one access rule and answers anonymous, recruiter, agent and auditor callers accordingly.
 /// A new endpoint without a policy fails here.
 /// </summary>
 [Collection(ApiHostDefinition.Name)]
@@ -35,14 +35,15 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
         Assert.Contains(findings, finding => finding.Pattern == "/dashboard" && finding.Access == EndpointAccess.Recruiter);
         Assert.Contains(findings, finding => finding.Pattern == "/agent-status" && finding.Access == EndpointAccess.Recruiter);
         Assert.Contains(findings, finding => finding.Pattern == "/assistant/chat" && finding.Access == EndpointAccess.Recruiter);
-        Assert.Contains(findings, finding => finding.Pattern == "/job-postings/{id:guid}/fairness-audits" && finding.Access == EndpointAccess.Recruiter);
-        Assert.Contains(findings, finding => finding.Pattern == "/fairness-audits/{id:guid}/cancel" && finding.Access == EndpointAccess.Recruiter);
+        Assert.Contains(findings, finding => finding.Pattern == "/job-postings/{id:guid}/fairness-audits" && finding.Access == EndpointAccess.Auditor);
+        Assert.Contains(findings, finding => finding.Pattern == "/fairness-audits/{id:guid}/cancel" && finding.Access == EndpointAccess.Auditor);
+        Assert.All(findings.Where(finding => finding.Pattern.Contains("fairness", StringComparison.Ordinal)), finding => Assert.Equal(EndpointAccess.Auditor, finding.Access));
         Assert.Contains(findings, finding => finding.Pattern == "/public/cvs" && finding.Access == EndpointAccess.Anonymous);
         Assert.Contains(findings, finding => finding.Pattern == "/health" && finding.Access == EndpointAccess.Anonymous);
     }
 
     [Fact]
-    public async Task Every_endpoint_answers_anonymous_recruiter_and_agent_callers_as_its_policy_demands()
+    public async Task Every_endpoint_answers_every_caller_as_its_policy_demands()
     {
         var findings = AuditMappedEndpoints();
         Assert.True(findings.Count > 30, "the audit found suspiciously few endpoints");
@@ -69,15 +70,17 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
         Assert.Empty(failures);
     }
 
-    [Fact]
-    public async Task A_delegated_token_may_only_read_on_every_recruiter_endpoint()
+    [Theory]
+    [InlineData(EndpointAccess.Recruiter, PolicyNames.Recruiter, 20)]
+    [InlineData(EndpointAccess.Auditor, PolicyNames.Auditor, 5)]
+    public async Task A_delegated_token_may_only_read_on_every_endpoint_of_its_role(EndpointAccess access, string role, int atLeast)
     {
-        var recruiterEndpoints = AuditMappedEndpoints().Where(finding => finding.Access == EndpointAccess.Recruiter).ToList();
-        Assert.True(recruiterEndpoints.Count > 20, "the audit found suspiciously few recruiter endpoints");
-        var delegated = TestTokens.Create([PolicyNames.Recruiter], actor: "clippyjobs-api");
+        var endpoints = AuditMappedEndpoints().Where(finding => finding.Access == access).ToList();
+        Assert.True(endpoints.Count > atLeast, "the audit found suspiciously few endpoints");
+        var delegated = TestTokens.Create([role], actor: "clippyjobs-api");
         var failures = new List<string>();
 
-        foreach (var finding in recruiterEndpoints)
+        foreach (var finding in endpoints)
         {
             var isRead = finding.Method is "GET" or "HEAD" or "(any)";
             var status = await CallAsync(finding, delegated);
@@ -98,8 +101,8 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
     [InlineData("/secret", false, 0, "no AllowAnonymous and no policy")]
     [InlineData("/secret", true, 0, "not /, /health or under /public/")]
     [InlineData("/public/x", true, 1, "AllowAnonymous and an authorization requirement")]
-    [InlineData("/secret", false, 2, "instead of exactly Recruiter or Agent")]
-    [InlineData("/secret", false, 3, "instead of exactly Recruiter or Agent")]
+    [InlineData("/secret", false, 2, "instead of exactly one of Recruiter, Agent and Auditor")]
+    [InlineData("/secret", false, 3, "instead of exactly one of Recruiter, Agent and Auditor")]
     public void The_audit_rejects_endpoints_with_a_missing_or_wrong_rule(string pattern, bool anonymous, int policyCase, string expected)
     {
         var builder = new RouteEndpointBuilder(_ => Task.CompletedTask, RoutePatternFactory.Parse(pattern), 0);
@@ -129,7 +132,7 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
     }
 
     [Fact]
-    public void The_audit_accepts_the_three_allowed_rules()
+    public void The_audit_accepts_the_four_allowed_rules()
     {
         Endpoint Build(string pattern, IReadOnlyList<object> metadata)
         {
@@ -147,10 +150,11 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
             Build("/health", [new AllowAnonymousAttribute()]),
             Build("/x", [new AuthorizeAttribute(PolicyNames.Recruiter)]),
             Build("/y", [new AuthorizeAttribute(PolicyNames.Agent)]),
+            Build("/z", [new AuthorizeAttribute(PolicyNames.Auditor)]),
         ]);
 
         Assert.All(findings, finding => Assert.Null(finding.Violation));
-        Assert.Equal([EndpointAccess.Anonymous, EndpointAccess.Recruiter, EndpointAccess.Agent], findings.Select(finding => finding.Access!.Value));
+        Assert.Equal([EndpointAccess.Anonymous, EndpointAccess.Recruiter, EndpointAccess.Agent, EndpointAccess.Auditor], findings.Select(finding => finding.Access!.Value));
     }
 
     private enum Expect
@@ -165,6 +169,7 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
         yield return ("anonymous", null);
         yield return (PolicyNames.Recruiter, TestTokens.Create([PolicyNames.Recruiter]));
         yield return (PolicyNames.Agent, TestTokens.Create([PolicyNames.Agent]));
+        yield return (PolicyNames.Auditor, TestTokens.Create([PolicyNames.Auditor]));
     }
 
     private static Expect Expectation(EndpointAccess access, string caller) => (access, caller) switch
@@ -173,6 +178,7 @@ public class AuthorizationMatrixTests(ClippyJobsApiFactory factory)
         (_, "anonymous") => Expect.Unauthenticated,
         (EndpointAccess.Recruiter, PolicyNames.Recruiter) => Expect.Allowed,
         (EndpointAccess.Agent, PolicyNames.Agent) => Expect.Allowed,
+        (EndpointAccess.Auditor, PolicyNames.Auditor) => Expect.Allowed,
         _ => Expect.Forbidden,
     };
 

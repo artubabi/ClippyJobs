@@ -31,8 +31,6 @@ READ_ONLY_TOOLS = [
     "mcp__clippyjobs_mcp__list_screening_runs",
     "mcp__clippyjobs_mcp__get_screening_run",
     "mcp__clippyjobs_mcp__get_budget_status",
-    "mcp__clippyjobs_mcp__list_fairness_audits",
-    "mcp__clippyjobs_mcp__get_fairness_audit",
     "mcp__clippyjobs_mcp__get_agent_status",
     "mcp__clippyjobs_mcp__search_docs",
     "mcp__clippyjobs_mcp__read_doc",

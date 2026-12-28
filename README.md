@@ -46,6 +46,7 @@ Everything except the agent works without a key: careers portal, sign-in, postin
 |------|-----|
 | Careers portal | <http://localhost:8080/careers> |
 | Recruiter panel | <http://localhost:8080/recruiter> ([sign in](#sign-in)) |
+| Auditor area | <http://localhost:8080/auditor> ([sign in](#sign-in)) |
 | API health | <http://localhost:8080/api/health> (directly: <http://localhost:5001/health>) |
 | Identity provider discovery | <http://localhost:8080/idp/.well-known/openid-configuration> (directly: <http://localhost:5002/.well-known/openid-configuration>) |
 
@@ -53,11 +54,12 @@ Ports and the role of each container: [arc42 7.1](docs/arc42/07-deployment-view.
 
 ## Sign in
 
-The recruiter panel asks for a login at <http://localhost:8080/recruiter/login>. The database migrator creates these demo users:
+Recruiters and auditors sign in at <http://localhost:8080/login>, and the role decides which area opens. The database migrator creates these demo users:
 
 | Login | Password | Role | Can do |
 |---|---|---|---|
 | `recruiter` | `recruiter` | `Recruiter` | Everything in the recruiter panel |
+| `auditor` | `auditor` | `Auditor` | Start, follow, cancel and read fairness audits, nothing else |
 
 The password is the same as the login because this is a demonstration version ([ADR-020](docs/arc42/adr/ADR-020-demo-users-in-microsoft-identity.md)). Never put real data into it.
 
@@ -80,7 +82,7 @@ The `mcp` container (`clippyjobs-mcp`) offers the live data of the recruiter pan
 
 ## AI assistant
 
-The "Assistant" button in the header of the recruiter panel opens a side panel where you ask questions such as "How many applications wait for screening?", "Why is Start disabled?" or "What did the latest fairness audit find?" in English or Polish. The assistant reads only through the MCP server on your behalf, with a short-lived token that can only read, so it sees exactly what you see, and it cannot change anything: it refuses to decide whom to reject or hire, to rank by protected attributes, to show CV text or secrets, and anything outside ClippyJobs. Answers link the pages of the panel and cite the documentation. The conversation is kept only in the browser tab and is gone after signing out. It needs `ANTHROPIC_API_KEY`, `AGENT_SERVICE_API_KEY` and `MCP_SERVICE_API_KEY` (all three filled by `scripts/init-env.sh` except the model key), and every question costs real money within its limits and a rate limit per recruiter ([arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Design: [ADR-018](docs/arc42/adr/ADR-018-ai-assistant-read-only-advisor.md), [arc42 5.3](docs/arc42/05-building-block-view.md#assistant-mode), [5.5](docs/arc42/05-building-block-view.md#assistant-ui) and [8.4.8](docs/arc42/08-crosscutting-concepts.md#848-ai-assistant).
+The "Assistant" button in the header of the recruiter panel opens a side panel where you ask questions such as "How many applications wait for screening?" or "Why is Start disabled?" in English or Polish. The assistant reads only through the MCP server on your behalf, with a short-lived token that can only read, so it sees exactly what you see, and it cannot change anything: it refuses to decide whom to reject or hire, to rank by protected attributes, to show CV text or secrets, and anything outside ClippyJobs. Answers link the pages of the panel and cite the documentation. The conversation is kept only in the browser tab and is gone after signing out. It needs `ANTHROPIC_API_KEY`, `AGENT_SERVICE_API_KEY` and `MCP_SERVICE_API_KEY` (all three filled by `scripts/init-env.sh` except the model key), and every question costs real money within its limits and a rate limit per recruiter ([arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). Design: [ADR-018](docs/arc42/adr/ADR-018-ai-assistant-read-only-advisor.md), [arc42 5.3](docs/arc42/05-building-block-view.md#assistant-mode), [5.5](docs/arc42/05-building-block-view.md#assistant-ui) and [8.4.8](docs/arc42/08-crosscutting-concepts.md#848-ai-assistant).
 
 ## Demo
 
@@ -88,7 +90,7 @@ The "Assistant" button in the header of the recruiter panel opens a side panel w
 
 ## Fairness audit
 
-In the recruiter panel, choose "Fairness audit" on a posting in "Job postings". The dialog shows the planned assessments and the estimated cost, and the audit starts only after you have set its budget and confirmed the cost. It needs the agent with a key and costs real money (budget rule, defaults and the size of the presets: [arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). The report page shows the progress, offers Cancel and shows the result when the audit has ended. The preset "Quick" is for trying the feature: it has too few pairs for a verdict ([arc42 8.8](docs/arc42/08-crosscutting-concepts.md#88-fairness-audit-concept)). How the dialog and the audit work: [arc42 5.5](docs/arc42/05-building-block-view.md#55-level-2--clippyjobsapp) and [5.6](docs/arc42/05-building-block-view.md#56-level-2--fairness-audit-execution).
+Sign in as the auditor ([demo users](#sign-in)), choose "New audit" and a job posting. The dialog shows the planned assessments and the estimated cost, and the audit starts only after you have set its budget and confirmed the cost. It needs the agent with a key and costs real money (budget rule, defaults and the size of the presets: [arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)). The report page shows the progress, offers Cancel and shows the result when the audit has ended. The preset "Quick" is for trying the feature: it has too few pairs for a verdict ([arc42 8.8](docs/arc42/08-crosscutting-concepts.md#88-fairness-audit-concept)). The recruiter does not see audits ([ADR-021](docs/arc42/adr/ADR-021-separate-auditor-role.md)). How the dialog and the audit work: [arc42 5.5](docs/arc42/05-building-block-view.md#55-level-2--clippyjobsapp) and [5.6](docs/arc42/05-building-block-view.md#56-level-2--fairness-audit-execution).
 
 ## Running the tests
 

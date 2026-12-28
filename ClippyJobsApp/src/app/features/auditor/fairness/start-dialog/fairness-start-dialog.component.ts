@@ -4,7 +4,6 @@ import {
   afterNextRender,
   computed,
   inject,
-  input,
   output,
   signal,
   viewChild,
@@ -12,7 +11,18 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { EMPTY, catchError, debounceTime, filter, map, of, startWith, switchMap, tap } from 'rxjs';
+import {
+  EMPTY,
+  catchError,
+  debounceTime,
+  filter,
+  forkJoin,
+  map,
+  of,
+  startWith,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { FocusTrapDirective } from '../../../../core/a11y/focus-trap.directive';
 import { ApiError } from '../../../../core/http/api-error';
 import { FairnessApiService } from '../fairness-api.service';
@@ -20,6 +30,7 @@ import {
   AUDIT_PRESETS,
   AUDIT_PRESET_NAMES,
   AuditPresetName,
+  AuditablePosting,
   FairnessAuditEstimate,
   FairnessAuditRequest,
   FairnessAuditSettings,
@@ -50,9 +61,6 @@ export class FairnessStartDialogComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
-  readonly postingId = input.required<string>();
-  readonly postingTitle = input.required<string>();
-
   readonly started = output<string>();
   readonly cancelled = output();
 
@@ -73,10 +81,13 @@ export class FairnessStartDialogComponent {
     seed: new FormControl<number | null>(null),
     budgetUsd: new FormControl<number | null>(null),
   });
+  // Outside the form: the posting does not change the cost, so choosing it needs no new estimate.
+  protected readonly posting = new FormControl('', { nonNullable: true });
   protected readonly confirmation = new FormControl(false, { nonNullable: true });
 
   protected readonly settings = signal<FairnessAuditSettings | undefined>(undefined);
-  protected readonly settingsFailed = signal(false);
+  protected readonly postings = signal<AuditablePosting[]>([]);
+  protected readonly loadFailed = signal(false);
   protected readonly estimate = signal<FairnessAuditEstimate | undefined>(undefined);
   protected readonly estimating = signal(false);
   protected readonly estimateFailed = signal(false);
@@ -91,6 +102,9 @@ export class FairnessStartDialogComponent {
     ),
     { requireSync: true },
   );
+  private readonly postingId = toSignal(this.posting.valueChanges, {
+    initialValue: this.posting.value,
+  });
   private readonly confirmed = toSignal(this.confirmation.valueChanges, {
     initialValue: this.confirmation.value,
   });
@@ -108,6 +122,7 @@ export class FairnessStartDialogComponent {
 
   protected readonly canStart = computed(
     () =>
+      this.postingId() !== '' &&
       this.confirmed() &&
       !this.busy() &&
       !this.estimating() &&
@@ -117,13 +132,17 @@ export class FairnessStartDialogComponent {
 
   constructor() {
     afterNextRender(() => this.heading().nativeElement.focus());
-    this.loadSettings();
+    this.load();
+
+    this.posting.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.startErrorKey.set(undefined));
 
     this.form.valueChanges
       .pipe(
         filter(() => this.settings() !== undefined),
         tap(() => {
-          // Any change can change the cost, so the recruiter confirms it again.
+          // Any change can change the cost, so the auditor confirms it again.
           this.confirmation.setValue(false);
           this.estimating.set(true);
           this.startErrorKey.set(undefined);
@@ -135,20 +154,22 @@ export class FairnessStartDialogComponent {
       .subscribe();
   }
 
-  protected loadSettings() {
-    this.settingsFailed.set(false);
-    this.api
-      .settings()
+  protected load() {
+    this.loadFailed.set(false);
+    forkJoin({ settings: this.api.settings(), postings: this.api.postings() })
       .pipe(
         catchError(() => {
-          this.settingsFailed.set(true);
+          this.loadFailed.set(true);
           return EMPTY;
         }),
       )
-      .subscribe((settings) => {
+      .subscribe(({ settings, postings }) => {
+        this.postings.set(postings);
         this.settings.set(settings);
-        // Setting the budget triggers the first estimate.
-        this.form.controls.budgetUsd.setValue(settings.defaultBudgetUsd);
+        if (postings.length > 0) {
+          // Setting the budget triggers the first estimate.
+          this.form.controls.budgetUsd.setValue(settings.defaultBudgetUsd);
+        }
       });
   }
 

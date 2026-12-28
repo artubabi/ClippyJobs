@@ -3,7 +3,6 @@ using ClippyJobs.Core.Application.Dashboard;
 using ClippyJobs.Core.Application.Screening;
 using ClippyJobs.Core.Domain.Applications;
 using ClippyJobs.Core.Domain.Dashboard;
-using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
 using Microsoft.Extensions.Options;
@@ -28,8 +27,6 @@ public class DashboardQueryServiceTests
         public List<RunOverview> StoppedRuns { get; } = [];
 
         public List<PendingProposalOverview> Proposals { get; } = [];
-
-        public AuditOverview? Audit { get; set; }
 
         public int? RecentCount { get; private set; }
 
@@ -56,8 +53,6 @@ public class DashboardQueryServiceTests
             ProposalCount = count;
             return Task.FromResult<IReadOnlyList<PendingProposalOverview>>(Proposals);
         }
-
-        public Task<AuditOverview?> GetLatestAuditAsync(CancellationToken cancellationToken) => Task.FromResult(Audit);
     }
 
     private sealed class FakeRuns : IScreeningRunRepository
@@ -116,7 +111,6 @@ public class DashboardQueryServiceTests
         Assert.Equal(new PostingCountsDto(0, 0, 0), dashboard.Postings);
         Assert.Empty(dashboard.RecentRuns);
         Assert.Equal(new BudgetDto(0m, 10m, 1m), dashboard.Budget);
-        Assert.Null(dashboard.Fairness);
         Assert.Equal(AgentStatus.Ready, dashboard.Agent.Status);
     }
 
@@ -207,18 +201,6 @@ public class DashboardQueryServiceTests
         var dashboard = await _service.GetAsync(CancellationToken.None);
 
         Assert.Equal(new BudgetDto(1.25m, 10m, 1m), dashboard.Budget);
-    }
-
-    [Fact]
-    public async Task Shows_the_latest_audit_with_its_posting_title()
-    {
-        var posting = Posting("Backend", JobStatus.Published, 10);
-        _reader.Postings.Add(posting);
-        _reader.Audit = new AuditOverview(Guid.NewGuid(), posting.JobPostingId, FairnessAuditStatus.Completed, Now.AddDays(-1), Now.AddHours(-20), true);
-
-        var dashboard = await _service.GetAsync(CancellationToken.None);
-
-        Assert.Equal(new LatestAuditDto(_reader.Audit.AuditId, posting.JobPostingId, "Backend", FairnessAuditStatus.Completed, _reader.Audit.CreatedAt, _reader.Audit.FinishedAt, true), dashboard.Fairness);
     }
 
     [Theory]

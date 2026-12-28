@@ -36,7 +36,6 @@ public sealed class ToolHarness
         Postings = new PostingReadService(reader);
         Pipeline = new PipelineReadService(reader, new JsonPipelineReader(), projector, writer);
         Screening = new ScreeningReadService(reader, projector, writer);
-        Fairness = new FairnessReadService(reader, projector);
     }
 
     private readonly IToolResultWriter _writer;
@@ -50,8 +49,6 @@ public sealed class ToolHarness
     public PipelineReadService Pipeline { get; }
 
     public ScreeningReadService Screening { get; }
-
-    public FairnessReadService Fairness { get; }
 
     public DocumentationReadService Docs(IDocumentationIndex index) => new(index, _writer, Limits);
 

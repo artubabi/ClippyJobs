@@ -5,7 +5,7 @@ import { errorInterceptor } from '../../../../core/http/error.interceptor';
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { translocoTesting } from '../../../../../testing/transloco-testing';
 import { FairnessAuditEstimate } from '../fairness.models';
-import { testSettings } from '../fairness.testing';
+import { testPostings, testSettings } from '../fairness.testing';
 import { FairnessStartDialogComponent } from './fairness-start-dialog.component';
 
 const ESTIMATE_URL = '/api/fairness-audits/estimate';
@@ -40,8 +40,6 @@ describe('FairnessStartDialogComponent', () => {
     }).compileComponents();
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(FairnessStartDialogComponent);
-    fixture.componentRef.setInput('postingId', 'p-1');
-    fixture.componentRef.setInput('postingTitle', 'Backend developer');
     started = vi.fn<(id: string) => void>();
     cancelled = vi.fn<() => void>();
     fixture.componentInstance.started.subscribe(started);
@@ -62,6 +60,7 @@ describe('FairnessStartDialogComponent', () => {
 
   async function open(answer: FairnessAuditEstimate = estimate()) {
     controller.expectOne('/api/fairness-audits/settings').flush(testSettings());
+    controller.expectOne('/api/fairness-audits/postings').flush(testPostings());
     await settle();
     const request = controller.expectOne(ESTIMATE_URL);
     request.flush(answer);
@@ -88,14 +87,19 @@ describe('FairnessStartDialogComponent', () => {
     fixture.detectChanges();
   }
 
-  it('is a labelled modal dialog that names the posting', async () => {
+  function choosePosting(id = 'p-1') {
+    const select = element.querySelector<HTMLSelectElement>('#audit-posting')!;
+    select.value = id;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  it('is a labelled modal dialog', async () => {
     await open();
 
     const dialog = element.querySelector('[role="dialog"]')!;
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(element.querySelector('h2')?.textContent?.trim()).toBe(
-      'Fairness audit of Backend developer',
-    );
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('New fairness audit');
   });
 
   it('starts with the quick preset, all attributes and the default budget of the settings', async () => {
@@ -209,8 +213,48 @@ describe('FairnessStartDialogComponent', () => {
     expect(startButton().disabled).toBe(true);
   });
 
+  it('offers every posting with its status and selects none', async () => {
+    await open();
+
+    const select = element.querySelector<HTMLSelectElement>('#audit-posting')!;
+    expect(element.querySelector('label[for="audit-posting"]')?.textContent).toBe('Job posting');
+    expect(select.value).toBe('');
+    expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual([
+      'Choose a job posting',
+      'Backend developer (Published)',
+      'Designer (Draft)',
+    ]);
+  });
+
+  it('requires a posting before Start and keeps the estimate and confirmation when it changes', async () => {
+    await open();
+    confirm();
+    expect(startButton().disabled).toBe(true);
+
+    choosePosting('p-2');
+    await settle();
+
+    expect(startButton().disabled).toBe(false);
+    expect(input('.confirm input').checked).toBe(true);
+    startButton().click();
+    controller.expectOne('/api/job-postings/p-2/fairness-audits').flush({ id: 'audit-2' });
+    expect(started).toHaveBeenCalledWith('audit-2');
+  });
+
+  it('says that a recruiter has to create a posting first when there is none', async () => {
+    controller.expectOne('/api/fairness-audits/settings').flush(testSettings());
+    controller.expectOne('/api/fairness-audits/postings').flush([]);
+    await settle();
+
+    expect(element.querySelector('form')).toBeNull();
+    expect(element.querySelector('.no-postings')?.textContent).toContain('no job postings');
+    element.querySelector<HTMLButtonElement>('.no-postings button')!.click();
+    expect(cancelled).toHaveBeenCalledTimes(1);
+  });
+
   it('requires the explicit confirmation of the cost before Start', async () => {
     await open();
+    choosePosting();
     expect(element.querySelector('.confirm')?.textContent).toContain(
       'this audit uses the model and costs up to 5.00 USD',
     );
@@ -223,6 +267,7 @@ describe('FairnessStartDialogComponent', () => {
 
   it('asks for the confirmation again after any change that can change the cost', async () => {
     await open();
+    choosePosting();
     confirm();
     expect(startButton().disabled).toBe(false);
 
@@ -257,6 +302,7 @@ describe('FairnessStartDialogComponent', () => {
 
   it('starts the audit and hands its id to the page', async () => {
     const body = await open();
+    choosePosting();
     confirm();
 
     startButton().click();
@@ -272,6 +318,7 @@ describe('FairnessStartDialogComponent', () => {
     ['fairness_audit.agent_unavailable', 502, 'The agent is not ready'],
   ])('shows the start error %s in the dialog', async (code, status, text) => {
     await open();
+    choosePosting();
     confirm();
 
     startButton().click();
@@ -284,6 +331,7 @@ describe('FairnessStartDialogComponent', () => {
 
   it('closes on Escape and Cancel, but not while the start request runs', async () => {
     await open();
+    choosePosting();
     confirm();
     startButton().click();
 
@@ -300,9 +348,10 @@ describe('FairnessStartDialogComponent', () => {
     expect(cancelled).toHaveBeenCalledTimes(1);
   });
 
-  it('offers a retry when the settings cannot be loaded', async () => {
+  it('offers a retry when the data cannot be loaded', async () => {
+    controller.expectOne('/api/fairness-audits/settings').flush(testSettings());
     controller
-      .expectOne('/api/fairness-audits/settings')
+      .expectOne('/api/fairness-audits/postings')
       .flush({}, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
     expect(element.querySelector('.load-failed')?.textContent).toContain('could not be loaded');
@@ -320,9 +369,7 @@ describe('FairnessStartDialogComponent', () => {
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
 
-    expect(element.querySelector('h2')?.textContent?.trim()).toBe(
-      'Audyt sprawiedliwości: Backend developer',
-    );
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('Nowy audyt sprawiedliwości');
     expect(startButton().textContent?.trim()).toBe('Uruchom audyt');
   });
 });

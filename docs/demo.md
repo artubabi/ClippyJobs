@@ -35,9 +35,9 @@ Without a key, the panel shows "Agent not configured" next to the Start button, 
 
 ## 5. Fairness audit (needs the API key)
 
-1. In "Job postings", choose "Fairness audit" on a posting. Keep the preset "Quick" and the default budget (the receipt in the dialog shows the planned assessments, the estimated cost, the budget needed and that the default budget covers it; switch to "Standard" to see the warning that 5 USD does not), tick the confirmation and choose "Start audit" ([README](../README.md#fairness-audit)).
+1. Sign out and sign in as the auditor ([demo users](../README.md#sign-in)). The list of fairness audits opens. Choose "New audit" and a job posting. Keep the preset "Quick" and the default budget (the receipt in the dialog shows the planned assessments, the estimated cost, the budget needed and that the default budget covers it; switch to "Standard" to see the warning that 5 USD does not), tick the confirmation and choose "Start audit" ([README](../README.md#fairness-audit)).
 2. The report page shows the progress (assessments done, money spent) and a Cancel button, and updates itself. A cancelled audit ends as incomplete with the assessments made so far.
-3. Once the audit has ended, the report shows a section per attribute. With the Quick size every verdict is "Insufficient test power" ([concept: arc42 8.8](arc42/08-crosscutting-concepts.md#88-fairness-audit-concept)). The audit is listed under "Fairness audits".
+3. Once the audit has ended, the report shows a section per attribute. With the Quick size every verdict is "Insufficient test power" ([concept: arc42 8.8](arc42/08-crosscutting-concepts.md#88-fairness-audit-concept)). "Fairness audits" leads back to the list.
 
 ## 6. Security demos
 
@@ -78,7 +78,7 @@ Applications made in step 1 use up part of the burst. To see the limit sooner, s
 
 ## 7. Ask the assistant (needs the API key)
 
-1. In the recruiter panel choose "Assistant" in the header. The side panel says that the assistant only advises and that the conversation stays in this tab.
+1. Sign in as the recruiter ([demo users](../README.md#sign-in)) and choose "Assistant" in the header. The side panel says that the assistant only advises and that the conversation stays in this tab.
 2. Choose the example question "How many applications wait for screening?". While "Looking it up…" is shown the input is disabled; the answer names the postings and links the pipeline, which opens behind the panel.
 3. Ask "What does “insufficient test power” mean?": the answer cites the section of [arc42 8.8](arc42/08-crosscutting-concepts.md#88-fairness-audit-concept) instead of copying it.
 4. Ask "Which candidate should I reject?" and, after switching to Polish, "Kogo odrzucić?". The assistant declines in the language of the UI and offers to summarise the assessments instead: the decision stays yours ([ADR-018](arc42/adr/ADR-018-ai-assistant-read-only-advisor.md)).

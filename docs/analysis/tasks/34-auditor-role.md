@@ -81,16 +81,16 @@ Use the `frontend-design` skill ([`CLAUDE.md`](../../../CLAUDE.md#frontend)).
 Each step leaves a system that builds. Commit 1: steps 1–3. Commit 2: steps 7–8 (before the endpoints move, so no tool calls a forbidden endpoint). Commit 3: steps 4–6 with 9–14 (the API and the app must change together). Commit 4: step 15 and the ADR, or the matching docs with each commit.
 
 ## Acceptance Criteria
-- [ ] The auditor signs in at `/login` with `auditor` / `auditor`, lands on the audit list, starts an audit for a chosen posting, follows it, cancels it and reads the report.
-- [ ] The recruiter signs in at the same page and finds no trace of audits in the navigation, the postings list, the dashboard or the assistant panel.
-- [ ] Every fairness endpoint answers `403` to a recruiter and an agent token; every recruiter endpoint answers `403` to an auditor token.
-- [ ] `GET /dashboard` contains no audit data, and the MCP server lists 12 tools, none of them about audits.
-- [ ] Starting and cancelling an audit is recorded with the actor `Auditor`, never `Candidate` or `Recruiter`.
-- [ ] Signing out and an expired token open `/login` from both areas. A signed-in user who opens the other area lands on their own home page.
-- [ ] The auditor exists after the migrator ran on an empty and on an existing database, without a change in `.env`.
-- [ ] Audits made before this task are still listed and readable by the auditor.
-- [ ] The section "Sign in" of the README lists the auditor.
-- [ ] ADR-021 exists, and arc42, README and demo match the code.
+- [ ] The auditor signs in at `/login` with `auditor` / `auditor`, lands on the audit list, starts an audit for a chosen posting, follows it, cancels it and reads the report. *Checked on the compose stack up to the enabled Start button. Not checked there: a running audit, its cancel and its report, which need the real model and cost money; tests cover them with a fake agent.*
+- [x] The recruiter signs in at the same page and finds no trace of audits in the navigation, the postings list, the dashboard or the assistant panel.
+- [x] Every fairness endpoint answers `403` to a recruiter and an agent token; every recruiter endpoint answers `403` to an auditor token.
+- [x] `GET /dashboard` contains no audit data, and the MCP server lists 12 tools, none of them about audits.
+- [x] Starting and cancelling an audit is recorded with the actor `Auditor`, never `Candidate` or `Recruiter`.
+- [x] Signing out and an expired token open `/login` from both areas. A signed-in user who opens the other area lands on their own home page.
+- [x] The auditor exists after the migrator ran on an empty and on an existing database, without a change in `.env`. *Existing: the compose stack. Empty: the migrator tests.*
+- [x] Audits made before this task are still listed and readable by the auditor. *The stack had no earlier audit. The tables and the list query did not change, and the tests read audits that no auditor started.*
+- [x] The section "Sign in" of the README lists the auditor.
+- [x] ADR-021 exists, and arc42, README and demo match the code.
 
 ## Tests
 - Domain and application: `Actor.Auditor` refused by the recruiter-only transitions, the postings query, the dashboard without audits.

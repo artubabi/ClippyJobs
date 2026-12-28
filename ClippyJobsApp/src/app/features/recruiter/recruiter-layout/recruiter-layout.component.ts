@@ -10,9 +10,8 @@ import {
 } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, map, startWith } from 'rxjs';
-import { AuthService } from '../../../core/auth/auth.service';
-import { BrandComponent } from '../../../shared/brand/brand.component';
-import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
+import { RECRUITER_HOME_URL } from '../../../core/auth/roles';
+import { AreaHeaderComponent } from '../../../shared/area-header/area-header.component';
 import { AssistantChatService } from '../assistant/assistant-chat.service';
 import { AssistantPanelComponent } from '../assistant/assistant-panel/assistant-panel.component';
 
@@ -29,19 +28,18 @@ function isWide(snapshot: ActivatedRouteSnapshot): boolean {
     RouterLink,
     RouterLinkActive,
     TranslocoPipe,
-    BrandComponent,
-    LanguageSwitcherComponent,
+    AreaHeaderComponent,
     AssistantPanelComponent,
   ],
   templateUrl: './recruiter-layout.component.html',
   styleUrl: './recruiter-layout.component.scss',
 })
 export class RecruiterLayoutComponent {
-  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly assistantButton =
     viewChild.required<ElementRef<HTMLButtonElement>>('assistantButton');
 
+  protected readonly homeUrl = RECRUITER_HOME_URL;
   protected readonly assistant = inject(AssistantChatService);
 
   protected readonly wide = toSignal(
@@ -58,7 +56,6 @@ export class RecruiterLayoutComponent {
     { path: 'job-postings', labelKey: 'recruiter.nav.jobPostings', exact: false },
     { path: 'pipeline', labelKey: 'recruiter.nav.pipeline', exact: false },
     { path: 'screening', labelKey: 'recruiter.nav.screening', exact: false },
-    { path: 'fairness-audits', labelKey: 'recruiter.nav.fairnessAudits', exact: false },
   ];
 
   protected toggleAssistant() {
@@ -69,9 +66,5 @@ export class RecruiterLayoutComponent {
   protected closeAssistant() {
     this.assistant.open.set(false);
     this.assistantButton().nativeElement.focus();
-  }
-
-  protected signOut() {
-    this.auth.logout();
   }
 }

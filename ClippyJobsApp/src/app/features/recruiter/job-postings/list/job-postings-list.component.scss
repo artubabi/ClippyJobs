@@ -58,28 +58,6 @@ tbody th {
   font-variant-numeric: tabular-nums;
 }
 
-.actions {
-  text-align: right;
-}
-
-// A quiet text action, so the posting title stays the main link of the row.
-.audit-action {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--color-brand);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-align: right;
-  cursor: pointer;
-
-  &:hover {
-    border-color: var(--color-brand);
-  }
-}
-
 .status-published {
   color: var(--color-brand);
   font-weight: 600;
@@ -106,7 +84,7 @@ tbody th {
   color: var(--color-ink-muted);
 }
 
-// On a phone the row keeps the title, the status and the audit action.
+// On a phone the row keeps the title and the status.
 @media (width < 40rem) {
   .created,
   .number {

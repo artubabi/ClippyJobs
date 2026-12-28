@@ -77,20 +77,6 @@ public class FluentToolTests(McpServerFactory factory) : IClassFixture<McpServer
     }
 
     [Fact]
-    public async Task A_call_passes_the_page_of_pairs_as_numbers()
-    {
-        var pairs = string.Join(',', Enumerable.Range(0, 20).Select(i => $$"""{"n":{{i}}}"""));
-        factory.Api.Json($"/fairness-audits/{Id}", $$"""{"id":"x","pairs":[{{pairs}}]}""");
-        await using var client = await factory.ConnectAsync(Token);
-
-        var result = await client.CallToolAsync("get_fairness_audit", new Dictionary<string, object?> { ["id"] = Id, ["pairsFrom"] = 5, ["pairsCount"] = 3 }, cancellationToken: CancellationToken.None);
-
-        var data = ToolHarness.Data(result);
-        Assert.Equal(5, data.GetProperty("pairsFrom").GetInt32());
-        Assert.Equal(3, data.GetProperty("pairs").GetArrayLength());
-    }
-
-    [Fact]
     public async Task A_call_without_a_required_argument_is_an_invalid_arguments_error()
     {
         await using var client = await factory.ConnectAsync(Token);

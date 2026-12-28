@@ -11,6 +11,7 @@
 | Predefined CV | `CvName` | One of the seeded CVs that candidates can choose when applying. Uploading CVs is not possible. |
 | Anonymous application | – | Application without signing in: posting + CV name, answered with an application number |
 | Recruiter | `Recruiter` role | The user role for the recruiter panel. Manages recruitment and makes decisions. |
+| Auditor | `Auditor` role | The user role for the auditor area. Starts and reads fairness audits and has no access to recruitment ([ADR-021](adr/ADR-021-separate-auditor-role.md)). |
 | CV | `CvDocument` | The candidate's CV as a PDF, with extracted and sanitised text and flags |
 | Text extraction | `ICvTextExtractor` | Extracting only the visible text from a PDF while skipping and flagging hidden content |
 | Hidden content | `HiddenText` | Text in a PDF that is invisible to a human (background colour, microscopic, outside the page, metadata) but readable by a machine |
@@ -22,7 +23,7 @@
 | Requirement evidence | `RequirementEvidence` | Level of fulfilment of a requirement (`Met`/`Partial`/`NotMet`) with a quote from the CV |
 | Recommendation | `Recommendation` | The agent's suggestion: `Shortlist`, `Hold`, `NotRecommended`. Does not change the pipeline stage. |
 | Shortlist | `ShortlistProposal` | Short list of candidates proposed by the agent. The recruiter accepts it as proposed, accepts a modified selection or dismisses it |
-| Audit trail | `AuditLogEntry` | Record of a change: who (candidate/recruiter/agent/system), what, when, why. Written by an EF Core interceptor. |
+| Audit trail | `AuditLogEntry` | Record of a change: who (candidate/recruiter/auditor/agent/system), what, when, why. Written by an EF Core interceptor. |
 | Friendly exception | `FriendlyException` | Expected error with a stable code that the SPA translates into a user message |
 | Error code | – | Stable identifier of an error (e.g. `screening.daily_budget_exceeded`), used as a translation key |
 | Agent | `clippyjobs-agent` | Service running a language model loop (Claude Agent SDK) with custom tools |
@@ -45,7 +46,7 @@
 | Token exchange | `POST /connect/token`, RFC 8693 | A client of the IdP trades a user's token for a narrower one with another audience ([5.4](05-building-block-view.md#token-exchange)) |
 | Delegated token | `act` claim | Token made by token exchange: a client acts for the recruiter. The API accepts it for reading only ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)) |
 | JWT / JWKS | – | Digitally signed token / published set of public keys used to verify signatures |
-| Policy | `Recruiter`, `Agent` | Authorisation rule in the API assigned to an endpoint |
+| Policy | `Recruiter`, `Auditor`, `Agent` | Authorisation rule in the API assigned to an endpoint |
 | Token bucket | – | Rate limiting algorithm: a bucket of tokens refilled at a fixed rate, and each request consumes one token |
 | Canary token | – | Unique string in the system prompt. Its appearance in the output indicates a prompt leak. |
 | DbUp | `ClippyJobs.DbMigrator` | Library that executes versioned SQL migration scripts |

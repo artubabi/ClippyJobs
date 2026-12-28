@@ -26,6 +26,13 @@ public class FairnessAuditQueryService(IFairnessAuditRepository audits, IJobPost
         ];
     }
 
+    /// <summary>The postings an audit can be started for: all of them, whatever their status, the newest first.</summary>
+    public async Task<IReadOnlyList<AuditablePostingDto>> ListPostingsAsync(CancellationToken cancellationToken)
+    {
+        var all = await postings.ListAsync(null, false, cancellationToken);
+        return [.. all.Select(posting => new AuditablePostingDto(posting.Id, posting.Title, posting.Status))];
+    }
+
     public async Task<FairnessAuditDto> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         var run = await audits.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException(FairnessErrorCodes.NotFound);

@@ -2,7 +2,7 @@ namespace ClippyJobs.IdentityProvider.Tests;
 
 public class DomainAgnosticTests
 {
-    private static readonly string[] ForbiddenWords = ["Recruiter", "Agent"];
+    private static readonly string[] ForbiddenWords = ["Recruiter", "Agent", "Auditor"];
 
     [Fact]
     public void Identity_provider_projects_do_not_contain_domain_role_names()

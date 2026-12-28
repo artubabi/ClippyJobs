@@ -1,5 +1,4 @@
 using ClippyJobs.Core.Domain.Applications;
-using ClippyJobs.Core.Domain.Fairness;
 using ClippyJobs.Core.Application.Screening;
 using ClippyJobs.Core.Domain.Jobs;
 using ClippyJobs.Core.Domain.Screening;
@@ -27,13 +26,10 @@ public sealed record RecentRunDto(Guid Id, Guid JobPostingId, string PostingTitl
 
 public sealed record BudgetDto(decimal SpentUsd, decimal DailyLimitUsd, decimal RunBudgetUsd);
 
-public sealed record LatestAuditDto(Guid Id, Guid JobPostingId, string PostingTitle, FairnessAuditStatus Status, DateTimeOffset CreatedAt, DateTimeOffset? FinishedAt, bool HasAlarm);
-
 public sealed record DashboardDto(
     AttentionDto Attention,
     IReadOnlyList<PostingPipelineDto> Pipeline,
     PostingCountsDto Postings,
     IReadOnlyList<RecentRunDto> RecentRuns,
     BudgetDto Budget,
-    LatestAuditDto? Fairness,
     AgentStatusDto Agent);

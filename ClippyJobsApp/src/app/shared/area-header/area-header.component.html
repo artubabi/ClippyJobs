@@ -1,0 +1,11 @@
+<header class="header">
+  <app-brand [link]="homeUrl()" />
+  <span class="title">{{ titleKey() | transloco }}</span>
+  <div class="actions">
+    <ng-content />
+    <app-language-switcher />
+    <button class="sign-out" type="button" (click)="signOut()">
+      {{ 'common.signOut' | transloco }}
+    </button>
+  </div>
+</header>

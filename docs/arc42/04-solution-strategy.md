@@ -15,7 +15,7 @@ The full list is in the [ADR index](09-architecture-decisions.md). Summary:
 | Identity | Domain-agnostic OpenIddict IdP issuing JWTs with role claims | [ADR-005](adr/ADR-005-openiddict-idp-jwt-roles.md) |
 | Untrusted CVs | Defence in depth against prompt injection | [ADR-006](adr/ADR-006-cv-as-untrusted-input.md) |
 | Human control | The agent only recommends, rejection is a recruiter-only domain behaviour | [ADR-007](adr/ADR-007-human-decides-rejection.md) |
-| Fairness audit | Template-based counterfactual pairs and statistical tests, started from the recruiter panel and run in the API with a budget per audit | [ADR-008](adr/ADR-008-fairness-audit-counterfactual-templates-stat-tests.md), [ADR-016](adr/ADR-016-fairness-audit-runs-in-the-api.md) |
+| Fairness audit | Template-based counterfactual pairs and statistical tests, started by the auditor and run in the API with a budget per audit | [ADR-008](adr/ADR-008-fairness-audit-counterfactual-templates-stat-tests.md), [ADR-016](adr/ADR-016-fairness-audit-runs-in-the-api.md), [ADR-021](adr/ADR-021-separate-auditor-role.md) |
 | Logging | Serilog to the console and a daily file | [ADR-009](adr/ADR-009-serilog-console-and-daily-file.md) |
 | PDF CVs and synthetic data | Synthetic PDF CVs with hidden-content detection | [ADR-010](adr/ADR-010-pdf-cv-and-synthetic-data-library.md) |
 | Candidate applications | Anonymous applications with predefined, seeded CVs only | [ADR-011](adr/ADR-011-anonymous-applications-with-predefined-cvs.md) |

@@ -17,8 +17,6 @@ ASSISTANT_TOOLS = (
     "list_screening_runs",
     "get_screening_run",
     "get_budget_status",
-    "list_fairness_audits",
-    "get_fairness_audit",
     "get_agent_status",
     "search_docs",
     "read_doc",

@@ -19,6 +19,13 @@ export interface FairnessAuditSummary {
   hasAlarm: boolean;
 }
 
+/** A posting an audit can be started for, whatever its status. */
+export interface AuditablePosting {
+  id: string;
+  title: string;
+  status: 'Draft' | 'Published' | 'Closed';
+}
+
 export interface FairnessThresholds {
   alpha: number;
   minMedianScoreDifference: number;

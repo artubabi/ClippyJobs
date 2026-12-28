@@ -1,15 +1,13 @@
 import { Routes } from '@angular/router';
-import { recruiterGuard } from '../../core/auth/recruiter.guard';
+import { roleGuard } from '../../core/auth/role.guard';
+import { LOGIN_URL, RECRUITER_ROLE } from '../../core/auth/roles';
 import { RecruiterLayoutComponent } from './recruiter-layout/recruiter-layout.component';
 
 export const RECRUITER_ROUTES: Routes = [
-  {
-    path: 'login',
-    loadComponent: () => import('./login/login.component').then((m) => m.LoginComponent),
-  },
+  { path: 'login', redirectTo: LOGIN_URL },
   {
     path: '',
-    canMatch: [recruiterGuard],
+    canMatch: [roleGuard(RECRUITER_ROLE)],
     component: RecruiterLayoutComponent,
     children: [
       {
@@ -33,10 +31,6 @@ export const RECRUITER_ROUTES: Routes = [
       {
         path: 'screening',
         loadChildren: () => import('./screening/screening.routes').then((m) => m.SCREENING_ROUTES),
-      },
-      {
-        path: 'fairness-audits',
-        loadChildren: () => import('./fairness/fairness.routes').then((m) => m.FAIRNESS_ROUTES),
       },
     ],
   },

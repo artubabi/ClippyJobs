@@ -26,3 +26,4 @@ Key decisions are recorded as short ADRs (Status / Context / Decision / Conseque
 | [ADR-018](adr/ADR-018-ai-assistant-read-only-advisor.md) | The AI assistant is a read-only advisor in the agent service | Accepted |
 | [ADR-019](adr/ADR-019-mcp-validated-audience-bound-tokens.md) | The MCP server validates audience-bound tokens and exchanges them for the API | Accepted |
 | [ADR-020](adr/ADR-020-demo-users-in-microsoft-identity.md) | Demo users in Microsoft Identity, created by the migrator | Accepted |
+| [ADR-021](adr/ADR-021-separate-auditor-role.md) | Separate auditor role for the fairness audit | Accepted |
