@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Branch** | `feature/authorization-code-flow` |
-| **Depends on** | 33, 34, 35 |
+| **Depends on** | 33, 34, 35, 38 |
 | **Unlocks** | – |
 | **arc42** | [5.4](../../arc42/05-building-block-view.md#54-level-2--clippyjobsidentityprovider), [5.5](../../arc42/05-building-block-view.md#55-level-2--clippyjobsapp), [6.1](../../arc42/06-runtime-view.md), [7.2](../../arc42/07-deployment-view.md#72-configuration-and-secrets), [8.3](../../arc42/08-crosscutting-concepts.md#83-authentication-and-authorisation), [8.4.4](../../arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits), [ADR-005](../../arc42/adr/ADR-005-openiddict-idp-jwt-roles.md), [ADR-019](../../arc42/adr/ADR-019-mcp-validated-audience-bound-tokens.md) |
 
@@ -21,7 +21,7 @@ Users get their access token through the OAuth 2.0 authorization code flow with 
 
 ## Scope
 - In: the authorization endpoint, a sign-in and a sign-out endpoint with a session cookie in the IdP, the app as a registered public client, single-use codes, the sign-in of the app, the demo script, removal of the `password` grant and of the direct MCP token, tests, arc42, one ADR.
-- Out: refresh tokens, ID tokens and the `openid` scope, a consent page, OpenID Connect logout, revocation of access tokens, external MCP clients, HTTPS in compose, the content of the access token, `client_credentials` and token exchange, any change in the API, the MCP server's code and the agent.
+- Out: refresh tokens, ID tokens and the `openid` scope, a consent page, OpenID Connect logout, revocation of access tokens, external MCP clients, the content of the access token, `client_credentials` and token exchange, any change in the API, the MCP server's code and the agent.
 
 ## The new sign-in
 
@@ -83,13 +83,13 @@ A throwaway server with the version used here gave these results:
 ## Recipe
 
 ### Decision record
-0. New ADR-022 "Authorization code flow with PKCE for users", listed in arc42 9, with the decisions above. Consequences: (+) and limits as described under [the new sign-in](#the-new-sign-in); (−) the app works only on `localhost` or over HTTPS (step 9); (−) one table row per sign-in. Rejected: a login page in the IdP (it would keep the password away from the app, but needs a second user interface with its own styles and translations), refresh tokens (need storage of all tokens, rotation and more code), an OpenID Connect library in the app (step 9). Add notes to ADR-005 (grants) and ADR-019 (direct MCP token removed; the authorization endpoint now exists).
+0. New ADR "Authorization code flow with PKCE for users" with the next free number, listed in arc42 9, with the decisions above. Consequences: (+) and limits as described under [the new sign-in](#the-new-sign-in); (−) one table row per sign-in. Rejected: a login page in the IdP (it would keep the password away from the app, but needs a second user interface with its own styles and translations), refresh tokens (need storage of all tokens, rotation and more code), an OpenID Connect library in the app (step 9). Add notes to ADR-005 (grants) and ADR-019 (direct MCP token removed; the authorization endpoint now exists).
 
 ### Identity provider (application test-first)
 1. **Client of the app.** A public client `clippyjobs-app` from the configuration, with its redirect addresses. Allowed: authorization and token endpoints, the code grant, the response type `code`; nothing else. Extend `Client` and `IdpOptions` for this. Start-up fails for a public client with a secret or without a redirect address, and for a confidential client without a secret. A client id stays required on every request: remove `AcceptAnonymousClients()`.
 2. **Server.** Allow the code flow and require PKCE. **Trap:** OpenIddict also accepts the method `plain`; remove it from `CodeChallengeMethods`. Code lifetime: 1 minute.
 3. **Single-use codes.** Remove `DisableTokenStorage()` and turn off the table entry for access tokens in a handler of `GenerateTokenContext` (`CreateTokenEntry = false` when `TokenType` is the access token). Authorisation storage stays off. The table `idp.OpenIddictTokens` exists already. Delete old codes with `IOpenIddictTokenManager.PruneAsync` when the IdP starts; no scheduler and no new package. **Trap:** without this step everything seems to work, but a code can be used twice. The test for it is mandatory.
-4. **Session cookie.** A cookie scheme in the IdP host: `HttpOnly`, `SameSite=Strict`, `Secure` when the request is HTTPS, a session cookie of the browser, valid for the user token lifetime (60 minutes) and not extended by use. It holds the user's id and roles.
+4. **Session cookie.** A cookie scheme in the IdP host: `HttpOnly`, `SameSite=Strict`, `Secure`, a session cookie of the browser, valid for the user token lifetime (60 minutes) and not extended by use. **Trap:** nginx talks to the IdP over HTTP, so the default of ASP.NET Core would leave `Secure` out; set it to `Always`. It holds the user's id and roles.
 5. **Sign-in and sign-out** (`/account/login`, `/account/logout`, both `POST`):
    - Sign-in takes JSON only, which keeps forms of other sites out, uses `IUserDirectory` as today and answers `204` with the cookie, or `401` with one generic message for an unknown login and a wrong password. It never logs the password.
    - Sign-out deletes the cookie and always answers `204`.
@@ -102,7 +102,7 @@ A throwaway server with the version used here gave these results:
 ### App
 9. **`AuthService`** without a new package. **Why no library:** the discovery document of the IdP contains internal addresses (`http://idp:8080/`), which the browser cannot reach, and we need neither ID tokens nor refresh tokens. What remains is little code.
    - Start: create `state` and a random verifier, keep both in `sessionStorage`, compute the challenge with `crypto.subtle` (S256) and send the browser to the authorization endpoint. **Trap:** this is a navigation, not an `HttpClient` call.
-   - **Trap:** browsers offer `crypto.subtle` only on HTTPS and on `localhost`. With `http://<ip address>:8080` sign-in cannot work: show a clear message, never fall back to `plain`.
+   - **Trap:** browsers offer `crypto.subtle` only on HTTPS and on `localhost`. The system is served over HTTPS ([task 38](38-https-only.md)) and `ng serve` on `localhost`, so it is there; if it is missing anyway, show a clear message and never fall back to `plain`.
    - Token storage, the expiry timer and the roles do not change.
 10. **Page `/auth/callback`:** compare `state`, delete the stored values, redeem the code once, open the home page of the role. Replace the history entry, so that "Back" does not return to a used code. An `error`, a wrong or missing `state` or a refused code shows a message with a link to sign in again; no automatic retry, because it could loop.
 11. **Page `/login`:** same look and texts. After `204` it sends the browser to `returnUrl`. Without `returnUrl` (a bookmark, the guards, the sign-out) it starts the flow itself. **Trap:** accept only a `returnUrl` of the same origin with exactly the path `/idp/connect/authorize`; anything else would make the page an open redirect.
@@ -111,11 +111,11 @@ A throwaway server with the version used here gave these results:
     - Another tab keeps its own token until it expires, as today.
 
 ### Configuration and script
-13. **Compose:** the client `clippyjobs-app`, the sign-in page (`/login`) and the public prefix (`/idp`). Redirect addresses: `${APP_PUBLIC_URL:-http://localhost:8080}/auth/callback` and `http://localhost:4200/auth/callback` for `ng serve`. **Trap:** they are compared as exact text, so another host name or port needs `APP_PUBLIC_URL`. Remove `Idp__Token__Resources__0__*`, `Idp__Clients__2__Exchange__1__*` and `MCP_DIRECT_TOKEN_LIFETIME_MINUTES`; update `.env.example`. An existing `.env` needs no change. nginx and its content security policy need none either.
-14. **`scripts/get-token.sh <login> <password>`** (bash, `curl`, `openssl`) prints the access token: verifier and challenge, sign-in with a cookie file, authorization request, code from the `Location` header, token request. It deletes the cookie file at the end. `docs/demo.md` part 6 uses it for `RECRUITER_TOKEN`; `AGENT_TOKEN` does not change.
+13. **Compose:** the client `clippyjobs-app`, the sign-in page (`/login`) and the public prefix (`/idp`). Redirect addresses: `https://localhost:8443/auth/callback` and `http://localhost:4200/auth/callback` for `ng serve`. **Trap:** they are compared as exact text, so `https://127.0.0.1:8443` cannot sign in. Remove `Idp__Token__Resources__0__*`, `Idp__Clients__2__Exchange__1__*` and `MCP_DIRECT_TOKEN_LIFETIME_MINUTES`; update `.env.example`. An existing `.env` needs no change. nginx and its content security policy need none either.
+14. **`scripts/get-token.sh <login> <password>`** (bash, `curl`, `openssl`) prints the access token: verifier and challenge, sign-in with a cookie file, authorization request, code from the `Location` header, token request. `curl` checks the certificate with the CA of [task 38](38-https-only.md). The script deletes the cookie file at the end. `docs/demo.md` part 6 uses it for `RECRUITER_TOKEN`; `AGENT_TOKEN` does not change.
 
 ### Docs
-15. arc42: 3.2 (SPA → IdP), 5.4 (endpoints, clients, storage of codes; remove "Password grant with a resource"), 5.5 (sign-in, callback), 6.1 (sequence above), 7.2 (new and removed variables), 8.3, 8.4.4 (`SignIn`), 8.4.7 and 8.5 (threats: stolen code, open redirect, sign-in from another site), 9, 11.2 (D1, and D11, whose text about token storage changes). README (section MCP server, sign-in only on `localhost` or HTTPS), `docs/demo.md`, `docs/analysis/README.md` (baseline, status). At the end search for `password grant`, `grant_type=password`, `` `password` ``, `Resources__`, `MCP_DIRECT` and `anonymous clients`; earlier task files keep their history.
+15. arc42: 3.2 (SPA → IdP), 5.4 (endpoints, clients, storage of codes; remove "Password grant with a resource"), 5.5 (sign-in, callback), 6.1 (sequence above), 7.2 (new and removed variables), 8.3, 8.4.4 (`SignIn`), 8.4.7 and 8.5 (threats: stolen code, open redirect, sign-in from another site), 9, 11.2 (D1, and D11, whose text about token storage changes). README (section MCP server), `docs/demo.md`, `docs/analysis/README.md` (baseline, status). At the end search for `password grant`, `grant_type=password`, `` `password` ``, `Resources__`, `MCP_DIRECT` and `anonymous clients`; earlier task files keep their history.
 
 ## Acceptance Criteria
 - [ ] `recruiter` and `auditor` sign in on `/login` and reach their area as today, in English and Polish.
