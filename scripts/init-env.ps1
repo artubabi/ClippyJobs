@@ -73,6 +73,7 @@ function Get-PasswordHash([string]$Password) {
 }
 
 Set-IfEmpty 'MSSQL_SA_PASSWORD' { "Cj$(Get-Random-Hex 12)Aa1" }
+Set-IfEmpty 'API_DB_PASSWORD' { "Cj$(Get-Random-Hex 12)Aa1" }
 Set-IfEmpty 'IDP_DB_PASSWORD' { "Cj$(Get-Random-Hex 12)Aa1" }
 Set-IfEmpty 'IDP_SIGNING_KEY_PEM' {
     $rsa = [System.Security.Cryptography.RSA]::Create(2048)

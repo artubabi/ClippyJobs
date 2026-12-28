@@ -28,6 +28,7 @@ services:
     container_name: clippyjobs-dbmigrator
     environment:
       ConnectionStrings__ClippyJobs: Server=mssql;Database=ClippyJobs;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?Set API_DB_PASSWORD in .env (scripts/init-env.sh)}
       IDP_DB_PASSWORD: ${IDP_DB_PASSWORD:?Set IDP_DB_PASSWORD in .env}
       SEED_SYNTHETIC_DATA: ${SEED_SYNTHETIC_DATA:-false}
       CvLimits__MaxSizeMb: ${CV_MAX_SIZE_MB:-5}
@@ -109,7 +110,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
-      ConnectionStrings__ClippyJobs: Server=mssql;Database=ClippyJobs;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+      ConnectionStrings__ClippyJobs: Server=mssql;Database=ClippyJobs;User Id=clippyjobs_api;Password=${API_DB_PASSWORD};TrustServerCertificate=True
       Jwt__Authority: http://idp:8080
       Jwt__Audience: clippyjobs-api
       Jwt__RequireHttpsMetadata: "false"

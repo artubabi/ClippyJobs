@@ -8,10 +8,18 @@ namespace ClippyJobs.TestSupport;
 public sealed class SqlServerFixture : IAsyncLifetime
 {
     public const string IdpDbPassword = "Test-Idp-Passw0rd!";
+    public const string ApiDbPassword = "Test-Api-Passw0rd!";
 
     private readonly MsSqlContainer _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04").Build();
 
     public string ConnectionString { get; private set; } = string.Empty;
+
+    /// <summary>The login the API uses in production. Run the application under test with it, so that a missing permission fails a test.</summary>
+    public string ApiConnectionString => new SqlConnectionStringBuilder(ConnectionString)
+    {
+        UserID = "clippyjobs_api",
+        Password = ApiDbPassword,
+    }.ConnectionString;
 
     public async Task InitializeAsync()
     {
@@ -22,7 +30,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
             InitialCatalog = "ClippyJobsTests",
         }.ConnectionString;
 
-        var result = DatabaseMigrator.Migrate(ConnectionString, IdpDbPassword, new NoopUpgradeLog());
+        var result = DatabaseMigrator.Migrate(ConnectionString, new DatabaseLoginPasswords { Api = ApiDbPassword, Idp = IdpDbPassword }, new NoopUpgradeLog());
         if (!result.Successful)
         {
             throw new InvalidOperationException("Test database migration failed", result.Error);
