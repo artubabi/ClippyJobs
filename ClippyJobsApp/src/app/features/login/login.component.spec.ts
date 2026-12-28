@@ -97,6 +97,15 @@ describe('LoginComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/auditor');
   });
 
+  it('opens the recruiter area for a user with both roles', async () => {
+    await submit('anna', 'secret');
+    const token = fakeToken({ exp: secondsFromNow(3600), role: ['Auditor', 'Recruiter'] });
+    controller.expectOne('/idp/connect/token').flush({ access_token: token });
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith('/recruiter');
+  });
+
   it('refuses an account without a role of this app and drops its token', async () => {
     await submit('svc', 'secret');
     controller

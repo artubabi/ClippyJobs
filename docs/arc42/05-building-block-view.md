@@ -160,7 +160,7 @@ Services are small and map to use cases. Examples:
 | `PipelineService` | List the applications of a posting, read one with its audit history, its latest assessment (mapped by `AssessmentMapper`, shared with `ScreeningRunQueryService`) and original CV, shortlist, step back from the shortlist (looking up whether the application has an assessment), move and reject them. The actor comes from `ICurrentActorAccessor`, so a decision by anyone but the recruiter fails in the domain ([5.2.6](#526-pipeline-api)). |
 | `AgentStatusService` | The agent status (`IAgentClient.GetStatusAsync`) for `GET /agent-status` and the dashboard's `agent` block ([5.2.11](#5211-dashboard-api)) |
 | `AssistantService` | One question to the AI assistant: validation, the agent status, the exchange of the recruiter's token (`IAssistantTokenExchange`), the call through `IAssistantClient` with the exchanged one, the mapping of failures to codes, and a log line with metadata only ([5.2.12](#5212-assistant-api)) |
-| `DashboardQueryService` | The recruiter dashboard in one read: attention lists, pipeline counts, postings, recent runs, today's budget (`DailyBudgetService`), the latest audit and the agent status (`AgentStatusService`, requested first so its time-out overlaps the queries) ([5.2.11](#5211-dashboard-api)) |
+| `DashboardQueryService` | The recruiter dashboard in one read: attention lists, pipeline counts, postings, recent runs, today's budget (`DailyBudgetService`) and the agent status (`AgentStatusService`, requested first so its time-out overlaps the queries) ([5.2.11](#5211-dashboard-api)) |
 | `FairnessAuditQueryService` | Read side of the fairness report: the list of audits and one audit with its configuration, progress, results and pairs, and the postings to choose from ([5.2.10](#5210-fairness-audit-api)) |
 | `FairnessAuditService`, `FairnessAuditRunner`, `AssessmentCollector` | Start, cancel and estimate an audit, end audits interrupted by a stopped API, and run one audit ([5.2.10](#5210-fairness-audit-api), [5.6](#56-level-2--fairness-audit-execution)) |
 
@@ -179,7 +179,7 @@ Services are small and map to use cases. Examples:
 | `RuleBasedCvSanitizer : ICvSanitizer` | Deterministic sanitisation and flagging ([8.4.1](08-crosscutting-concepts.md#841-cvs-as-untrusted-input-prompt-injection-defence), layer 2) |
 | `PipelineReader : IPipelineReader`, `AuditTrailReader : IAuditTrailReader` | Read models for the recruiter pipeline (applications with CV name and flags, sanitised text, original PDF, latest assessment; list and detail pick the latest assessment with the same rule) and the audit entries of one entity. Only `Recruitment` applications are visible to the reader, so audit applications never reach the pipeline. |
 | `ScreeningReader : IScreeningReader` | Read models for the screening pages: run summaries of a posting or of the latest runs of all postings, with the number of assessed applications, and reference number, CV name and flags of applications. Only `Recruitment` runs and applications are visible. |
-| `DashboardReader : IDashboardReader` | Read models of the dashboard: postings with the count of `Recruitment` applications per stage and of those waiting for screening (the same "not in a `Pending` or `Running` run" query as the eligible count, `ApplicationQueries.NotInUnfinishedRun`), recent and stopped runs with their progress and cost, pending proposals of final runs and the latest audit. Only `Recruitment` applications and runs, no CV name, reference number or text. |
+| `DashboardReader : IDashboardReader` | Read models of the dashboard: postings with the count of `Recruitment` applications per stage and of those waiting for screening (the same "not in a `Pending` or `Running` run" query as the eligible count, `ApplicationQueries.NotInUnfinishedRun`), recent and stopped runs with their progress and cost, and pending proposals of final runs. Only `Recruitment` applications and runs, no CV name, reference number or text. |
 | `FairnessAuditRepository`, `AuditRunReader : IAuditRunReader` | Load an audit with its pairs and results, list audits (newest first) and the audits in `Running`, read the state of audit runs (status, cost, score and recommendation of the single assessment) with fresh queries and the assessments of given audit applications from their finished runs. Only `FairnessAudit` runs are visible to `AuditRunReader`. |
 | `SystemClock : IClock` | System time (replaceable in tests) |
 
@@ -531,7 +531,7 @@ Access tokens are unencrypted RS256 JWTs, so OpenIddict token and authorisation 
 
 ## 5.5 Level 2 – ClippyJobsApp
 
-The SPA has two lazy-loaded areas, each with its own layout, and a shared core:
+The SPA has three lazy-loaded areas (careers, recruiter, auditor), each with its own layout, and a shared core:
 
 | Folder (`src/app/`) | Content |
 |---------------------|---------|

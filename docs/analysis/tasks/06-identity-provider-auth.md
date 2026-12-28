@@ -7,7 +7,7 @@
 | **Branch** | `feature/identity-provider-auth` |
 | **Depends on** | 04, 05 |
 | **Unlocks** | 07 |
-| **arc42** | [5.4](../../arc42/05-building-block-view.md#54-level-2--clippyjobsidentityprovider), [8.3](../../arc42/08-crosscutting-concepts.md#83-authentication-and-authorisation), [6.1](../../arc42/06-runtime-view.md#61-recruiter-sign-in), [ADR-005](../../arc42/adr/ADR-005-openiddict-idp-jwt-roles.md) |
+| **arc42** | [5.4](../../arc42/05-building-block-view.md#54-level-2--clippyjobsidentityprovider), [8.3](../../arc42/08-crosscutting-concepts.md#83-authentication-and-authorisation), [6.1](../../arc42/06-runtime-view.md#61-user-sign-in), [ADR-005](../../arc42/adr/ADR-005-openiddict-idp-jwt-roles.md) |
 
 ## Goal
 A separate, domain-agnostic OpenIddict IdP issues RS256 JWTs with the role claims of configured users and clients. The API enforces the `Recruiter` and `Agent` policies with an authenticated-by-default fallback, and the recruiter can sign in to the app.

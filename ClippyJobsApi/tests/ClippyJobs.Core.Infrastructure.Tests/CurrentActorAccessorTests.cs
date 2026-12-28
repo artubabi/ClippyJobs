@@ -82,4 +82,15 @@ public class CurrentActorAccessorTests
 
         Assert.Equal(Actor.Recruiter, ActorFor(context));
     }
+
+    [Theory]
+    [InlineData("Auditor", Actor.Auditor)]
+    [InlineData("Recruiter", Actor.Recruiter)]
+    public void With_both_roles_the_policy_of_the_endpoint_decides(string policy, Actor expected)
+    {
+        var context = ContextWithRoles(["Recruiter", "Auditor"]);
+        context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new AuthorizeAttribute(policy)), "private"));
+
+        Assert.Equal(expected, ActorFor(context));
+    }
 }

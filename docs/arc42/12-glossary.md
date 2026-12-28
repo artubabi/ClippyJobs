@@ -46,7 +46,7 @@
 | Token exchange | `POST /connect/token`, RFC 8693 | A client of the IdP trades a user's token for a narrower one with another audience ([5.4](05-building-block-view.md#token-exchange)) |
 | Delegated token | `act` claim | Token made by token exchange: a client acts for the recruiter. The API accepts it for reading only ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)) |
 | JWT / JWKS | – | Digitally signed token / published set of public keys used to verify signatures |
-| Policy | `Recruiter`, `Agent` | Authorisation rule in the API assigned to an endpoint |
+| Policy | `Recruiter`, `Auditor`, `Agent` | Authorisation rule in the API assigned to an endpoint |
 | Token bucket | – | Rate limiting algorithm: a bucket of tokens refilled at a fixed rate, and each request consumes one token |
 | Canary token | – | Unique string in the system prompt. Its appearance in the output indicates a prompt leak. |
 | DbUp | `ClippyJobs.DbMigrator` | Library that executes versioned SQL migration scripts |

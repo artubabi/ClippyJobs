@@ -28,7 +28,6 @@ public class DashboardQueryServiceTests
 
         public List<PendingProposalOverview> Proposals { get; } = [];
 
-
         public int? RecentCount { get; private set; }
 
         public (DateTimeOffset Since, int Count)? StoppedQuery { get; private set; }
