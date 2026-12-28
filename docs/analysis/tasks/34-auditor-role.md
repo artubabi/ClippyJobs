@@ -75,7 +75,7 @@ Use the `frontend-design` skill ([`CLAUDE.md`](../../../CLAUDE.md#frontend)).
 14. **Texts** in `en.json` and `pl.json`: the auditor area, the posting select, the sign-in changes. Remove unused keys (`recruiter.nav.fairnessAudits`, `dashboard.fairness.*`, `jobPostings.list.audit*`, the assistant ones). Rewrite texts that send the user to a page the auditor cannot open: `fairness.list.emptyText`, `whereToStart`, `postingsLink`, `toPostings`, and `errors.fairness_audit.agent_unavailable`, which points to the dashboard.
 
 ### Docs
-15. arc42: 1.1 (F6, F7, F10, F11), 1.3, 3.1 and 3.2 (diagrams and tables), 5.1, 5.2.10, 5.2.11, 5.3 (assistant mode), 5.5, 5.7, 6.1, 6.5, 6.8, 7.2, 8.3, 8.4.7, 8.4.8, 8.5.3, 8.11, 9, 10.2, 11, 12. Also `README.md` (set-up, assistant, fairness audit), `docs/demo.md` (parts 5 and 7: sign in as the auditor) and `docs/analysis/README.md` (baseline, route prefixes, status). Earlier task files keep their history. At the end search for `fairness`, `recruiter/login`, `only user role` and `14` tools to find what is left.
+15. arc42: 1.1 (F6, F7, F10, F11), 1.3, 3.1 and 3.2 (diagrams and tables), 5.1, 5.2.10, 5.2.11, 5.3 (assistant mode), 5.5, 5.7, 6.1, 6.5, 6.8, 7.2, 8.3, 8.4.7, 8.4.8, 8.5.3, 8.11, 9, 10.2, 11, 12. Also `README.md` (the auditor in the table of the section "Sign in" and the new address `/login`, assistant, fairness audit), `docs/demo.md` (parts 5 and 7: sign in as the auditor) and `docs/analysis/README.md` (baseline, route prefixes, status). Earlier task files keep their history. At the end search for `fairness`, `recruiter/login`, `only user role` and `14` tools to find what is left.
 
 ## Suggested order
 Each step leaves a system that builds. Commit 1: steps 1–3. Commit 2: steps 7–8 (before the endpoints move, so no tool calls a forbidden endpoint). Commit 3: steps 4–6 with 9–14 (the API and the app must change together). Commit 4: step 15 and the ADR, or the matching docs with each commit.
@@ -89,6 +89,7 @@ Each step leaves a system that builds. Commit 1: steps 1–3. Commit 2: steps 7�
 - [ ] Signing out and an expired token open `/login` from both areas. A signed-in user who opens the other area lands on their own home page.
 - [ ] The auditor exists after the migration of an empty and of an existing database, without a change in `.env`.
 - [ ] Audits made before this task are still listed and readable by the auditor.
+- [ ] The section "Sign in" of the README lists the auditor.
 - [ ] ADR-021 exists, and arc42, README and demo match the code.
 
 ## Tests

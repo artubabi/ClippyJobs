@@ -60,7 +60,8 @@ Paths are relative to `ClippyJobsApi/`.
 10. Remove `RECRUITER_LOGIN`, `RECRUITER_PASSWORD_HASH` and `RECRUITER_PASSWORD` from `docker-compose.yml`, `.env.example`, `scripts/init-env.sh` and `scripts/init-env.ps1`, with the functions that nothing else uses. The scripts no longer build the IdP image to compute a hash. At the end they print the demo sign-in `recruiter` / `recruiter`. Old lines in an existing `.env` have no effect; the README says that they can be deleted.
 
 ### Docs
-11. arc42: 2.1 (authentication), 2.2, 3 (user management), 5.4, 7.1 (`idp` service), 7.2, 8.2, 8.3, 8.5 (threat: known demo passwords), 9, 11.2 (D1). README (prerequisites, set-up, sign-in), `docs/demo.md` (parts 2 and 6: fixed login and password instead of `.env`), `docs/analysis/README.md` (baseline, status). At the end search for `RECRUITER_LOGIN`, `RECRUITER_PASSWORD`, `PASSWORD_HASH`, `UserRoles` and `Idp__Users`; earlier task files keep their history.
+11. arc42: 2.1 (authentication), 2.2, 3 (user management), 5.4, 7.1 (`idp` service), 7.2, 8.2, 8.3, 8.5 (threat: known demo passwords), 9, 11.2 (D1). README (prerequisites, set-up, and how to sign in, see step 12), `docs/demo.md` (part 2: link to the README section; part 6: the demo user in the commands instead of `.env`), `docs/analysis/README.md` (baseline, status). At the end search for `RECRUITER_LOGIN`, `RECRUITER_PASSWORD`, `PASSWORD_HASH`, `UserRoles` and `Idp__Users`; earlier task files keep their history.
+12. **How to sign in (README).** Today the README only points to the credentials printed by `scripts/init-env.sh`. Add a short section "Sign in" with the address of the sign-in page and a table of the demo users (login, password, role, what the user can do), and the note that the password is the same as the login because this is a demonstration version. This section is the only place that lists the demo users: the table of addresses in the README, `docs/demo.md` and arc42 link to it.
 
 ## Acceptance Criteria
 - [ ] After `docker compose up` on an empty database, `recruiter` / `recruiter` signs in and opens the recruiter panel. No step for the user is needed.
@@ -70,6 +71,7 @@ Paths are relative to `ClippyJobsApi/`.
 - [ ] An unknown login and a wrong password give the same answer, and each verifies exactly one hash.
 - [ ] The API, the MCP server, the assistant and the agent work without a code change.
 - [ ] The IdP projects and `Scripts/Idp` still contain no role names of the application.
+- [ ] The README says where and how to sign in, with the login and password of every demo user.
 - [ ] The set-up from the README works from scratch in bash and in PowerShell.
 
 ## Tests
