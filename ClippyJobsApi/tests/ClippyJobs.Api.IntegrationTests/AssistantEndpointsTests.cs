@@ -1,3 +1,4 @@
+using ClippyJobs.TestSupport;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -77,11 +78,12 @@ public class AssistantEndpointsTests(ClippyJobsApiFactory factory)
     [InlineData("too-short-secret")]
     public void A_missing_or_short_exchange_secret_stops_the_api_at_start_up(string secret)
     {
-        using var misconfigured = factory.WithWebHostBuilder(builder => builder.UseSetting("TokenExchange:ClientSecret", secret));
+        var exception = StartupFailure.Of(() =>
+        {
+            using var misconfigured = factory.WithWebHostBuilder(builder => builder.UseSetting("TokenExchange:ClientSecret", secret));
+            using var client = misconfigured.CreateClient();
+        });
 
-        var exception = Record.Exception(() => misconfigured.CreateClient());
-
-        Assert.NotNull(exception);
         Assert.Contains("ClientSecret", exception.ToString(), StringComparison.Ordinal);
     }
 
@@ -209,11 +211,12 @@ public class AssistantEndpointsTests(ClippyJobsApiFactory factory)
     [InlineData("5")]
     public void A_wait_outside_the_time_out_chain_stops_the_api_at_start_up(string seconds)
     {
-        using var misconfigured = factory.WithWebHostBuilder(builder => builder.UseSetting("Assistant:RequestTimeoutSeconds", seconds));
+        var exception = StartupFailure.Of(() =>
+        {
+            using var misconfigured = factory.WithWebHostBuilder(builder => builder.UseSetting("Assistant:RequestTimeoutSeconds", seconds));
+            using var client = misconfigured.CreateClient();
+        });
 
-        var exception = Record.Exception(() => misconfigured.CreateClient());
-
-        Assert.NotNull(exception);
         Assert.Contains("RequestTimeoutSeconds", exception.ToString(), StringComparison.Ordinal);
     }
 

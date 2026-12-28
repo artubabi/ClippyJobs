@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\ClippyJobs.TestSupport\ClippyJobs.TestSupport.csproj" />
     <ProjectReference Include="..\..\src\ClippyJobs.McpServer.Api\ClippyJobs.McpServer.Api.csproj" />
     <!-- Only for the contract tests against the API's DTO types and stages; the server itself references nothing from Core. -->
     <ProjectReference Include="..\..\src\ClippyJobs.Core.Application\ClippyJobs.Core.Application.csproj" />

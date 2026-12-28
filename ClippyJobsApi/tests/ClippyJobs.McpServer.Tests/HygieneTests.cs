@@ -1,3 +1,4 @@
+using ClippyJobs.TestSupport;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -68,9 +69,11 @@ public class HygieneTests
     [InlineData("too-short-key-0123456789abcdef")]
     public void A_missing_or_short_service_key_stops_the_server(string? key)
     {
-        using var factory = new KeyFactory(key);
-
-        var exception = Assert.ThrowsAny<Exception>(() => factory.Server);
+        var exception = StartupFailure.Of(() =>
+        {
+            using var factory = new KeyFactory(key);
+            using var server = factory.Server;
+        });
 
         var validation = Assert.IsType<OptionsValidationException>(exception.GetBaseException());
         Assert.Contains("ServiceApiKey", validation.Message, StringComparison.Ordinal);
