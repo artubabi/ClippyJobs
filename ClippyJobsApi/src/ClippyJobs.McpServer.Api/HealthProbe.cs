@@ -5,13 +5,16 @@ public static class HealthProbe
 {
     public const string Command = "healthcheck";
 
+    /// <summary>The certificate of the server is valid for <c>localhost</c> and its service name, not for an address.</summary>
+    public static Uri Address(string? httpsPorts) =>
+        new($"https://localhost:{(httpsPorts?.Split(';', ',')[0] is { Length: > 0 } port ? port : "8443")}/health");
+
     public static async Task<int> RunAsync()
     {
-        var port = Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS")?.Split(';', ',')[0] is { Length: > 0 } value ? value : "8080";
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
         try
         {
-            using var response = await client.GetAsync(new Uri($"http://127.0.0.1:{port}/health"));
+            using var response = await client.GetAsync(Address(Environment.GetEnvironmentVariable("ASPNETCORE_HTTPS_PORTS")));
             return response.IsSuccessStatusCode ? 0 : 1;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)

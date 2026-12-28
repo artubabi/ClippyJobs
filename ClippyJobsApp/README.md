@@ -10,7 +10,7 @@ To start a local development server, run:
 ng serve
 ```
 
-The dev server forwards `/api` to `http://localhost:5001` (prefix stripped) and `/idp` to `http://localhost:5002` ([`proxy.conf.json`](proxy.conf.json)), like nginx does in Docker.
+The dev server forwards `/api` to `https://localhost:5001` (prefix stripped) and `/idp` to `https://localhost:5002` ([`proxy.conf.json`](proxy.conf.json)), like nginx does in Docker. The proxy does not check the local certificates (`secure: false`). To use a host started with `dotnet run`, change the address in that file to the one in its `launchSettings.json`. The identity provider answers only over HTTPS, so it needs the .NET development certificate (`dotnet dev-certs https`).
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 

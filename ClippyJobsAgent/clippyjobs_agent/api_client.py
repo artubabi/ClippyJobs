@@ -1,3 +1,4 @@
+import ssl
 from typing import Any
 from uuid import UUID
 
@@ -24,8 +25,10 @@ class ApiError(Exception):
         self.errors = errors or {}
 
 
-def create_http_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=_TIMEOUT, follow_redirects=False)
+def create_http_client(ca_file: str | None = None) -> httpx.AsyncClient:
+    """The client for the API and the IdP. With a CA file it trusts only that authority."""
+    verify = ssl.create_default_context(cafile=ca_file) if ca_file else True
+    return httpx.AsyncClient(timeout=_TIMEOUT, follow_redirects=False, verify=verify)
 
 
 class ClippyJobsApiClient:

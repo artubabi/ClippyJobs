@@ -28,7 +28,7 @@ COPY --from=build /app/publish .
 # Writable log directory for the non-root user (also the mount point of the logs volume)
 RUN mkdir logs && chown $APP_UID logs
 
-# Non-root user provided by the official image; listens on 8080 by default
+# Non-root user provided by the official image
 USER $APP_UID
-EXPOSE 8080
+EXPOSE 8443
 ENTRYPOINT ["dotnet", "ClippyJobs.Api.dll"]

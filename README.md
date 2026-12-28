@@ -36,6 +36,27 @@ ANTHROPIC_API_KEY=sk-ant-...
 
 The first start builds all images, migrates the database and seeds the demo data (`SEED_SYNTHETIC_DATA=true`, contents: [arc42 8.10](docs/arc42/08-crosscutting-concepts.md#810-synthetic-data)).
 
+### Trust the certificate
+
+Everything is served over HTTPS with certificates that the first start creates ([arc42 7.1](docs/arc42/07-deployment-view.md#certificates)). Until your computer trusts their authority, the browser shows a warning. Copy the authority out of the container and import it once, on the computer where the browser runs:
+
+```bash
+docker compose cp app:/certs/ca.crt ca.crt
+```
+
+| System | Import |
+|---|---|
+| Windows (PowerShell) | `Import-Certificate -FilePath ca.crt -CertStoreLocation Cert:\CurrentUser\Root` and confirm the question |
+| macOS | `security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db ca.crt` |
+| Linux (Debian, Ubuntu) | For Chrome (package `libnss3-tools`, Chrome started at least once): `certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n ClippyJobs -i ca.crt` |
+| Firefox on any system | Settings, "View Certificates", "Authorities", "Import", and tick "identify websites" |
+
+Restart the browser afterwards. The import trusts only ClippyJobs: the key of the authority no longer exists, so nobody can sign another certificate with it.
+
+- `docker compose down -v` deletes the certificates, and `docker compose up` renews them after about two years. After a renewal run `docker compose restart`, because running services keep the old certificates. `docker compose logs certs` says whether they were created or kept.
+- New certificates need a new import. Delete the old "ClippyJobs local CA" first, in the same place; on Linux with `certutil -d sql:$HOME/.pki/nssdb -D -n ClippyJobs`. This also undoes the import.
+- If Docker runs in a virtual machine and the browser outside it, copy `ca.crt` to that computer and forward the ports 8443, 5001 and 5002 to its `localhost`, for example `vagrant ssh -- -L 8443:127.0.0.1:8443 -L 5001:127.0.0.1:5001 -L 5002:127.0.0.1:5002`. The certificates are valid only for `localhost`.
+
 ### What needs an Anthropic API key
 
 Everything except the agent works without a key: careers portal, sign-in, postings, pipeline, rejection with audit history. Without `ANTHROPIC_API_KEY` the `agent` container starts in degraded mode and refuses runs. The recruiter dashboard and the screening panel then show the agent as "not configured" and the panel disables Start (if a start still reaches the API, it answers `screening.agent_unavailable`, HTTP 502), a fairness audit is refused at the start (`fairness_audit.agent_unavailable`, HTTP 502), and the AI assistant answers that it is not available (`assistant.agent_unavailable`, HTTP 502). Details: [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets) and [5.2.8](docs/arc42/05-building-block-view.md#528-screening-api). Runs with a key cost real money, within the limits of [arc42 8.4.4](docs/arc42/08-crosscutting-concepts.md#844-budget-loop-and-rate-limits).
@@ -44,17 +65,17 @@ Everything except the agent works without a key: careers portal, sign-in, postin
 
 | What | URL |
 |------|-----|
-| Careers portal | <http://localhost:8080/careers> |
-| Recruiter panel | <http://localhost:8080/recruiter> ([sign in](#sign-in)) |
-| Auditor area | <http://localhost:8080/auditor> ([sign in](#sign-in)) |
-| API health | <http://localhost:8080/api/health> (directly: <http://localhost:5001/health>) |
-| Identity provider discovery | <http://localhost:8080/idp/.well-known/openid-configuration> (directly: <http://localhost:5002/.well-known/openid-configuration>) |
+| Careers portal | <https://localhost:8443/careers> |
+| Recruiter panel | <https://localhost:8443/recruiter> ([sign in](#sign-in)) |
+| Auditor area | <https://localhost:8443/auditor> ([sign in](#sign-in)) |
+| API health | <https://localhost:8443/api/health> (directly: <https://localhost:5001/health>) |
+| Identity provider discovery | <https://localhost:8443/idp/.well-known/openid-configuration> (directly: <https://localhost:5002/.well-known/openid-configuration>) |
 
 Ports and the role of each container: [arc42 7.1](docs/arc42/07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment).
 
 ## Sign in
 
-Recruiters and auditors sign in at <http://localhost:8080/login>, and the role decides which area opens. The database migrator creates these demo users:
+Recruiters and auditors sign in at <https://localhost:8443/login>, and the role decides which area opens. The database migrator creates these demo users:
 
 | Login | Password | Role | Can do |
 |---|---|---|---|
@@ -78,7 +99,7 @@ If Docker runs in a virtual machine and the tool outside it, open an SSH tunnel 
 
 ## MCP server
 
-The `mcp` container (`clippyjobs-mcp`) offers the live data of the recruiter panel and this documentation as read-only tools to AI clients over the Model Context Protocol, at `http://mcp:8080/mcp` inside the compose network only (no host port). A client (the [AI assistant](#ai-assistant) is the first) sends `X-Service-Key: <MCP_SERVICE_API_KEY>` and a token of the recruiter for the MCP server as `Authorization: Bearer` (`POST /connect/token` with the `password` grant and `resource=http://mcp:8080/mcp`; the token of the panel is refused), and sees exactly what the recruiter sees; no tool changes anything. Without `MCP_SERVICE_API_KEY` (at least 32 characters) only this container stops and the assistant is unavailable, so run `scripts/init-env.sh` again on an older `.env`. The documentation is copied into the image, so rebuild it (`docker compose up -d --build mcp`) after a documentation change. Tools, authentication and limits: [arc42 5.7](docs/arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp).
+The `mcp` container (`clippyjobs-mcp`) offers the live data of the recruiter panel and this documentation as read-only tools to AI clients over the Model Context Protocol, at `https://mcp:8443/mcp` inside the compose network only (no host port). A client (the [AI assistant](#ai-assistant) is the first) sends `X-Service-Key: <MCP_SERVICE_API_KEY>` and a token of the recruiter for the MCP server as `Authorization: Bearer` (`POST /connect/token` with the `password` grant and `resource=https://mcp:8443/mcp`; the token of the panel is refused), and sees exactly what the recruiter sees; no tool changes anything. Without `MCP_SERVICE_API_KEY` (at least 32 characters) only this container stops and the assistant is unavailable, so run `scripts/init-env.sh` again on an older `.env`. The documentation is copied into the image, so rebuild it (`docker compose up -d --build mcp`) after a documentation change. Tools, authentication and limits: [arc42 5.7](docs/arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp).
 
 ## AI assistant
 

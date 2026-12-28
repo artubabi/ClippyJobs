@@ -55,34 +55,34 @@ flowchart LR
 
     cbrowser -- "HTTPS" --> app
     rbrowser -- "HTTPS" --> app
-    app -- "HTTP /api/public/* (anonymous, rate limited)" --> api
-    app -- "HTTP /api/* (Bearer JWT)" --> api
-    app -- "HTTP /idp/*: token" --> idp
-    api -- "HTTP: discovery + JWKS, token exchange" --> idp
-    api -- "HTTP: POST /runs, POST /assistant, GET /health" --> agent
-    agent -- "HTTP: MCP, service key + MCP token" --> mcp
-    agent -- "HTTP /api/agent/*, Bearer JWT (Agent role)" --> api
-    agent -- "HTTP: client credentials" --> idp
+    app -- "HTTPS /api/public/* (anonymous, rate limited)" --> api
+    app -- "HTTPS /api/* (Bearer JWT)" --> api
+    app -- "HTTPS /idp/*: token" --> idp
+    api -- "HTTPS: discovery + JWKS, token exchange" --> idp
+    api -- "HTTPS: POST /runs, POST /assistant, GET /health" --> agent
+    agent -- "HTTPS: MCP, service key + MCP token" --> mcp
+    agent -- "HTTPS /api/agent/*, Bearer JWT (Agent role)" --> api
+    agent -- "HTTPS: client credentials" --> idp
     agent -- "HTTPS: Messages API" --> anthropic
-    mcp -- "HTTP: discovery + JWKS, token exchange" --> idp
-    mcp -- "HTTP /api/* GET, Bearer JWT (exchanged API token)" --> api
+    mcp -- "HTTPS: discovery + JWKS, token exchange" --> idp
+    mcp -- "HTTPS /api/* GET, Bearer JWT (exchanged API token)" --> api
     api -- "TDS (EF Core), schema dbo" --> db
     idp -- "TDS (EF Core), schema idp" --> db
 ```
 
 | Channel | Protocol | Description |
 |---------|----------|-------------|
-| Browser → ClippyJobsApp | HTTP(S) | Static SPA. nginx proxies `/api/` to the API and `/idp/` to the IdP, so the browser talks to a single origin. |
-| SPA (candidate) → API | HTTP, JSON | `/api/public/*` endpoints without authentication: published postings, CV names, application submission (`{ cvName }`). Rate limited per IP. |
-| SPA (recruiter, auditor) → IdP | HTTP, form | `POST /connect/token` (`password` grant) returns a JWT with the user's roles. |
-| SPA (recruiter) → API | HTTP, JSON, `Authorization: Bearer` | Recruiter endpoints protected by the `Recruiter` policy. |
-| SPA (auditor) → API | HTTP, JSON, `Authorization: Bearer` | Fairness audit endpoints protected by the `Auditor` policy. |
-| API → IdP, clippyjobs-mcp → IdP | HTTP, form | OpenID discovery and public keys (JWKS) to verify token signatures, and token exchange with the own client credentials ([5.4](05-building-block-view.md#token-exchange)). |
-| API → clippyjobs-agent | HTTP, JSON | Starts a run (`POST /runs`), authenticated with a shared service key, and reads the agent status from the anonymous `GET /health` for the dashboard and the screening panel ([5.2.3](05-building-block-view.md#523-infrastructure)). Internal network only. |
-| API → clippyjobs-agent (assistant) | HTTP, JSON | One recruiter question (`POST /assistant`) with the service key and the exchanged MCP token in `X-Recruiter-Token`; the answer comes back in the same response ([5.2.12](05-building-block-view.md#5212-assistant-api), [5.3](05-building-block-view.md#assistant-mode)). |
-| clippyjobs-agent → clippyjobs-mcp | HTTP, MCP Streamable HTTP | The assistant's only tool source: the CLI connects with the MCP service key and the MCP token it got from the API ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)). |
-| clippyjobs-agent → API | HTTP, JSON, `Authorization: Bearer` | Agent tools call narrow `/api/agent/*` endpoints protected by the `Agent` policy. |
-| clippyjobs-agent → IdP | HTTP, form | `client_credentials` grant, returns a JWT with the client's roles. |
-| MCP client → clippyjobs-mcp → API | HTTP, MCP Streamable HTTP; JSON, `Authorization: Bearer` | Read-only tools for AI clients inside the compose network (the assistant is the first): the client sends the service key and a token for the MCP server, the MCP server validates it, exchanges it for an API token and calls the recruiter endpoints with `GET` only ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)). |
+| Browser → ClippyJobsApp | HTTPS | Static SPA. nginx proxies `/api/` to the API and `/idp/` to the IdP, so the browser talks to a single origin. |
+| SPA (candidate) → API | HTTPS, JSON | `/api/public/*` endpoints without authentication: published postings, CV names, application submission (`{ cvName }`). Rate limited per IP. |
+| SPA (recruiter, auditor) → IdP | HTTPS, form | `POST /connect/token` (`password` grant) returns a JWT with the user's roles. |
+| SPA (recruiter) → API | HTTPS, JSON, `Authorization: Bearer` | Recruiter endpoints protected by the `Recruiter` policy. |
+| SPA (auditor) → API | HTTPS, JSON, `Authorization: Bearer` | Fairness audit endpoints protected by the `Auditor` policy. |
+| API → IdP, clippyjobs-mcp → IdP | HTTPS, form | OpenID discovery and public keys (JWKS) to verify token signatures, and token exchange with the own client credentials ([5.4](05-building-block-view.md#token-exchange)). |
+| API → clippyjobs-agent | HTTPS, JSON | Starts a run (`POST /runs`), authenticated with a shared service key, and reads the agent status from the anonymous `GET /health` for the dashboard and the screening panel ([5.2.3](05-building-block-view.md#523-infrastructure)). Internal network only. |
+| API → clippyjobs-agent (assistant) | HTTPS, JSON | One recruiter question (`POST /assistant`) with the service key and the exchanged MCP token in `X-Recruiter-Token`; the answer comes back in the same response ([5.2.12](05-building-block-view.md#5212-assistant-api), [5.3](05-building-block-view.md#assistant-mode)). |
+| clippyjobs-agent → clippyjobs-mcp | HTTPS, MCP Streamable HTTP | The assistant's only tool source: the CLI connects with the MCP service key and the MCP token it got from the API ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)). |
+| clippyjobs-agent → API | HTTPS, JSON, `Authorization: Bearer` | Agent tools call narrow `/api/agent/*` endpoints protected by the `Agent` policy. |
+| clippyjobs-agent → IdP | HTTPS, form | `client_credentials` grant, returns a JWT with the client's roles. |
+| MCP client → clippyjobs-mcp → API | HTTPS, MCP Streamable HTTP; JSON, `Authorization: Bearer` | Read-only tools for AI clients inside the compose network (the assistant is the first): the client sends the service key and a token for the MCP server, the MCP server validates it, exchanges it for an API token and calls the recruiter endpoints with `GET` only ([5.7](05-building-block-view.md#57-level-2--clippyjobs-mcp)). |
 | clippyjobs-agent → Anthropic API | HTTPS | The only outbound Internet traffic. The API key exists only in the agent container. |
 | .NET hosts → MS SQL | TDS | EF Core through repositories. Core uses the default schema and the IdP uses the `idp` schema. The DbUp migrator creates both. |

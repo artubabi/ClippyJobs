@@ -74,7 +74,7 @@ public static class DependencyInjection
         services.AddTransient<IApiTokenExchange, ApiTokenExchange>();
         services.AddTokenExchangeClient(configuration, settings =>
             {
-                settings.TokenEndpoint = new Uri("http://idp:8080/connect/token");
+                settings.TokenEndpoint = new Uri("https://idp:8443/connect/token");
                 settings.ClientId = "clippyjobs-mcp";
                 settings.Audience = "clippyjobs-api";
                 settings.Scope = "api:read";

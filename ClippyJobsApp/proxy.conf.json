@@ -1,11 +1,11 @@
 {
   "/api": {
-    "target": "http://localhost:5001",
+    "target": "https://localhost:5001",
     "secure": false,
     "pathRewrite": { "^/api": "" }
   },
   "/idp": {
-    "target": "http://localhost:5002",
+    "target": "https://localhost:5002",
     "secure": false,
     "pathRewrite": { "^/idp": "" }
   }

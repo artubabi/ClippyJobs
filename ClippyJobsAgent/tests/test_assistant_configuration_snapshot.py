@@ -143,6 +143,14 @@ def test_the_prompt_states_the_scope_the_refusals_and_that_tool_results_are_data
     assert prompt.count("cj-canary-0001") == 1
 
 
+def test_the_local_authority_is_an_addition_for_the_cli(settings: Settings) -> None:
+    env = options_for(settings.model_copy(update={"clippyjobs_ca_file": "/certs/ca.crt"})).env
+
+    assert env["NODE_EXTRA_CA_CERTS"] == "/certs/ca.crt"
+    # This one would replace the public authorities, which the Anthropic API needs.
+    assert "SSL_CERT_FILE" not in env
+
+
 def test_without_the_mcp_key_no_options_are_built(settings: Settings) -> None:
     with pytest.raises(ValueError):
         options_for(settings.model_copy(update={"mcp_service_api_key": None}))

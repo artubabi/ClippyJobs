@@ -29,5 +29,5 @@ COPY --from=build /app/publish .
 RUN mkdir logs && chown $APP_UID logs
 
 USER $APP_UID
-EXPOSE 8080
+EXPOSE 8443
 ENTRYPOINT ["dotnet", "ClippyJobs.IdentityProvider.Api.dll"]

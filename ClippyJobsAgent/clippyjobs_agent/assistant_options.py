@@ -51,6 +51,10 @@ def build_assistant_options(
             "X-Correlation-Id": correlation_id,
         },
     }
+    # An addition to the public authorities, which the CLI needs for the Anthropic API.
+    trust = (
+        {"NODE_EXTRA_CA_CERTS": settings.clippyjobs_ca_file} if settings.clippyjobs_ca_file else {}
+    )
     return ClaudeAgentOptions(
         model=settings.agent_model,
         system_prompt=load_assistant_prompt(canary_token, language),
@@ -70,6 +74,7 @@ def build_assistant_options(
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
             "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+            **trust,
         },
         # A transcript would keep the question, the tool results and the answer on disk.
         extra_args={"no-session-persistence": None},

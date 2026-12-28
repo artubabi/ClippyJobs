@@ -13,5 +13,6 @@ WORKDIR /app
 COPY --from=build /app /app
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER agent
-EXPOSE 8080
-CMD ["uvicorn", "clippyjobs_agent.main:create", "--factory", "--host", "0.0.0.0", "--port", "8080"]
+EXPOSE 8443
+CMD ["uvicorn", "clippyjobs_agent.main:create", "--factory", "--host", "0.0.0.0", "--port", "8443", \
+     "--ssl-certfile", "/certs/tls.crt", "--ssl-keyfile", "/certs/tls.key"]

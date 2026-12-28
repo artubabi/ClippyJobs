@@ -31,6 +31,9 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
 
     public static string ClientSecret { get; } = $"secret-{Guid.NewGuid():N}";
 
+    // The IdP refuses plain HTTP
+    public IdpFactory() => ClientOptions.BaseAddress = new Uri("https://localhost");
+
     public SqlServerFixture Database { get; } = new();
 
     public string SigningKeyPem { get; } = RSA.Create(2048).ExportPkcs8PrivateKeyPem();

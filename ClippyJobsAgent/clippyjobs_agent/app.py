@@ -31,7 +31,7 @@ class AgentNotConfiguredError(Exception):
 
 
 def create_app(settings: Settings, run_query: SdkQuery = sdk_query) -> FastAPI:
-    http = create_http_client()
+    http = create_http_client(settings.clippyjobs_ca_file)
     tokens = TokenClient(
         http,
         settings.idp_url,
