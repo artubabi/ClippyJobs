@@ -352,7 +352,7 @@ flowchart LR
 |----------|--------|------------|--------------|
 | Spoofing | Impersonating the recruiter or the agent | RS256 JWT from the IdP, short lifetimes, `iss`/`aud` validation, separate credentials and roles | T3, T16 |
 | Spoofing | Password brute force | High-entropy client secrets, token bucket on the token endpoint, generic error messages | T16 |
-| Spoofing | Signing in with the publicly known password of a demo user | Accepted for the demonstration: only synthetic data ([2.2](02-architecture-constraints.md#22-organisational-constraints)), never run it with real data or open to the Internet ([D1](11-risks-and-technical-debt.md#112-technical-debt-deliberate-simplifications)) | – |
+| Spoofing | Signing in with the publicly known password of a demo user | Accepted for the demonstration: only synthetic data ([2.2](02-architecture-constraints.md#22-organisational-constraints)), never run it with real data or open to the Internet ([D1](11-risks-and-technical-debt.md#112-technical-debt-deliberate-simplifications)) | None (accepted risk) |
 | Spoofing | Mass anonymous applications | Per-IP token bucket, one active application per CV and posting ([ADR-015](adr/ADR-015-one-active-application-per-cv-and-posting.md)), applications only for `Published` postings, recruiter review. No automatic screening, so spam generates no model cost. | T6 |
 | Tampering | Uploading a malicious or manipulated CV | Not possible: candidates choose only predefined CVs by name ([ADR-011](adr/ADR-011-anonymous-applications-with-predefined-cvs.md)). | T6 |
 | Tampering | Changing assessments or pipeline stages bypassing the rules | Rules in entities, policies on endpoints, input validation, parameterised EF queries | T3, T4, T9, T10 |
@@ -387,7 +387,7 @@ flowchart LR
 
 ### 8.5.3 Verification
 
-Every row of the tables above names the suites that verify it (`T`) or a manual check (`M`). The suites are regression tests of the safeguards, not of features. They run in CI: `dotnet test ClippyJobsApi.slnx` (needs Docker for the database tests) and, in `ClippyJobsAgent/`, `uv run pytest`; the assistant's panel tests run with `npm run test:ci` in `ClippyJobsApp/`.
+Every row of the tables above names the suites that verify it (`T`) or a manual check (`M`), except an accepted risk. The suites are regression tests of the safeguards, not of features. They run in CI: `dotnet test ClippyJobsApi.slnx` (needs Docker for the database tests) and, in `ClippyJobsAgent/`, `uv run pytest`; the assistant's panel tests run with `npm run test:ci` in `ClippyJobsApp/`.
 
 | ID | Suite | What it proves |
 |----|-------|----------------|
