@@ -25,6 +25,8 @@ public static class OpenIddictSetup
                 server.RequireProofKeyForCodeExchange();
                 // "plain" sends the verifier itself, so it protects nothing
                 server.Configure(options => options.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain));
+                // Registered by default. Nobody needs an ID token, and it would get a row in the token table.
+                server.Configure(options => options.Scopes.Remove(Scopes.OpenId));
                 server.SetAuthorizationCodeLifetime(CodeLifetime);
                 server.DisableAccessTokenEncryption();
                 server.AddEphemeralEncryptionKey();

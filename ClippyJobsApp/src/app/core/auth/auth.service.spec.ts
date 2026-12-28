@@ -230,12 +230,17 @@ describe('AuthService', () => {
     const service = TestBed.inject(AuthService);
     await signIn(service, 'Recruiter', 60);
 
+    const navigate = openPage('/recruiter');
+
     vi.advanceTimersByTime(59_000);
     expect(service.isAuthenticated()).toBe(true);
 
     vi.advanceTimersByTime(2_000);
     expect(service.isAuthenticated()).toBe(false);
     expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/login');
+    // It would end a newer session of another tab.
+    http().expectNone('/idp/account/logout');
   });
 
   it('signs out and clears the stored token on logout', async () => {

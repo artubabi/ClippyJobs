@@ -6,12 +6,12 @@ public class ClientOptionsTests
 {
     private const string Callback = "https://app.test/auth/callback";
 
-    private static IdpClientOptions Public(params string[] redirectUris) => new() { ClientId = "app", Public = true, RedirectUris = [.. redirectUris] };
+    private static IdpClientOptions Public(IEnumerable<string> redirectUris) => new() { ClientId = "app", Public = true, RedirectUris = [.. redirectUris] };
 
     [Fact]
     public void A_public_client_has_redirect_addresses_and_no_secret()
     {
-        var client = Public(Callback, "http://localhost:4200/auth/callback").ToClient();
+        var client = Public([Callback, "http://localhost:4200/auth/callback"]).ToClient();
 
         Assert.True(client.IsPublic);
         Assert.Null(client.ClientSecret);
@@ -30,22 +30,22 @@ public class ClientOptionsTests
 
     public static TheoryData<string, IdpClientOptions> Refused()
     {
-        var withSecret = Public(Callback);
+        var withSecret = Public([Callback]);
         withSecret.ClientSecret = "secret-value";
-        var withRole = Public(Callback);
+        var withRole = Public([Callback]);
         withRole.Roles = ["Writer"];
-        var withExchange = Public(Callback);
+        var withExchange = Public([Callback]);
         withExchange.Exchange = [new IdpExchangeOptions()];
         return new()
         {
             { "public with a secret", withSecret },
             { "public with a role", withRole },
             { "public with an exchange rule", withExchange },
-            { "public without an address", Public() },
-            { "public with a relative address", Public("/auth/callback") },
-            { "public with a script address", Public("javascript:alert(1)") },
-            { "public with a fragment", Public(Callback + "#x") },
-            { "public with one wrong address", Public(Callback, "") },
+            { "public without an address", Public([]) },
+            { "public with a relative address", Public(["/auth/callback"]) },
+            { "public with a script address", Public(["javascript:alert(1)"]) },
+            { "public with a fragment", Public([Callback + "#x"]) },
+            { "public with one wrong address", Public([Callback, ""]) },
             { "confidential without a secret", new IdpClientOptions { ClientId = "svc" } },
             { "confidential with an address", new IdpClientOptions { ClientId = "svc", ClientSecret = "secret-value", RedirectUris = [Callback] } },
         };

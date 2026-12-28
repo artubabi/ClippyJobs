@@ -188,15 +188,31 @@ export class AuthService {
    * because it would find the session and sign the user in again.
    */
   logout(): Promise<void> {
-    clearTimeout(this.expiryTimer);
-    this.session.set(undefined);
-    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    this.dropToken();
     this.signingOut ??= this.endSession().finally(() => (this.signingOut = undefined));
     return this.signingOut;
   }
 
   hasRole(role: string) {
     return this.roles().includes(role);
+  }
+
+  /** The session has ended with the token. A call to the identity provider could only end a newer one, started in another tab. */
+  private expire() {
+    this.dropToken();
+    if (this.isInProtectedArea()) {
+      void this.router.navigateByUrl(LOGIN_URL);
+    }
+  }
+
+  private dropToken() {
+    clearTimeout(this.expiryTimer);
+    this.session.set(undefined);
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+
+  private isInProtectedArea() {
+    return PROTECTED_AREAS.some((area) => this.router.url.startsWith(area));
   }
 
   private async endSession() {
@@ -209,7 +225,7 @@ export class AuthService {
       ended = false;
       this.notifications.error(this.transloco.translate('login.signOutFailed'));
     }
-    if (PROTECTED_AREAS.some((area) => this.router.url.startsWith(area))) {
+    if (this.isInProtectedArea()) {
       // The login page would leave the app at once and take the message with it.
       await this.router.navigateByUrl(ended ? LOGIN_URL : PUBLIC_URL);
     }
@@ -227,7 +243,7 @@ export class AuthService {
     this.session.set(session);
     sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
     clearTimeout(this.expiryTimer);
-    this.expiryTimer = setTimeout(() => void this.logout(), session.expiresAt - Date.now());
+    this.expiryTimer = setTimeout(() => this.expire(), session.expiresAt - Date.now());
     return true;
   }
 }

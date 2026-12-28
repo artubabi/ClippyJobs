@@ -40,7 +40,12 @@ public static class AccountEndpoints
 
     private static async Task<IResult> SignOutAsync(HttpContext context)
     {
-        await context.SignOutAsync(SessionSetup.Scheme);
+        // The browser sends the cookie only for requests of its own site, so another site cannot sign the user out
+        if (context.Request.Cookies.ContainsKey(SessionSetup.CookieName))
+        {
+            await context.SignOutAsync(SessionSetup.Scheme);
+        }
+
         return Results.NoContent();
     }
 }

@@ -113,7 +113,7 @@ public class AuthorizationCodeFlowTests(IdpFactory factory)
         using var client = factory.CreateClient();
         var code = await CodeFlow.CodeAsync(client, await SessionAsync(client));
 
-        using var response = await CodeFlow.RedeemAsync(client, code, (parameter, value));
+        using var response = await CodeFlow.RedeemAsync(client, code, [(parameter, value)]);
 
         await AssertRefusedAsync(response, error);
     }
@@ -124,7 +124,7 @@ public class AuthorizationCodeFlowTests(IdpFactory factory)
         using var client = factory.CreateClient();
         var code = await CodeFlow.CodeAsync(client, await SessionAsync(client));
 
-        using var response = await CodeFlow.RedeemAsync(client, code, ("client_id", IdpFactory.ClientId), ("client_secret", IdpFactory.ClientSecret));
+        using var response = await CodeFlow.RedeemAsync(client, code, [("client_id", IdpFactory.ClientId), ("client_secret", IdpFactory.ClientSecret)]);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.DoesNotContain("access_token", await response.Content.ReadAsStringAsync(CancellationToken.None), StringComparison.Ordinal);
@@ -142,6 +142,8 @@ public class AuthorizationCodeFlowTests(IdpFactory factory)
         { "client_id", IdpFactory.ClientId },
         { "response_type", "token" },
         { "scope", "read-second" },
+        { "scope", "openid" },
+        { "scope", "offline_access" },
         { "resource", "https://mcp:8443/mcp" },
     };
 
@@ -152,7 +154,7 @@ public class AuthorizationCodeFlowTests(IdpFactory factory)
         using var client = factory.CreateClient();
         var cookie = await SessionAsync(client);
 
-        using var response = await CodeFlow.AuthorizeAsync(client, cookie, (parameter, value));
+        using var response = await CodeFlow.AuthorizeAsync(client, cookie, [(parameter, value)]);
 
         var location = response.Headers.Location?.OriginalString ?? string.Empty;
         Assert.DoesNotContain("code=", location, StringComparison.Ordinal);
@@ -179,6 +181,28 @@ public class AuthorizationCodeFlowTests(IdpFactory factory)
         Assert.InRange((await TokenRequests.ReadJsonAsync(second)).GetProperty("expires_in").GetInt32(), 40, 60);
         Assert.StartsWith("/login?", ended.Headers.Location!.OriginalString, StringComparison.Ordinal);
         Assert.False(second.Headers.Contains("Set-Cookie"));
+    }
+
+    [Fact]
+    public async Task A_code_that_is_redeemed_late_gives_no_token_beyond_the_session()
+    {
+        var clock = new ManualClock();
+        await using var host = WithClock(clock);
+        using var client = host.CreateClient();
+        var cookie = await SessionAsync(client);
+        clock.Offset = new TimeSpan(0, 59, 15);
+        var inTime = await CodeFlow.CodeAsync(client, cookie);
+        var late = await CodeFlow.CodeAsync(client, cookie);
+
+        clock.Offset = new TimeSpan(0, 59, 45);
+        using var token = await CodeFlow.RedeemAsync(client, inTime);
+        clock.Offset = new TimeSpan(0, 60, 5);
+        using var refused = await CodeFlow.RedeemAsync(client, late);
+
+        var body = await TokenRequests.ReadJsonAsync(token);
+        Assert.InRange(body.GetProperty("expires_in").GetInt32(), 1, 15);
+        Assert.False(new JsonWebToken(body.GetProperty("access_token").GetString()).TryGetPayloadValue<object>("session_end", out _));
+        await AssertRefusedAsync(refused, "invalid_grant");
     }
 
     [Fact]
@@ -276,6 +300,8 @@ public class AuthorizationCodeFlowTests(IdpFactory factory)
         using var withoutSession = await client.PostAsync("/account/logout", null, CancellationToken.None);
 
         Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.NoContent), (response.StatusCode, withoutSession.StatusCode));
+        // A request of another site arrives without the cookie and must change nothing
+        Assert.False(withoutSession.Headers.Contains("Set-Cookie"));
         var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
         Assert.StartsWith("idp-session=; expires=Thu, 01 Jan 1970", cookie, StringComparison.Ordinal);
         Assert.Contains("path=/idp", cookie, StringComparison.Ordinal);

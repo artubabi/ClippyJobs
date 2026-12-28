@@ -28,7 +28,7 @@ public static class CodeFlow
     }
 
     /// <param name="changes">Parameters to replace; null removes one.</param>
-    public static async Task<HttpResponseMessage> AuthorizeAsync(HttpClient client, string? cookie, params (string Name, string? Value)[] changes)
+    public static async Task<HttpResponseMessage> AuthorizeAsync(HttpClient client, string? cookie, IReadOnlyList<(string Name, string? Value)>? changes = null)
     {
         var parameters = Apply(
             new Dictionary<string, string?>
@@ -65,7 +65,7 @@ public static class CodeFlow
         return CodeOf(response);
     }
 
-    public static Task<HttpResponseMessage> RedeemAsync(HttpClient client, string code, params (string Name, string? Value)[] changes) =>
+    public static Task<HttpResponseMessage> RedeemAsync(HttpClient client, string code, IReadOnlyList<(string Name, string? Value)>? changes = null) =>
         client.PostAsync(
             "/connect/token",
             new FormUrlEncodedContent(Apply(
@@ -91,9 +91,9 @@ public static class CodeFlow
         return (await TokenRequests.ReadJsonAsync(response)).GetProperty("access_token").GetString()!;
     }
 
-    private static Dictionary<string, string?> Apply(Dictionary<string, string?> parameters, (string Name, string? Value)[] changes)
+    private static Dictionary<string, string?> Apply(Dictionary<string, string?> parameters, IReadOnlyList<(string Name, string? Value)>? changes)
     {
-        foreach (var (name, value) in changes)
+        foreach (var (name, value) in changes ?? [])
         {
             parameters.Remove(name);
             if (value is not null)

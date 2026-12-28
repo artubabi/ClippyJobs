@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Claims;
+using ClippyJobs.IdentityProvider.Application.Sessions;
 using ClippyJobs.IdentityProvider.Application.Tokens;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
@@ -19,7 +22,7 @@ public static class TokenEndpoints
         return app;
     }
 
-    private static async Task<IResult> HandleAsync(HttpContext context, TokenService tokens)
+    private static async Task<IResult> HandleAsync(HttpContext context, TokenService tokens, UserSessionService sessions)
     {
         var request = context.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException("The OpenID Connect request cannot be retrieved.");
@@ -32,10 +35,19 @@ public static class TokenEndpoints
 
         if (request.IsAuthorizationCodeGrantType())
         {
-            return ToResult(new TokenResult.Granted(presented ?? throw new InvalidOperationException("The principal of the code is missing.")));
+            return ToResult(Redeem(presented ?? throw new InvalidOperationException("The principal of the code is missing."), sessions));
         }
 
         return ToResult(await tokens.IssueAsync(TokenRequestMapper.Map(request, presented), context.RequestAborted));
+    }
+
+    /// <summary>The lifetime counts from now, not from the time the code was made, so that the token ends with the session.</summary>
+    private static TokenResult Redeem(ClaimsPrincipal principal, UserSessionService sessions)
+    {
+        var sessionEnd = DateTimeOffset.FromUnixTimeSeconds(long.Parse(principal.GetClaim(AuthorizationEndpoints.SessionEndClaim)!, CultureInfo.InvariantCulture));
+        return sessions.RestOf(sessionEnd) is { } rest
+            ? new TokenResult.Granted(principal.SetAccessTokenLifetime(rest))
+            : new TokenResult.InvalidGrant();
     }
 
     public static IResult ToResult(TokenResult result) => result switch

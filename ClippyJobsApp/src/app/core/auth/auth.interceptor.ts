@@ -22,7 +22,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
 
   return next(authorized).pipe(
     catchError((error: unknown) => {
-      if (error instanceof ApiError && error.status === 401) {
+      // A late answer to an older token says nothing about the current session.
+      const isCurrent = token !== undefined && token === auth.accessToken();
+      if (isCurrent && error instanceof ApiError && error.status === 401) {
         void auth.logout();
       }
       return throwError(() => error);

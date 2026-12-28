@@ -28,9 +28,13 @@ public class UserSessionService(
     /// The principal an authorization code is issued for, or null when the session has ended. The token lives for the rest of the session:
     /// a full lifetime would let a tab that signs in at the end of a session outlive it.
     /// </summary>
-    public ClaimsPrincipal? Authorize(UserSession session)
+    public ClaimsPrincipal? Authorize(UserSession session) =>
+        RestOf(session.ExpiresAt) is { } rest ? principalFactory.Create(grantFactory.ForUser(session.Subject, session.Roles, rest)) : null;
+
+    /// <summary>The time until the end of a session, or null when it has ended.</summary>
+    public TimeSpan? RestOf(DateTimeOffset expiresAt)
     {
-        var rest = session.ExpiresAt - timeProvider.GetUtcNow();
-        return rest < ShortestLifetime ? null : principalFactory.Create(grantFactory.ForUser(session.Subject, session.Roles, rest));
+        var rest = expiresAt - timeProvider.GetUtcNow();
+        return rest < ShortestLifetime ? null : rest;
     }
 }
