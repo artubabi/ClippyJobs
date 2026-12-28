@@ -74,13 +74,13 @@ Paths are relative to `ClippyJobsApi/` unless they start with another top-level 
 7. arc42: 7.1 (`api`: the login), 7.2 (new variable; `MSSQL_SA_PASSWORD` no longer for `api`), 8.2 (API database access next to the IdP's), 8.5.1 (a threat: a flaw in the API is used to reach the database server or to change the audit trail) with a new entry in 8.5.3, 8.11 (append-only enforced by the database). `docs/analysis/README.md` (baseline, status). No new ADR: the task applies the existing decision for the IdP login to the API. At the end search for `User Id=sa`, `MSSQL_SA_PASSWORD` and `clippyjobs_idp`.
 
 ## Acceptance Criteria
-- [ ] `sa` and `MSSQL_SA_PASSWORD` are used only by `mssql` and `migrator`.
-- [ ] The system starts on an empty database and on one from before this task; the existing data stays.
-- [ ] `clippyjobs_api` has exactly the permissions of the table.
-- [ ] Every API integration test and the fairness audit tests run the application with `clippyjobs_api`.
-- [ ] Postings, applications, pipeline changes, a screening run and a fairness audit work as before, and `GET /health` is healthy.
-- [ ] `scripts/init-env.sh` and `.ps1` add `API_DB_PASSWORD` to an existing `.env` and change no other value.
-- [ ] The migrator without `API_DB_PASSWORD` ends with exit code 1 and names the variable. No password is in a log.
+- [x] `sa` and `MSSQL_SA_PASSWORD` are used only by `mssql` and `migrator`.
+- [x] The system starts on an empty database and on one from before this task; the existing data stays.
+- [x] `clippyjobs_api` has exactly the permissions of the table.
+- [x] Every API integration test and the fairness audit tests run the application with `clippyjobs_api`.
+- [ ] Postings, applications, pipeline changes, a screening run and a fairness audit work as before, and `GET /health` is healthy. *Covered by the integration tests with the new login, and `GET /health` and the public endpoints were checked on the compose stack. Not repeated there: a screening run and a fairness audit with the real model.*
+- [x] `scripts/init-env.sh` and `.ps1` add `API_DB_PASSWORD` to an existing `.env` and change no other value.
+- [x] The migrator without `API_DB_PASSWORD` ends with exit code 1 and names the variable. No password is in a log.
 
 ## Tests
 - Integration, next to `Idp_login_cannot_read_core_tables`: as `clippyjobs_api`, reading and adding an audit entry works; updating or deleting one, reading `SchemaVersions`, reading a table in `idp` and creating a table are refused.

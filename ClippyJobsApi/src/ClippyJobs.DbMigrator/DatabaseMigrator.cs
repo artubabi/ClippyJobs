@@ -9,7 +9,7 @@ public static class DatabaseMigrator
     private const string CoreScriptsPrefix = "ClippyJobs.DbMigrator.Scripts.Core.";
     private const string IdpScriptsPrefix = "ClippyJobs.DbMigrator.Scripts.Idp.";
 
-    public static DatabaseUpgradeResult Migrate(string connectionString, string idpDbPassword, IUpgradeLog log)
+    public static DatabaseUpgradeResult Migrate(string connectionString, DatabaseLoginPasswords passwords, IUpgradeLog log)
     {
         EnsureDatabase.For.SqlDatabase(connectionString, log);
 
@@ -18,7 +18,8 @@ public static class DatabaseMigrator
             .WithScriptsEmbeddedInAssembly(
                 typeof(DatabaseMigrator).Assembly,
                 name => name.StartsWith(CoreScriptsPrefix, StringComparison.Ordinal) || name.StartsWith(IdpScriptsPrefix, StringComparison.Ordinal))
-            .WithVariable("IdpDbPassword", idpDbPassword)
+            .WithVariable("ApiDbPassword", passwords.Api)
+            .WithVariable("IdpDbPassword", passwords.Idp)
             .JournalToSqlTable("dbo", "SchemaVersions")
             .LogTo(log)
             .Build();

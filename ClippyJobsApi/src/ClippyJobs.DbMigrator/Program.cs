@@ -25,14 +25,15 @@ using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DbMigrator");
 
 var connectionString = builder.Configuration.GetConnectionString("ClippyJobs");
+var apiDbPassword = builder.Configuration["API_DB_PASSWORD"];
 var idpDbPassword = builder.Configuration["IDP_DB_PASSWORD"];
-if (string.IsNullOrWhiteSpace(connectionString) || string.IsNullOrWhiteSpace(idpDbPassword))
+if (string.IsNullOrWhiteSpace(connectionString) || string.IsNullOrWhiteSpace(apiDbPassword) || string.IsNullOrWhiteSpace(idpDbPassword))
 {
-    logger.LogError("ConnectionStrings__ClippyJobs and IDP_DB_PASSWORD must be set");
+    logger.LogError("ConnectionStrings__ClippyJobs, API_DB_PASSWORD and IDP_DB_PASSWORD must be set");
     return 1;
 }
 
-var result = DatabaseMigrator.Migrate(connectionString, idpDbPassword, new LoggerUpgradeLog(logger));
+var result = DatabaseMigrator.Migrate(connectionString, new DatabaseLoginPasswords { Api = apiDbPassword, Idp = idpDbPassword }, new LoggerUpgradeLog(logger));
 if (!result.Successful)
 {
     logger.LogError(result.Error, "Migration failed in script {Script}", result.ErrorScript?.Name);

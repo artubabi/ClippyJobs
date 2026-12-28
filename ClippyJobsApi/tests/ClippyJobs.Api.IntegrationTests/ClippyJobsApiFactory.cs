@@ -49,7 +49,7 @@ public sealed class ClippyJobsApiFactory : WebApplicationFactory<AssemblyMarker>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:ClippyJobs", Database.ConnectionString);
+        builder.UseSetting("ConnectionStrings:ClippyJobs", Database.ApiConnectionString);
         builder.UseSetting("RateLimiting:PublicSubmissions:TokenLimit", "1000");
         builder.UseSetting("RateLimiting:Assistant:TokenLimit", "1000"); // every test token has the same sub
         builder.UseSetting("Screening:DailyBudgetUsd", "100000");

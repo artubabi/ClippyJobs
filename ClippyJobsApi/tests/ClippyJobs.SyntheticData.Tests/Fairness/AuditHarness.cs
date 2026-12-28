@@ -28,7 +28,7 @@ public sealed class AuditHarness : IAsyncDisposable
         Database = database;
         var values = new Dictionary<string, string?>
         {
-            ["ConnectionStrings:ClippyJobs"] = database.ConnectionString,
+            ["ConnectionStrings:ClippyJobs"] = database.ApiConnectionString,
             ["Screening:DailyBudgetUsd"] = "1",
             ["FairnessAudit:MaxConcurrency"] = "4",
             ["FairnessAudit:PollIntervalSeconds"] = "0.01",

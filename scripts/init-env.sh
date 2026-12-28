@@ -74,6 +74,7 @@ gen_secret() { random 24; }
 gen_service_key() { random 32; }
 
 set_if_empty MSSQL_SA_PASSWORD gen_sql_password
+set_if_empty API_DB_PASSWORD gen_sql_password
 set_if_empty IDP_DB_PASSWORD gen_sql_password
 set_if_empty IDP_SIGNING_KEY_PEM gen_signing_key
 set_if_empty RECRUITER_LOGIN gen_login
