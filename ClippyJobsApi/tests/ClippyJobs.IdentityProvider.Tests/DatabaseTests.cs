@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 
 namespace ClippyJobs.IdentityProvider.Tests;
 
@@ -25,9 +24,9 @@ public class DatabaseTests(IdpFactory factory)
     [Fact]
     public void Identity_tables_exist_only_in_the_idp_schema()
     {
-        var names = "'Users','UserRoles','OpenIddictApplications','OpenIddictAuthorizations','OpenIddictScopes','OpenIddictTokens'";
+        var names = "'AspNetUsers','AspNetRoles','AspNetUserRoles','AspNetUserClaims','AspNetRoleClaims','AspNetUserLogins','AspNetUserTokens','OpenIddictApplications','OpenIddictAuthorizations','OpenIddictScopes','OpenIddictTokens'";
 
-        Assert.Equal(6, Count($"SELECT COUNT(*) FROM sys.tables WHERE name IN ({names}) AND SCHEMA_NAME(schema_id) = 'idp'"));
+        Assert.Equal(11, Count($"SELECT COUNT(*) FROM sys.tables WHERE name IN ({names}) AND SCHEMA_NAME(schema_id) = 'idp'"));
         Assert.Equal(0, Count($"SELECT COUNT(*) FROM sys.tables WHERE name IN ({names}) AND SCHEMA_NAME(schema_id) <> 'idp'"));
     }
 
@@ -57,40 +56,20 @@ public class DatabaseTests(IdpFactory factory)
     }
 
     [Fact]
-    public async Task Provisioning_twice_changes_nothing()
-    {
-        using var scope = factory.Services.CreateScope();
-        var before = (Count("SELECT COUNT(*) FROM idp.Users"), Count("SELECT COUNT(*) FROM idp.UserRoles"), Count("SELECT COUNT(*) FROM idp.OpenIddictApplications"));
-
-        await Provision(scope);
-        await Provision(scope);
-
-        var after = (Count("SELECT COUNT(*) FROM idp.Users"), Count("SELECT COUNT(*) FROM idp.UserRoles"), Count("SELECT COUNT(*) FROM idp.OpenIddictApplications"));
-        Assert.Equal(before, after);
-        Assert.Equal((1, 2, 3), after);
-    }
+    public void The_former_user_tables_are_gone() =>
+        Assert.Equal(0, Count("SELECT COUNT(*) FROM sys.tables WHERE name IN ('Users','UserRoles') AND SCHEMA_NAME(schema_id) = 'idp'"));
 
     [Fact]
-    public async Task Provisioning_applies_changed_roles_and_removed_roles_to_existing_users()
+    public async Task Provisioning_again_changes_no_client_and_no_user()
     {
+        const string users = "SELECT COALESCE(CHECKSUM_AGG(CHECKSUM(Id, UserName, PasswordHash, SecurityStamp, ConcurrencyStamp)), 0) FROM idp.AspNetUsers";
         using var scope = factory.Services.CreateScope();
-        var options = scope.ServiceProvider.GetRequiredService<IOptions<IdpOptions>>().Value;
-        var user = options.Users.Single();
-        var original = user.Roles.ToList();
-        try
-        {
-            user.Roles = ["Operator", "Auditor"];
-            await Provision(scope);
+        var before = Count(users);
 
-            await using var verifyContext = new IdpDbContext(
-                new DbContextOptionsBuilder<IdpDbContext>().UseSqlServer(factory.Database.ConnectionString).Options);
-            var roles = await verifyContext.Users.Include(u => u.Roles).Where(u => u.Login == user.Login).SelectMany(u => u.Roles).Select(r => r.Role).ToListAsync();
-            Assert.Equal(["Auditor", "Operator"], roles.Order());
-        }
-        finally
-        {
-            user.Roles = original;
-            await Provision(scope);
-        }
+        await Provision(scope);
+        await Provision(scope);
+
+        Assert.Equal(before, Count(users));
+        Assert.Equal((1, 2, 3), (Count("SELECT COUNT(*) FROM idp.AspNetUsers"), Count("SELECT COUNT(*) FROM idp.AspNetUserRoles"), Count("SELECT COUNT(*) FROM idp.OpenIddictApplications")));
     }
 }

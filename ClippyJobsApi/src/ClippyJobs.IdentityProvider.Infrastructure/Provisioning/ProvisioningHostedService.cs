@@ -18,7 +18,7 @@ public class ProvisioningHostedService(
         await using var scope = scopeFactory.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IdentityProvisioningService>().ProvisionAsync(plan, cancellationToken);
 
-        logger.LogInformation("Provisioned {UserCount} users and {ClientCount} clients", plan.Users.Count, plan.Clients.Count);
+        logger.LogInformation("Provisioned {ClientCount} clients", plan.Clients.Count);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

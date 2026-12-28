@@ -2,7 +2,7 @@
 
 [← Back to architecture decisions](../09-architecture-decisions.md)
 
-**Status:** Accepted
+**Status:** Accepted. Superseded for the users by [ADR-020](ADR-020-demo-users-in-microsoft-identity.md): they are no longer provisioned from configuration. Unchanged for the clients.
 
 ## Context
 The recruiter panel needs sign-in, and the agent needs a service identity. Candidates have no accounts. A hand-written token endpoint (hashing, signing, JWKS, discovery) is security-sensitive code that is easy to get wrong. The IdP should not depend on recruitment concepts, so it stays reusable and simple.

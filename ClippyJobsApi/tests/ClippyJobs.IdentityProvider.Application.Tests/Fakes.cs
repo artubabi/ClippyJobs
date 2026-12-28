@@ -1,56 +1,14 @@
-using ClippyJobs.Common.Abstractions;
 using ClippyJobs.IdentityProvider.Domain.Clients;
 using ClippyJobs.IdentityProvider.Domain.Users;
 
 namespace ClippyJobs.IdentityProvider.Application.Tests;
 
-internal sealed class CountingPasswordHasher : IPasswordHasher
+internal sealed class FakeUserDirectory : IUserDirectory
 {
-    public int HashCalls { get; private set; }
+    public Dictionary<(string Login, string Password), AuthenticatedUser> Users { get; } = [];
 
-    public int VerifyCalls { get; private set; }
-
-    public string Hash(string password)
-    {
-        HashCalls++;
-        return $"hash:{password}";
-    }
-
-    public bool Verify(string hash, string password)
-    {
-        VerifyCalls++;
-        return hash == $"hash:{password}";
-    }
-}
-
-internal sealed class FakeUserRepository : IUserRepository
-{
-    public List<User> Users { get; } = [];
-
-    public Task<User?> GetByLoginAsync(string login, CancellationToken cancellationToken) =>
-        Task.FromResult(Users.SingleOrDefault(user => user.Login == login));
-
-    public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
-        Task.FromResult(Users.SingleOrDefault(user => user.Id == id));
-
-    public Task AddAsync(User aggregate, CancellationToken cancellationToken)
-    {
-        Users.Add(aggregate);
-        return Task.CompletedTask;
-    }
-
-    public void Remove(User aggregate) => Users.Remove(aggregate);
-}
-
-internal sealed class FakeUnitOfWork : IUnitOfWork
-{
-    public int SaveCalls { get; private set; }
-
-    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-    {
-        SaveCalls++;
-        return Task.FromResult(0);
-    }
+    public Task<AuthenticatedUser?> AuthenticateAsync(string login, string password, CancellationToken cancellationToken) =>
+        Task.FromResult(Users.GetValueOrDefault((login, password)));
 }
 
 internal sealed class FakeClientDirectory : IClientDirectory

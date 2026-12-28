@@ -1,33 +1,11 @@
 using System.Security.Cryptography;
 using ClippyJobs.IdentityProvider.Api;
-using ClippyJobs.IdentityProvider.Domain.Users;
-using Microsoft.AspNetCore.Identity;
 
 namespace ClippyJobs.IdentityProvider.Tests;
 
 [Collection(IdpHostDefinition.Name)]
-public class ClaimsAndCliTests
+public class CommandTests
 {
-    [Fact]
-    public void Replacing_roles_keeps_existing_ones_and_is_idempotent()
-    {
-        var user = new User("alice", "hash", ["A", "B"]);
-
-        user.ReplaceRoles(["B", "C", "C"]);
-        user.ReplaceRoles(["B", "C"]);
-
-        Assert.Equal(["B", "C"], user.RoleNames.Order());
-    }
-
-    [Fact]
-    public void Hash_command_prints_a_hash_that_verifies_the_password()
-    {
-        var output = Run(["hash", "S3cret!"]);
-
-        var verification = new PasswordHasher<object>().VerifyHashedPassword(new object(), output.Trim(), "S3cret!");
-        Assert.Equal(PasswordVerificationResult.Success, verification);
-    }
-
     [Fact]
     public void Generate_key_command_prints_a_single_line_key_that_can_be_loaded()
     {
@@ -38,14 +16,10 @@ public class ClaimsAndCliTests
         Assert.IsType<Microsoft.IdentityModel.Tokens.RsaSecurityKey>(credentials.Key);
     }
 
-    [Theory]
-    [InlineData("hash")]
-    [InlineData("generate-key")]
-    public void Each_command_prints_exactly_one_line(string command)
+    [Fact]
+    public void Generate_key_command_prints_exactly_one_line()
     {
-        string[] args = command == "hash" ? ["hash", "S3cret!"] : [command];
-
-        var output = Run(args);
+        var output = Run(["generate-key"]);
 
         Assert.Matches(@"^[^\r\n]+\r?\n$", output);
     }

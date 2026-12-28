@@ -56,9 +56,6 @@ services:
       Idp__Issuer: http://idp:8080/
       ForwardedHeaders__KnownProxies__0: 172.29.250.10
       Idp__SigningKeyPem: ${IDP_SIGNING_KEY_PEM:?Set IDP_SIGNING_KEY_PEM in .env}
-      Idp__Users__0__Login: ${RECRUITER_LOGIN:?Set RECRUITER_LOGIN in .env}
-      Idp__Users__0__PasswordHash: ${RECRUITER_PASSWORD_HASH:?Set RECRUITER_PASSWORD_HASH in .env}
-      Idp__Users__0__Roles__0: Recruiter
       Idp__Clients__0__ClientId: ${AGENT_CLIENT_ID:?Set AGENT_CLIENT_ID in .env}
       Idp__Clients__0__ClientSecret: ${AGENT_CLIENT_SECRET:?Set AGENT_CLIENT_SECRET in .env}
       Idp__Clients__0__Roles__0: Agent

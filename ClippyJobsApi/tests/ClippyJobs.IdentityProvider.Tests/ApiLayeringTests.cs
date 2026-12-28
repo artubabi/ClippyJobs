@@ -2,7 +2,7 @@ namespace ClippyJobs.IdentityProvider.Tests;
 
 public class ApiLayeringTests
 {
-    private static readonly string[] PersistenceTypes = ["IdpDbContext", "IUserRepository", "UserRepository", "EfRepository", "IClientDirectory", "OpenIddictClientDirectory", "IUnitOfWork"];
+    private static readonly string[] PersistenceTypes = ["IdpDbContext", "UserManager", "RoleManager", "IUserDirectory", "IdentityUserDirectory", "IClientDirectory", "OpenIddictClientDirectory"];
     private static readonly string[] ProjectsOutsideInfrastructure = ["ClippyJobs.IdentityProvider.Api", "ClippyJobs.IdentityProvider.Application", "ClippyJobs.IdentityProvider.Domain"];
 
     [Fact]
@@ -15,7 +15,8 @@ public class ApiLayeringTests
     }
 
     [Theory]
-    [InlineData("IdentityPasswordHasher")]
+    [InlineData("PasswordHasher")]
+    [InlineData("Microsoft.AspNetCore.Identity")]
     [InlineData("ExportPkcs8PrivateKeyPem")]
     [InlineData("RSA.Create(2048")]
     public void Password_hashing_and_key_generation_happen_only_in_infrastructure(string marker)

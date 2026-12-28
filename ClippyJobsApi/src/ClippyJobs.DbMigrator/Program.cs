@@ -1,6 +1,7 @@
 using ClippyJobs.Core.Application;
 using ClippyJobs.Core.Infrastructure;
 using ClippyJobs.DbMigrator;
+using ClippyJobs.DbMigrator.DemoUsers;
 using ClippyJobs.Common;
 using ClippyJobs.SyntheticData;
 using ClippyJobs.SyntheticData.Seeding;
@@ -11,6 +12,9 @@ using Microsoft.Extensions.Logging;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.AddClippyJobsSerilog();
+
+var connectionString = builder.Configuration.GetConnectionString("ClippyJobs");
+builder.Services.AddDemoUsers(connectionString);
 
 var seedSyntheticData = builder.Configuration.GetValue<bool>("SEED_SYNTHETIC_DATA");
 if (seedSyntheticData)
@@ -24,7 +28,6 @@ if (seedSyntheticData)
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DbMigrator");
 
-var connectionString = builder.Configuration.GetConnectionString("ClippyJobs");
 var apiDbPassword = builder.Configuration["API_DB_PASSWORD"];
 var idpDbPassword = builder.Configuration["IDP_DB_PASSWORD"];
 if (string.IsNullOrWhiteSpace(connectionString) || string.IsNullOrWhiteSpace(apiDbPassword) || string.IsNullOrWhiteSpace(idpDbPassword))
@@ -41,6 +44,17 @@ if (!result.Successful)
 }
 
 logger.LogInformation("Database is up to date ({Count} scripts executed)", result.Scripts.Count());
+
+try
+{
+    await using var scope = host.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<DemoUserSeeder>().SeedAsync();
+}
+catch (Exception exception)
+{
+    logger.LogError(exception, "Creating the demo users failed");
+    return 1;
+}
 
 if (seedSyntheticData)
 {

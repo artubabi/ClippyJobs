@@ -68,17 +68,17 @@ Paths are relative to `ClippyJobsApi/`.
 12. **How to sign in (README).** Today the README only points to the credentials printed by `scripts/init-env.sh`. Add a short section "Sign in" with the address of the sign-in page and a table of the demo users (login, password, role, what the user can do), and the note that the password is the same as the login because this is a demonstration version. This section is the only place that lists the demo users: the table of addresses in the README, `docs/demo.md` and arc42 link to it.
 
 ## Acceptance Criteria
-- [ ] After `docker compose up` on an empty database, `recruiter` / `recruiter` signs in and opens the recruiter panel. No step for the user is needed.
-- [ ] Users, password hashes and roles are in the `AspNet*` tables of the schema `idp`; `idp.Users` and `idp.UserRoles` do not exist.
-- [ ] On a database from before this task the migration succeeds, `recruiter` signs in with the password `recruiter`, and an account with another login no longer exists.
-- [ ] Running the migrator again changes no user, role or password hash, with and without `SEED_SYNTHETIC_DATA`.
-- [ ] No password hash is in the repository.
-- [ ] No user login, password or hash is in `docker-compose.yml`, `.env.example` or the environment of a container.
-- [ ] An unknown login and a wrong password give the same answer, and each verifies exactly one hash.
-- [ ] The API, the MCP server, the assistant and the agent work without a code change.
-- [ ] The IdP projects and `Scripts/Idp` still contain no role names of the application.
-- [ ] The README says where and how to sign in, with the login and password of every demo user.
-- [ ] The set-up from the README works from scratch in bash and in PowerShell.
+- [x] After `docker compose up` on an empty database, `recruiter` / `recruiter` signs in and opens the recruiter panel. No step for the user is needed.
+- [x] Users, password hashes and roles are in the `AspNet*` tables of the schema `idp`; `idp.Users` and `idp.UserRoles` do not exist.
+- [x] On a database from before this task the migration succeeds, `recruiter` signs in with the password `recruiter`, and an account with another login no longer exists.
+- [x] Running the migrator again changes no user, role or password hash, with and without `SEED_SYNTHETIC_DATA`.
+- [x] No password hash is in the repository.
+- [x] No user login, password or hash is in `docker-compose.yml`, `.env.example` or the environment of a container.
+- [x] An unknown login and a wrong password give the same answer, and each verifies exactly one hash.
+- [ ] The API, the MCP server, the assistant and the agent work without a code change. *No code of them changed, their tests pass, and the API was checked signed in on the compose stack. Not checked there: an assistant answer and a screening run, which need the real model.*
+- [x] The IdP projects and `Scripts/Idp` still contain no role names of the application.
+- [x] The README says where and how to sign in, with the login and password of every demo user.
+- [x] The set-up from the README works from scratch in bash and in PowerShell. *Checked in parts: both scripts on a new `.env`, the migrator image on an empty database, and an upgrade of the compose stack.*
 
 ## Tests
 - Application: `TokenService` and `TokenGrantFactory` with a fake `IUserDirectory` (success, failure, several roles); provisioning handles only clients.

@@ -11,6 +11,9 @@ COPY src/ClippyJobs.SyntheticData/ClippyJobs.SyntheticData.csproj src/ClippyJobs
 COPY src/ClippyJobs.Core.Infrastructure/ClippyJobs.Core.Infrastructure.csproj src/ClippyJobs.Core.Infrastructure/
 COPY src/ClippyJobs.Core.Application/ClippyJobs.Core.Application.csproj src/ClippyJobs.Core.Application/
 COPY src/ClippyJobs.Core.Domain/ClippyJobs.Core.Domain.csproj src/ClippyJobs.Core.Domain/
+COPY src/ClippyJobs.IdentityProvider.Infrastructure/ClippyJobs.IdentityProvider.Infrastructure.csproj src/ClippyJobs.IdentityProvider.Infrastructure/
+COPY src/ClippyJobs.IdentityProvider.Application/ClippyJobs.IdentityProvider.Application.csproj src/ClippyJobs.IdentityProvider.Application/
+COPY src/ClippyJobs.IdentityProvider.Domain/ClippyJobs.IdentityProvider.Domain.csproj src/ClippyJobs.IdentityProvider.Domain/
 COPY src/ClippyJobs.Common.Abstractions/ClippyJobs.Common.Abstractions.csproj src/ClippyJobs.Common.Abstractions/
 COPY src/ClippyJobs.Common/ClippyJobs.Common.csproj src/ClippyJobs.Common/
 RUN dotnet restore src/ClippyJobs.DbMigrator/ClippyJobs.DbMigrator.csproj
@@ -21,6 +24,9 @@ COPY src/ClippyJobs.SyntheticData/ src/ClippyJobs.SyntheticData/
 COPY src/ClippyJobs.Core.Infrastructure/ src/ClippyJobs.Core.Infrastructure/
 COPY src/ClippyJobs.Core.Application/ src/ClippyJobs.Core.Application/
 COPY src/ClippyJobs.Core.Domain/ src/ClippyJobs.Core.Domain/
+COPY src/ClippyJobs.IdentityProvider.Infrastructure/ src/ClippyJobs.IdentityProvider.Infrastructure/
+COPY src/ClippyJobs.IdentityProvider.Application/ src/ClippyJobs.IdentityProvider.Application/
+COPY src/ClippyJobs.IdentityProvider.Domain/ src/ClippyJobs.IdentityProvider.Domain/
 COPY src/ClippyJobs.Common.Abstractions/ src/ClippyJobs.Common.Abstractions/
 COPY src/ClippyJobs.Common/ src/ClippyJobs.Common/
 RUN dotnet publish src/ClippyJobs.DbMigrator/ClippyJobs.DbMigrator.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false

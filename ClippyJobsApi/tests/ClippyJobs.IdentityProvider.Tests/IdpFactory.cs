@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ClippyJobs.IdentityProvider.Tests;
 
@@ -23,7 +24,8 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
     public const string FirstAudience = FirstExchangeClient;
     public const string SecondAudience = SecondExchangeClient;
 
-    public static string UserPassword { get; } = $"pw-{Guid.NewGuid():N}";
+    // UserManager applies the default password rules when it creates the user
+    public static string UserPassword { get; } = $"Pw1-{Guid.NewGuid():N}";
 
     public static string ExchangeSecret { get; } = $"secret-{Guid.NewGuid():N}";
 
@@ -33,28 +35,37 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
 
     public string SigningKeyPem { get; } = RSA.Create(2048).ExportPkcs8PrivateKeyPem();
 
-    public string UserPasswordHash { get; } = new PasswordHasher<object>().HashPassword(new object(), UserPassword);
+    async Task IAsyncLifetime.InitializeAsync()
+    {
+        await Database.InitializeAsync();
 
-    Task IAsyncLifetime.InitializeAsync() => Database.InitializeAsync();
+        await using var scope = Services.CreateAsyncScope();
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser<Guid>>>();
+        var user = new IdentityUser<Guid>(UserLogin);
+        Assert.True((await users.CreateAsync(user, UserPassword)).Succeeded);
+        foreach (var role in new[] { "Operator", "Reviewer" })
+        {
+            Assert.True((await roles.CreateAsync(new IdentityRole<Guid>(role))).Succeeded);
+            Assert.True((await users.AddToRoleAsync(user, role)).Succeeded);
+        }
+    }
 
     Task IAsyncLifetime.DisposeAsync() => Database.DisposeAsync();
 
+    /// <summary>The same database with the login the IdP uses in production.</summary>
+    public static string IdpConnection(string administratorConnection) => new SqlConnectionStringBuilder(administratorConnection)
+    {
+        UserID = "clippyjobs_idp",
+        Password = SqlServerFixture.IdpDbPassword,
+    }.ConnectionString;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        var idpConnection = new SqlConnectionStringBuilder(Database.ConnectionString)
-        {
-            UserID = "clippyjobs_idp",
-            Password = SqlServerFixture.IdpDbPassword,
-        }.ConnectionString;
-
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:Idp", idpConnection);
+        builder.UseSetting("ConnectionStrings:Idp", IdpConnection(Database.ConnectionString));
         builder.UseSetting("Idp:Issuer", Issuer);
         builder.UseSetting("Idp:SigningKeyPem", SigningKeyPem);
-        builder.UseSetting("Idp:Users:0:Login", UserLogin);
-        builder.UseSetting("Idp:Users:0:PasswordHash", UserPasswordHash);
-        builder.UseSetting("Idp:Users:0:Roles:0", "Operator");
-        builder.UseSetting("Idp:Users:0:Roles:1", "Reviewer");
         builder.UseSetting("Idp:Token:Resources:0:Uri", ResourceUri);
         builder.UseSetting("Idp:Token:Resources:0:Audience", ResourceAudience);
         builder.UseSetting("Idp:Token:Resources:0:Scopes:0", "read-resource");

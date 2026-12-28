@@ -15,7 +15,7 @@ public class OpenIddictTokenPrincipalFactoryTests
     [Fact]
     public void User_principal_has_subject_roles_audience_lifetime_and_access_token_destinations()
     {
-        var user = new User("alice", "hash", ["Operator", "Reviewer"]);
+        var user = new AuthenticatedUser(Guid.NewGuid(), ["Operator", "Reviewer"]);
 
         var principal = Principals.Create(Factory.ForUser(user));
 
@@ -49,8 +49,8 @@ public class OpenIddictTokenPrincipalFactoryTests
     {
         var factory = new TokenGrantFactory(Options.Create(new IdpTokenOptions { Audience = "other", UserTokenLifetimeMinutes = 5, ClientTokenLifetimeMinutes = 2 }));
 
-        Assert.Equal(["other"], Principals.Create(factory.ForUser(new User("a", "h", []))).GetAudiences().ToArray());
-        Assert.Equal(TimeSpan.FromMinutes(5), Principals.Create(factory.ForUser(new User("a", "h", []))).GetAccessTokenLifetime());
+        Assert.Equal(["other"], Principals.Create(factory.ForUser(new AuthenticatedUser(Guid.NewGuid(), []))).GetAudiences().ToArray());
+        Assert.Equal(TimeSpan.FromMinutes(5), Principals.Create(factory.ForUser(new AuthenticatedUser(Guid.NewGuid(), []))).GetAccessTokenLifetime());
         Assert.Equal(TimeSpan.FromMinutes(2), Principals.Create(factory.ForClient("c", [])).GetAccessTokenLifetime());
     }
 }

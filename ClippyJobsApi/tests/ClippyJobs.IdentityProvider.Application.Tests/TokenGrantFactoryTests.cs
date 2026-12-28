@@ -11,7 +11,7 @@ public class TokenGrantFactoryTests
     [Fact]
     public void A_user_grant_has_the_user_id_as_subject_the_roles_the_audience_and_the_user_lifetime()
     {
-        var user = new User("alice", "hash", ["Operator", "Reviewer"]);
+        var user = new AuthenticatedUser(Guid.NewGuid(), ["Operator", "Reviewer"]);
 
         var grant = Factory.ForUser(user);
 
@@ -42,7 +42,7 @@ public class TokenGrantFactoryTests
     {
         var factory = new TokenGrantFactory(Options.Create(new IdpTokenOptions { Audience = "other", UserTokenLifetimeMinutes = 5, ClientTokenLifetimeMinutes = 2 }));
 
-        var userGrant = factory.ForUser(new User("a", "h", []));
+        var userGrant = factory.ForUser(new AuthenticatedUser(Guid.NewGuid(), []));
 
         Assert.Equal("other", userGrant.Audience);
         Assert.Equal(TimeSpan.FromMinutes(5), userGrant.Lifetime);

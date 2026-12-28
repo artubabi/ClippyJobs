@@ -5,8 +5,4 @@
     <RootNamespace>ClippyJobs.IdentityProvider.Domain</RootNamespace>
   </PropertyGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\ClippyJobs.Common.Abstractions\ClippyJobs.Common.Abstractions.csproj" />
-  </ItemGroup>
-
 </Project>
