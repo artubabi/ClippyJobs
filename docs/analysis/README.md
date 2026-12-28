@@ -39,7 +39,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Header alignment | The brand name defines the brand's baseline, and both shell headers align their text to it ([arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)) (task 25) |
 | MCP server | `ClippyJobs.McpServer.Api`, `.Application`, `.Domain` and `.Infrastructure` (compose service `mcp`, `Dockerfile.mcp`, `backend` network only): read-only MCP tools over the recruiter endpoints with an exchanged, read-only token of the recruiter and over the bundled documentation, service key `MCP_SERVICE_API_KEY`, token bucket per recruiter under a global ceiling, allow-list projections of CV-bearing DTOs, result and time limits, `GET /screening-runs` in the API, tests in `ClippyJobs.McpServer.Tests`, `.Domain.Tests`, `.Application.Tests` and `.Infrastructure.Tests`, layered like Core and the IdP in task 32, tokens validated at the MCP server and the rate-limit key the verified `sub` in task 33 stage 1, audience `clippyjobs-mcp` and the cached exchange for the API in stage 2d ([arc42 5.7](../arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp), [ADR-017](../arc42/adr/ADR-017-read-only-mcp-server.md)) (tasks 29, 32, 33) |
 | AI assistant | Assistant mode of the agent service (`POST /assistant`: the 14 read-only MCP tools only, the exchanged MCP token and the MCP key only in the CLI environment, per-question limits, `prompts/assistant.md`, output checks), `POST /assistant/chat` in the API (`AssistantService`, `HttpAssistantClient`, `Assistant` bucket per recruiter), a longer nginx read timeout for that path, and the assistant panel in the recruiter layout; nothing of a conversation is stored ([arc42 5.2.12](../arc42/05-building-block-view.md#5212-assistant-api), [5.3](../arc42/05-building-block-view.md#assistant-mode), [5.5](../arc42/05-building-block-view.md#assistant-ui), [8.4.8](../arc42/08-crosscutting-concepts.md#848-ai-assistant), [ADR-018](../arc42/adr/ADR-018-ai-assistant-read-only-advisor.md)) (task 30) |
-| Missing | Nothing. Tasks 01 to 33 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
+| Missing | Tasks 34 (auditor role) and 35 (demo users in Microsoft Identity) are not started; 35 comes first. Tasks 01 to 33 are done; acceptance criteria that could not be verified are left unticked with a note in their task file. |
 
 ## Task Order
 
@@ -78,6 +78,8 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 31 | [Identity provider: minimal endpoint and command services](tasks/31-idp-endpoints-and-commands.md) | `feature/idp-endpoints-and-commands` | 26 | IdP | Done |
 | 32 | [MCP server layering](tasks/32-mcp-server-layering.md) | `feature/mcp-layering` | 29, 26 | MCP | Done |
 | 33 | [MCP token validation and exchange](tasks/33-mcp-token-validation-and-exchange.md) | `feature/mcp-oauth` | 29, 30, 31, 32 | MCP, IdP, API | Done ([ADR-019](../arc42/adr/ADR-019-mcp-validated-audience-bound-tokens.md)) |
+| 34 | [Auditor role for the fairness audit](tasks/34-auditor-role.md) | `feature/auditor-role` | 28, 30, 33, 35 | IdP, API, MCP, Agent, App | To do |
+| 35 | [Demo users in Microsoft Identity](tasks/35-microsoft-identity-demo-users.md) | `feature/identity-demo-users` | 31, 33 | IdP, Infra | To do |
 
 ## Dependency Graph
 
@@ -121,6 +123,12 @@ flowchart LR
     t30 --> t33["33 mcp-token-validation-and-exchange"]
     t31 --> t33
     t32 --> t33
+    t28 --> t34["34 auditor-role"]
+    t30 --> t34
+    t33 --> t34
+    t31 --> t35["35 identity-demo-users"]
+    t33 --> t35
+    t35 --> t34
 ```
 
 ### Parallel Work
@@ -137,6 +145,8 @@ Tasks that share no dependency path can run in parallel on separate branches:
 | 26 | 31 |
 | 29 + 26 | 32 |
 | 30 + 31 + 32 | 33 |
+| 31 + 33 | 35 |
+| 28 + 30 + 33 + 35 | 34 |
 
 Task 13 can start in parallel with 12 once the HTTP contract of the agent endpoints ([`contracts/agent-tools.md`](contracts/agent-tools.md)) is merged or agreed. Task 13 then tests against a fake API.
 
