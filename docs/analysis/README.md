@@ -13,7 +13,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | API | `ClippyJobsApi/src/ClippyJobs.Api/` (`GET /`, `GET /health`, `GET /me`) with JWT authentication and the `Recruiter`/`Agent` policies (task 06), plus `Core.Domain` (ports, `AuditLogEntry`, `Jobs`), `Core.Application` (`JobPostingService`), `Core.Infrastructure` (DbContext, repositories, audit interceptor), the shared `ClippyJobs.Common` library (Serilog, correlation id, error handling, task 03) and four test projects in `ClippyJobsApi/tests/` (tasks 01 and 04), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
 | App | `ClippyJobsApp/`: Angular 22 app (standalone, SCSS, Vitest via `ng test`, Prettier) with the public and recruiter shells, English/Polish translations (Transloco), HTTP error interceptor and notifications (task 05, see [arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)). nginx config proxies `/api/` → `api:8080` with the prefix stripped |
 | CI | `.github/workflows/ci.yml`: .NET build and test, Angular lint, format, typecheck, test and build, agent lint, type check and test (task 13), gitleaks (task 02) |
-| Infrastructure | `docker-compose.yml` with `mssql`, `migrator` (DbUp, `Dockerfile.migrator`), `api` (host port 5001), `agent` (no host port, task 13), `mcp` (no host port, task 29) and `app` (host port 8080). Variables in `.env.example` (task 04) |
+| Infrastructure | `docker-compose.yml` with `mssql` (host port 14330, `127.0.0.1` only), `migrator` (DbUp, `Dockerfile.migrator`), `api` (host port 5001), `agent` (no host port, task 13), `mcp` (no host port, task 29) and `app` (host port 8080). Variables in `.env.example` (task 04) |
 | Database | `ClippyJobs.DbMigrator` with the audit table and the `idp` schema, `ClippyJobsDbContext`, `EfRepository<T>`, audit interceptor, `/health` (task 04). Integration tests run against Testcontainers SQL Server |
 | Identity | `ClippyJobs.IdentityProvider.Api`, `.Application`, `.Domain` and `.Infrastructure` (OpenIddict, `idp` schema, password and client credentials grants, provisioning) and the `idp` compose service. Sign-in, guard and logout in the app (task 06), layering in task 26, the Api reduced to endpoint mapping and command dispatch over `TokenService`, `PasswordHashService` and `SigningKeyService`, with the principal factory and the key generator in Infrastructure (task 31, [arc42 5.4](../arc42/05-building-block-view.md#54-level-2--clippyjobsidentityprovider)), the token exchange grant with per-client exchange rules, scopes and audiences and the provisioned clients `clippyjobs-api` and `clippyjobs-mcp` ([arc42 5.4](../arc42/05-building-block-view.md#token-exchange), [ADR-019](../arc42/adr/ADR-019-mcp-validated-audience-bound-tokens.md)) (task 33 stage 2a), the `password` grant with a `resource` for the MCP audience (stage 2c) and a separate rate limit for token exchange (stage 2d) |
 | Job postings | `JobPosting` aggregate with requirements, recruiter endpoints under `/job-postings` ([arc42 5.2.4](../arc42/05-building-block-view.md#524-recruiter-api)), list and editor pages in the app (task 07) |
@@ -209,7 +209,7 @@ ClippyJobsApi/
     ...
 ClippyJobsAgent/          # Python service clippyjobs-agent
 ClippyJobsApp/            # Angular app
-docker-compose.yml        # app on host port 8080, api 5001, idp 5002
+docker-compose.yml        # app on host port 8080, api 5001, idp 5002, mssql 14330
 .env.example
 scripts/init-env.sh       # and init-env.ps1: fill the secrets of .env
 README.md

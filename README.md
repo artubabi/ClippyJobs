@@ -51,6 +51,19 @@ Everything except the agent works without a key: careers portal, sign-in, postin
 
 Ports and the role of each container: [arc42 7.1](docs/arc42/07-deployment-view.md#71-infrastructure--docker-compose-local--demo-environment).
 
+## Database access
+
+SQL Server is published on this machine only, for tools such as SQL Server Management Studio (SSMS):
+
+| Field | Value |
+|---|---|
+| Server name | `127.0.0.1,14330` (with a comma; the port is configurable, see [arc42 7.2](docs/arc42/07-deployment-view.md#72-configuration-and-secrets)) |
+| Authentication | SQL Server Authentication, login `sa`, password `MSSQL_SA_PASSWORD` from `.env` |
+| Trust server certificate | On |
+| Database | `ClippyJobs` |
+
+If Docker runs in a virtual machine and the tool outside it, open an SSH tunnel first, for example `vagrant ssh -- -L 14330:127.0.0.1:14330`, and keep it running.
+
 ## MCP server
 
 The `mcp` container (`clippyjobs-mcp`) offers the live data of the recruiter panel and this documentation as read-only tools to AI clients over the Model Context Protocol, at `http://mcp:8080/mcp` inside the compose network only (no host port). A client (the [AI assistant](#ai-assistant) is the first) sends `X-Service-Key: <MCP_SERVICE_API_KEY>` and a token of the recruiter for the MCP server as `Authorization: Bearer` (`POST /connect/token` with the `password` grant and `resource=http://mcp:8080/mcp`; the token of the panel is refused), and sees exactly what the recruiter sees; no tool changes anything. Without `MCP_SERVICE_API_KEY` (at least 32 characters) only this container stops and the assistant is unavailable, so run `scripts/init-env.sh` again on an older `.env`. The documentation is copied into the image, so rebuild it (`docker compose up -d --build mcp`) after a documentation change. Tools, authentication and limits: [arc42 5.7](docs/arc42/05-building-block-view.md#57-level-2--clippyjobs-mcp).
