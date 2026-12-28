@@ -28,3 +28,4 @@ Key decisions are recorded as short ADRs (Status / Context / Decision / Conseque
 | [ADR-020](adr/ADR-020-demo-users-in-microsoft-identity.md) | Demo users in Microsoft Identity, created by the migrator | Accepted |
 | [ADR-021](adr/ADR-021-separate-auditor-role.md) | Separate auditor role for the fairness audit | Accepted |
 | [ADR-022](adr/ADR-022-https-only-with-local-ca.md) | HTTPS only with a local certificate authority | Accepted |
+| [ADR-023](adr/ADR-023-authorization-code-flow-with-pkce.md) | Authorization code flow with PKCE for users | Accepted |

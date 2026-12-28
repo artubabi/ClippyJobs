@@ -107,7 +107,7 @@ A throwaway server with the version used here gave these results:
 10. **Page `/auth/callback`:** compare `state`, delete the stored values, redeem the code once, open the home page of the role. Replace the history entry, so that "Back" does not return to a used code. An `error`, a wrong or missing `state` or a refused code shows a message with a link to sign in again; no automatic retry, because it could loop.
 11. **Page `/login`:** same look and texts. After `204` it sends the browser to `returnUrl`. Without `returnUrl` (a bookmark, the guards, the sign-out) it starts the flow itself. **Trap:** accept only a `returnUrl` of the same origin with exactly the path `/idp/connect/authorize`; anything else would make the page an open redirect.
 12. **Sign-out** calls the IdP first and then drops the token. If the call fails, drop the token anyway and tell the user that the browser may still be signed in.
-    - The paths that sign out today (expired token, `401` from the API) call it too. **Trap:** so must an account without a role of the app. Otherwise `/login` finds the cookie, gets a new code and ends in the same refusal for 60 minutes.
+    - A `401` from the API calls it too. An expired token does not (changed in the review: its session has ended as well, and the call would end a newer session of another tab). **Trap:** an account without a role of the app must call it as well. Otherwise `/login` finds the cookie, gets a new code and ends in the same refusal for 60 minutes.
     - Another tab keeps its own token until it expires, as today.
 
 ### Configuration and script
@@ -118,19 +118,19 @@ A throwaway server with the version used here gave these results:
 15. arc42: 3.2 (SPA → IdP), 5.4 (endpoints, clients, storage of codes; remove "Password grant with a resource"), 5.5 (sign-in, callback), 6.1 (sequence above), 7.2 (new and removed variables), 8.3, 8.4.4 (`SignIn`), 8.4.7 and 8.5 (threats: stolen code, open redirect, sign-in from another site), 9, 11.2 (D1, and D11, whose text about token storage changes). README (section MCP server), `docs/demo.md`, `docs/analysis/README.md` (baseline, status). At the end search for `password grant`, `grant_type=password`, `` `password` ``, `Resources__`, `MCP_DIRECT` and `anonymous clients`; earlier task files keep their history.
 
 ## Acceptance Criteria
-- [ ] `recruiter` and `auditor` sign in on `/login` and reach their area as today, in English and Polish.
-- [ ] The `password` grant is refused with `unsupported_grant_type`, and the discovery document does not list it.
-- [ ] A code works once, for one minute, only with its verifier, its client and its redirect address. A request without PKCE or with `plain` is refused.
-- [ ] 60 minutes after the password was entered every tab is signed out, and the next sign-in asks for the password.
-- [ ] After "Sign out" the sign-in page asks for the password, and another user can sign in in the same browser.
-- [ ] A second tab opens the area of the signed-in user without a password.
-- [ ] An account without a role of the app gets the message and can sign in with another account at once.
-- [ ] A foreign `returnUrl` is never opened.
-- [ ] An unknown login and a wrong password give the same answer, and each verifies exactly one hash. Too many attempts give `429` with the message of today.
-- [ ] A token for the MCP server can be obtained only by token exchange. The API, the MCP server and the agent work without a code change.
-- [ ] `idp.OpenIddictTokens` holds only codes.
-- [ ] The commands of part 6 of the demo work as written.
-- [ ] The upgrade needs no change in an existing `.env` and no step for the user.
+- [x] `recruiter` and `auditor` sign in on `/login` and reach their area as today, in English and Polish.
+- [x] The `password` grant is refused with `unsupported_grant_type`, and the discovery document does not list it.
+- [x] A code works once, for one minute, only with its verifier, its client and its redirect address. A request without PKCE or with `plain` is refused.
+- [x] 60 minutes after the password was entered every tab is signed out, and the next sign-in asks for the password.
+- [x] After "Sign out" the sign-in page asks for the password, and another user can sign in in the same browser.
+- [x] A second tab opens the area of the signed-in user without a password.
+- [x] An account without a role of the app gets the message and can sign in with another account at once.
+- [x] A foreign `returnUrl` is never opened.
+- [x] An unknown login and a wrong password give the same answer, and each verifies exactly one hash. Too many attempts give `429` with the message of today.
+- [x] A token for the MCP server can be obtained only by token exchange. The API, the MCP server and the agent work without a code change.
+- [x] `idp.OpenIddictTokens` holds only codes.
+- [ ] The commands of part 6 of the demo work as written. (Checked: the new command for `RECRUITER_TOKEN`. Not run again: the unchanged ones that read `.env`.)
+- [x] The upgrade needs no change in an existing `.env` and no step for the user.
 
 ## Tests
 - Application: the lifetime of the token as the rest of the session; provisioning of public and confidential clients and the refused configurations.

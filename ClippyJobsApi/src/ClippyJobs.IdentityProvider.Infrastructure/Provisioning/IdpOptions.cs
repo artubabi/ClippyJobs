@@ -15,10 +15,10 @@ public class IdpOptions
 
     public IEnumerable<string> ExchangeAudiences => Clients.SelectMany(client => client.Exchange).Select(rule => rule.Audience).Distinct(StringComparer.Ordinal);
 
-    public ProvisioningPlan ToPlan() => new(
-        [.. Clients.Select(client => new Client(client.ClientId, client.ClientSecret, client.Roles, [.. client.Exchange.Select(rule => rule.ToRule())]))]);
+    public ProvisioningPlan ToPlan() => new([.. Clients.Select(client => client.ToClient())]);
 }
 
+/// <summary>A client with a secret, or a public one that signs users in from the browser. A mix of both is a configuration error.</summary>
 public class IdpClientOptions
 {
     public string ClientId { get; set; } = string.Empty;
@@ -28,6 +28,31 @@ public class IdpClientOptions
     public List<string> Roles { get; set; } = [];
 
     public List<IdpExchangeOptions> Exchange { get; set; } = [];
+
+    /// <summary>The client runs in the browser: no secret, but the addresses that may receive a code (compared as exact text).</summary>
+    public bool Public { get; set; }
+
+    public List<string> RedirectUris { get; set; } = [];
+
+    public Client ToClient()
+    {
+        if (!Public)
+        {
+            return !string.IsNullOrWhiteSpace(ClientSecret) && RedirectUris.Count == 0
+                ? new Client(ClientId, ClientSecret, Roles, [.. Exchange.Select(rule => rule.ToRule())])
+                : throw new InvalidOperationException($"The client '{ClientId}' needs a secret and no redirect address, because it is not public.");
+        }
+
+        if (ClientSecret.Length > 0 || Roles.Count > 0 || Exchange.Count > 0 || RedirectUris.Count == 0 || !RedirectUris.All(IsRedirectUri))
+        {
+            throw new InvalidOperationException($"The public client '{ClientId}' needs at least one absolute http(s) redirect address without a fragment, and no secret, role or exchange rule.");
+        }
+
+        return Client.Public(ClientId, [.. RedirectUris.Select(uri => new Uri(uri))]);
+    }
+
+    private static bool IsRedirectUri(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is ("http" or "https") && uri.Fragment.Length == 0;
 }
 
 /// <summary>One token exchange rule of a client (see <see cref="ExchangeRule"/>). A rule without a subject audience, audience, scope or a positive lifetime is a configuration error.</summary>

@@ -18,6 +18,6 @@ export class AreaHeaderComponent {
   readonly titleKey = input.required<string>();
 
   protected signOut() {
-    this.auth.logout();
+    void this.auth.logout();
   }
 }

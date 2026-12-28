@@ -3,6 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { PartialMatchRouteSnapshot, Route, Router, UrlTree, provideRouter } from '@angular/router';
 import { fakeToken, secondsFromNow } from '../../../testing/fake-token';
+import { translocoTesting } from '../../../testing/transloco-testing';
 import { TOKEN_STORAGE_KEY } from './auth.service';
 import { roleGuard } from './role.guard';
 
@@ -10,6 +11,7 @@ describe('roleGuard', () => {
   beforeEach(() => {
     sessionStorage.clear();
     TestBed.configureTestingModule({
+      imports: [translocoTesting()],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
   });

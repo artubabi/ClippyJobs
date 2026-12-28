@@ -10,15 +10,6 @@ public static class TokenRequestMapper
     /// <param name="subject">For the token exchange grant: the principal of the subject token, which OpenIddict has validated before the endpoint runs.</param>
     public static TokenRequest Map(OpenIddictRequest request, ClaimsPrincipal? subject = null)
     {
-        if (request.IsPasswordGrantType())
-        {
-            // More than one resource is not supported: it matches no configured resource
-            return TokenRequest.ForPassword(
-                request.Username!,
-                request.Password!,
-                request.Resources is { Length: > 1 } ? string.Empty : request.Resources?.SingleOrDefault());
-        }
-
         if (request.IsClientCredentialsGrantType())
         {
             return TokenRequest.ForClientCredentials(request.ClientId!);

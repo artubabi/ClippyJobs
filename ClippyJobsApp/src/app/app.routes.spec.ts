@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { fakeToken, secondsFromNow } from '../testing/fake-token';
+import { spyOnBrowserLocation } from '../testing/sign-in';
 import { translocoTesting } from '../testing/transloco-testing';
 import { TOKEN_STORAGE_KEY } from './core/auth/auth.service';
 import { routes } from './app.routes';
@@ -26,6 +27,7 @@ describe('routes', () => {
         provideRouter(routes, withComponentInputBinding()),
       ],
     });
+    spyOnBrowserLocation();
     harness = await RouterTestingHarness.create();
   });
 
@@ -155,6 +157,12 @@ describe('routes', () => {
 
       expect(TestBed.inject(Router).url).toBe('/login');
       expect(text('app-login h1')).toBe('Sign in');
+    });
+
+    it('opens the callback of the sign-in', async () => {
+      await harness.navigateByUrl('/auth/callback?code=x&state=y');
+
+      expect(text('app-callback h1')).toBe('Sign in');
     });
 
     it('leaves the public area open', async () => {

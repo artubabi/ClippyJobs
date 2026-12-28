@@ -1,7 +1,9 @@
 export const RECRUITER_ROLE = 'Recruiter';
 export const AUDITOR_ROLE = 'Auditor';
 
+export const PUBLIC_URL = '/careers';
 export const LOGIN_URL = '/login';
+export const CALLBACK_URL = '/auth/callback';
 export const RECRUITER_HOME_URL = '/recruiter';
 export const AUDITOR_HOME_URL = '/auditor';
 

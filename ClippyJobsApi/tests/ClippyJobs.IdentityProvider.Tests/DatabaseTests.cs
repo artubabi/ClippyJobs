@@ -70,6 +70,6 @@ public class DatabaseTests(IdpFactory factory)
         await Provision(scope);
 
         Assert.Equal(before, Count(users));
-        Assert.Equal((1, 2, 3), (Count("SELECT COUNT(*) FROM idp.AspNetUsers"), Count("SELECT COUNT(*) FROM idp.AspNetUserRoles"), Count("SELECT COUNT(*) FROM idp.OpenIddictApplications")));
+        Assert.Equal((1, 2, 4), (Count("SELECT COUNT(*) FROM idp.AspNetUsers"), Count("SELECT COUNT(*) FROM idp.AspNetUserRoles"), Count("SELECT COUNT(*) FROM idp.OpenIddictApplications")));
     }
 }

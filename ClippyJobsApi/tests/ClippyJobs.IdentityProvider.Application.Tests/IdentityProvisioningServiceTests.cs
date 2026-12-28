@@ -20,6 +20,17 @@ public class IdentityProvisioningServiceTests
     }
 
     [Fact]
+    public async Task Creates_a_public_client_with_its_redirect_addresses()
+    {
+        var callback = new Uri("https://app.test/auth/callback");
+
+        await CreateService().ProvisionAsync(new ProvisioningPlan([Client.Public("app", [callback])]), CancellationToken.None);
+
+        Assert.True(_clients.Clients["app"].IsPublic);
+        Assert.Equal([callback], _clients.Clients["app"].RedirectUris);
+    }
+
+    [Fact]
     public async Task Updates_an_existing_client()
     {
         var service = CreateService();

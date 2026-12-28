@@ -15,7 +15,7 @@ namespace ClippyJobs.IdentityProvider.Tests;
 public class TokenRateLimitsTests
 {
     private const string ExchangeForm = "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&client_id=first";
-    private const string PasswordForm = "grant_type=password&username=alice&password=wrong";
+    private const string CodeForm = "grant_type=authorization_code&code=wrong";
 
     private static async Task<IHost> StartAsync() =>
         await new HostBuilder().ConfigureWebHost(web => web
@@ -60,10 +60,10 @@ public class TokenRateLimitsTests
     {
         using var host = await StartAsync();
 
-        var passwords = await PostAsync(host, PasswordForm, 2);
+        var codes = await PostAsync(host, CodeForm, 2);
         var exchanges = await PostAsync(host, ExchangeForm, 4);
 
-        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.TooManyRequests], passwords);
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.TooManyRequests], codes);
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests], exchanges);
     }
 
@@ -81,8 +81,8 @@ public class TokenRateLimitsTests
 
     public static TheoryData<string> FormsThatOnlyLookLikeAnExchange() =>
     [
-        $"{ExchangeForm}&grant_type=password",
-        $"grant_type=password&{ExchangeForm}",
+        $"{ExchangeForm}&grant_type=authorization_code",
+        $"grant_type=authorization_code&{ExchangeForm}",
         $"{ExchangeForm}&padding={new string('x', 17 * 1024)}",
     ];
 

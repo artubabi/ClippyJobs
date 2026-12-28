@@ -34,7 +34,9 @@ public partial class HttpsOnlyTests
     [Fact]
     public void Compose_has_no_plain_http_address_or_port()
     {
-        Assert.DoesNotContain("http://", Compose, StringComparison.Ordinal);
+        // The one exception is an address in the browser and no service: the redirect address of "ng serve"
+        const string NgServeCallback = "Idp__Clients__3__RedirectUris__1: http://localhost:4200/auth/callback";
+        Assert.DoesNotContain("http://", Compose.Replace(NgServeCallback, string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.DoesNotContain(":8080", Compose, StringComparison.Ordinal);
         Assert.DoesNotContain("RequireHttpsMetadata", Compose, StringComparison.Ordinal);
         Assert.Equal(3, Regex.Count(Compose, "ASPNETCORE_HTTP_PORTS: \"\""));

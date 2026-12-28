@@ -1,5 +1,4 @@
 using ClippyJobs.IdentityProvider.Application.Tokens;
-using ClippyJobs.IdentityProvider.Domain.Users;
 using Microsoft.Extensions.Options;
 
 namespace ClippyJobs.IdentityProvider.Application.Tests;
@@ -9,16 +8,14 @@ public class TokenGrantFactoryTests
     private static readonly TokenGrantFactory Factory = new(Options.Create(new IdpTokenOptions()));
 
     [Fact]
-    public void A_user_grant_has_the_user_id_as_subject_the_roles_the_audience_and_the_user_lifetime()
+    public void A_user_grant_has_the_subject_the_roles_the_audience_and_the_given_lifetime()
     {
-        var user = new AuthenticatedUser(Guid.NewGuid(), ["Operator", "Reviewer"]);
+        var grant = Factory.ForUser("user-1", ["Operator", "Reviewer"], TimeSpan.FromMinutes(40));
 
-        var grant = Factory.ForUser(user);
-
-        Assert.Equal(user.Id.ToString(), grant.Subject);
+        Assert.Equal("user-1", grant.Subject);
         Assert.Equal(["Operator", "Reviewer"], grant.Roles.Order());
         Assert.Equal("clippyjobs-api", grant.Audience);
-        Assert.Equal(TimeSpan.FromMinutes(60), grant.Lifetime);
+        Assert.Equal(TimeSpan.FromMinutes(40), grant.Lifetime);
     }
 
     [Fact]
@@ -38,14 +35,11 @@ public class TokenGrantFactoryTests
     }
 
     [Fact]
-    public void Lifetimes_and_audience_come_from_the_options()
+    public void The_client_lifetime_and_the_audience_come_from_the_options()
     {
-        var factory = new TokenGrantFactory(Options.Create(new IdpTokenOptions { Audience = "other", UserTokenLifetimeMinutes = 5, ClientTokenLifetimeMinutes = 2 }));
+        var factory = new TokenGrantFactory(Options.Create(new IdpTokenOptions { Audience = "other", ClientTokenLifetimeMinutes = 2 }));
 
-        var userGrant = factory.ForUser(new AuthenticatedUser(Guid.NewGuid(), []));
-
-        Assert.Equal("other", userGrant.Audience);
-        Assert.Equal(TimeSpan.FromMinutes(5), userGrant.Lifetime);
+        Assert.Equal("other", factory.ForUser("user-1", [], TimeSpan.FromMinutes(1)).Audience);
         Assert.Equal(TimeSpan.FromMinutes(2), factory.ForClient("c", []).Lifetime);
     }
 }

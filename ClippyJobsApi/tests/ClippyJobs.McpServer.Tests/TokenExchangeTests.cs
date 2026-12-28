@@ -1,3 +1,4 @@
+using ClippyJobs.TestSupport;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -68,9 +69,11 @@ public class TokenExchangeTests
     [InlineData("too-short-secret-0123456789")]
     public void A_missing_or_short_client_secret_stops_the_server(string secret)
     {
-        using var factory = new SecretFactory(secret);
-
-        var exception = Assert.ThrowsAny<Exception>(() => factory.Server);
+        var exception = StartupFailure.Of(() =>
+        {
+            using var factory = new SecretFactory(secret);
+            using var server = factory.Server;
+        });
 
         Assert.Contains("ClientSecret", Assert.IsType<OptionsValidationException>(exception.GetBaseException()).Message, StringComparison.Ordinal);
     }

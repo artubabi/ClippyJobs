@@ -24,11 +24,11 @@ public class TokenEndpointTests(IdpFactory factory)
     }
 
     [Fact]
-    public async Task Password_grant_returns_a_jwt_signed_with_the_published_key_and_the_roles_of_the_user()
+    public async Task The_code_flow_returns_a_jwt_signed_with_the_published_key_and_the_roles_of_the_user()
     {
         using var client = factory.CreateClient();
 
-        using var response = await TokenRequests.PasswordAsync(client, IdpFactory.UserLogin, IdpFactory.UserPassword);
+        using var response = await CodeFlow.TokenAsync(client, IdpFactory.UserLogin, IdpFactory.UserPassword);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await TokenRequests.ReadJsonAsync(response);
@@ -42,14 +42,14 @@ public class TokenEndpointTests(IdpFactory factory)
     }
 
     [Fact]
-    public async Task Password_grant_token_lives_sixty_minutes()
+    public async Task A_user_token_lives_sixty_minutes()
     {
         using var client = factory.CreateClient();
 
-        using var response = await TokenRequests.PasswordAsync(client, IdpFactory.UserLogin, IdpFactory.UserPassword);
+        using var response = await CodeFlow.TokenAsync(client, IdpFactory.UserLogin, IdpFactory.UserPassword);
 
         var body = await TokenRequests.ReadJsonAsync(response);
-        Assert.InRange(body.GetProperty("expires_in").GetInt32(), 3590, 3600);
+        Assert.InRange(body.GetProperty("expires_in").GetInt32(), 3580, 3600);
     }
 
     [Fact]
@@ -66,22 +66,6 @@ public class TokenEndpointTests(IdpFactory factory)
         Assert.True(result.IsValid, result.Exception?.Message);
         Assert.Equal(IdpFactory.ClientId, result.ClaimsIdentity.FindFirst("sub")?.Value);
         Assert.Equal(["Writer"], result.ClaimsIdentity.FindAll("role").Select(claim => claim.Value));
-    }
-
-    [Theory]
-    [InlineData(IdpFactory.UserLogin, "wrong-password")]
-    [InlineData("nobody", "whatever")]
-    public async Task Invalid_user_credentials_return_the_same_generic_invalid_grant(string login, string password)
-    {
-        using var client = factory.CreateClient();
-
-        using var response = await TokenRequests.PasswordAsync(client, login, password);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var body = await TokenRequests.ReadJsonAsync(response);
-        Assert.Equal("invalid_grant", body.GetProperty("error").GetString());
-        Assert.Equal("The credentials are invalid.", body.GetProperty("error_description").GetString());
-        Assert.DoesNotContain("access_token", body.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -108,17 +92,22 @@ public class TokenEndpointTests(IdpFactory factory)
         Assert.DoesNotContain("access_token", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Unknown_grant_type_is_rejected()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(IdpFactory.PublicClient)]
+    public async Task The_password_grant_does_not_exist(string? clientId)
     {
         using var client = factory.CreateClient();
+        var form = new Dictionary<string, string> { ["grant_type"] = "password", ["username"] = IdpFactory.UserLogin, ["password"] = IdpFactory.UserPassword };
+        if (clientId is not null)
+        {
+            form["client_id"] = clientId;
+        }
 
-        using var response = await client.PostAsync(
-            "/connect/token",
-            new FormUrlEncodedContent(new Dictionary<string, string> { ["grant_type"] = "authorization_code", ["code"] = "x" }),
-            CancellationToken.None);
+        using var response = await client.PostAsync("/connect/token", new FormUrlEncodedContent(form), CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("unsupported_grant_type", (await TokenRequests.ReadJsonAsync(response)).GetProperty("error").GetString());
     }
 
     [Fact]
@@ -130,7 +119,7 @@ public class TokenEndpointTests(IdpFactory factory)
         var statuses = new List<HttpStatusCode>();
         for (var attempt = 0; attempt < 5; attempt++)
         {
-            using var response = await TokenRequests.PasswordAsync(client, IdpFactory.UserLogin, "wrong");
+            using var response = await CodeFlow.RedeemAsync(client, "wrong");
             statuses.Add(response.StatusCode);
         }
 
@@ -165,9 +154,9 @@ public class TokenEndpointTests(IdpFactory factory)
     {
         using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("RateLimiting:Token:TokenLimit", "1"));
         using var client = limited.CreateClient();
-        using var first = await TokenRequests.PasswordAsync(client, IdpFactory.UserLogin, "wrong");
+        using var first = await CodeFlow.RedeemAsync(client, "wrong");
 
-        using var second = await TokenRequests.PasswordAsync(client, IdpFactory.UserLogin, "wrong");
+        using var second = await CodeFlow.RedeemAsync(client, "wrong");
 
         Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
         var body = await TokenRequests.ReadJsonAsync(second);
@@ -182,6 +171,10 @@ public class TokenEndpointTests(IdpFactory factory)
         var discovery = await client.GetFromJsonAsync<System.Text.Json.JsonElement>("/.well-known/openid-configuration", CancellationToken.None);
 
         Assert.Equal(IdpFactory.Issuer, discovery.GetProperty("issuer").GetString());
+        Assert.Equal(
+            ["authorization_code", "client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange"],
+            discovery.GetProperty("grant_types_supported").EnumerateArray().Select(grant => grant.GetString()).Order(StringComparer.Ordinal));
+        Assert.Equal(["S256"], discovery.GetProperty("code_challenge_methods_supported").EnumerateArray().Select(method => method.GetString()));
         Assert.EndsWith(OpenIddictSetup.TokenEndpointPath, discovery.GetProperty("token_endpoint").GetString(), StringComparison.Ordinal);
     }
 

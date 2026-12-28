@@ -115,7 +115,7 @@ public class DemoUserSeederTests(IdpFactory factory)
         using var client = host.CreateClient();
         foreach (var demoUser in DemoUser.All)
         {
-            using var response = await TokenRequests.PasswordAsync(client, demoUser.Login, demoUser.Login);
+            using var response = await CodeFlow.TokenAsync(client, demoUser.Login, demoUser.Login);
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var body = await TokenRequests.ReadJsonAsync(response);

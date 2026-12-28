@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using ClippyJobs.IdentityProvider.Application.Tokens;
 using ClippyJobs.IdentityProvider.Domain.Clients;
 using ClippyJobs.IdentityProvider.Domain.Users;
 
@@ -25,5 +27,17 @@ internal sealed class FakeClientDirectory : IClientDirectory
     {
         Clients[client.ClientId] = client;
         return Task.CompletedTask;
+    }
+}
+
+internal sealed class RecordingTokenPrincipalFactory : ITokenPrincipalFactory
+{
+    public List<(TokenGrant Grant, ClaimsPrincipal Principal)> Created { get; } = [];
+
+    public ClaimsPrincipal Create(TokenGrant grant)
+    {
+        var principal = new ClaimsPrincipal(new ClaimsIdentity());
+        Created.Add((grant, principal));
+        return principal;
     }
 }

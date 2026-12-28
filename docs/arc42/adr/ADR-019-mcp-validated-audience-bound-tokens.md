@@ -2,7 +2,7 @@
 
 [← Back to architecture decisions](../09-architecture-decisions.md)
 
-**Status:** Accepted. Both stages are implemented ([task 33](../../analysis/tasks/33-mcp-token-validation-and-exchange.md)). The context below describes the system before this decision.
+**Status:** Accepted. Both stages are implemented ([task 33](../../analysis/tasks/33-mcp-token-validation-and-exchange.md)). The context below describes the system before this decision. Since [ADR-023](ADR-023-authorization-code-flow-with-pkce.md) the IdP has an authorization endpoint, the `password` grant is gone, and a user can no longer ask directly for a token for the MCP server: what is said about that below (the `resource` parameter, the second exchange rule) is history.
 
 ## Context
 [ADR-017](ADR-017-read-only-mcp-server.md) forwards the recruiter's token unchanged to the API and a shared service key identifies the MCP client ([8.3](../08-crosscutting-concepts.md#83-authentication-and-authorisation)). That is simple and the API stays the only place that decides what a recruiter may read. Looking at it for a production setting, it has five weaknesses:

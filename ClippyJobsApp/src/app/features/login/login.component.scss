@@ -1,16 +1,3 @@
-.bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-4) var(--space-8);
-}
-
-main {
-  max-width: 28rem;
-  margin: var(--space-8) auto 0;
-  padding: 0 var(--space-4) var(--space-12);
-}
-
 .description {
   color: var(--color-ink-muted);
 }
@@ -60,11 +47,5 @@ button {
   &:disabled {
     opacity: 0.65;
     cursor: progress;
-  }
-}
-
-@media (width < 40rem) {
-  .bar {
-    padding-inline: var(--space-4);
   }
 }

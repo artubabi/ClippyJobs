@@ -185,7 +185,12 @@
     "submitting": "Signing in…",
     "invalidCredentials": "The login or password is incorrect. Check both and try again.",
     "missingFields": "Enter your login and password.",
-    "noAccess": "This account has no access to ClippyJobs. Sign in with a recruiter or auditor account."
+    "noAccess": "This account has no access to ClippyJobs. Sign in with a recruiter or auditor account.",
+    "openingSignIn": "Opening the sign-in…",
+    "signInAgain": "Sign in again",
+    "failed": "The sign-in was not completed. Sign in again.",
+    "unsupported": "This browser cannot sign in at this address. Open ClippyJobs over HTTPS in a current browser.",
+    "signOutFailed": "You are signed out of this tab, but the server did not confirm it. This browser may still sign you in without a password. Close it if others use this computer."
   },
   "notFound": {
     "title": "Page not found",

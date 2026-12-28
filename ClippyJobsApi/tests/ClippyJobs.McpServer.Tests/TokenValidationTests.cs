@@ -1,3 +1,4 @@
+using ClippyJobs.TestSupport;
 using System.Net;
 using System.Text;
 
@@ -88,9 +89,11 @@ public class TokenValidationTests(McpServerFactory factory) : IClassFixture<McpS
     [Fact]
     public void A_missing_authority_stops_the_server()
     {
-        using var noAuthority = new NoAuthorityFactory();
-
-        var exception = Assert.ThrowsAny<Exception>(() => noAuthority.Server);
+        var exception = StartupFailure.Of(() =>
+        {
+            using var noAuthority = new NoAuthorityFactory();
+            using var server = noAuthority.Server;
+        });
 
         Assert.Contains("Authority", exception.GetBaseException().Message, StringComparison.Ordinal);
     }

@@ -1,10 +1,8 @@
 using ClippyJobs.IdentityProvider.Application.Clients;
-using ClippyJobs.IdentityProvider.Domain.Users;
 
 namespace ClippyJobs.IdentityProvider.Application.Tokens;
 
 public class TokenService(
-    IUserDirectory users,
     ClientTokenService clients,
     TokenExchangeService exchange,
     TokenGrantFactory grantFactory,
@@ -12,30 +10,10 @@ public class TokenService(
 {
     public Task<TokenResult> IssueAsync(TokenRequest request, CancellationToken cancellationToken) => request.GrantType switch
     {
-        TokenGrantType.Password => IssueForUserAsync(request.Username!, request.Password!, request.Resource, cancellationToken),
         TokenGrantType.ClientCredentials => IssueForClientAsync(request.ClientId!, cancellationToken),
         TokenGrantType.TokenExchange => ExchangeAsync(request, cancellationToken),
         _ => throw new InvalidOperationException("The specified grant type is not supported."),
     };
-
-    private async Task<TokenResult> IssueForUserAsync(string login, string password, string? resource, CancellationToken cancellationToken)
-    {
-        var user = await users.AuthenticateAsync(login, password, cancellationToken);
-        if (user is null)
-        {
-            return new TokenResult.InvalidGrant();
-        }
-
-        if (resource is null)
-        {
-            return Grant(grantFactory.ForUser(user));
-        }
-
-        // OpenIddict already refuses an unregistered resource; this keeps the rule in our code too, after the credentials check
-        return grantFactory.FindResource(resource) is { } known
-            ? Grant(TokenGrantFactory.ForUserAndResource(user, known))
-            : new TokenResult.InvalidGrant();
-    }
 
     private async Task<TokenResult> IssueForClientAsync(string clientId, CancellationToken cancellationToken)
     {
@@ -45,7 +23,7 @@ public class TokenService(
 
     private async Task<TokenResult> ExchangeAsync(TokenRequest request, CancellationToken cancellationToken)
     {
-        // An anonymous request has no client, and so no rules
+        // OpenIddict requires a client; without one there are no rules
         if (string.IsNullOrEmpty(request.ClientId))
         {
             return new TokenResult.InvalidGrant();

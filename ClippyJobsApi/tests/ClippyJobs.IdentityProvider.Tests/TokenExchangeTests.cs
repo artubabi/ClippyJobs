@@ -14,8 +14,7 @@ public class TokenExchangeTests(IdpFactory factory)
     private async Task<string> UserTokenAsync()
     {
         using var client = factory.CreateClient();
-        using var response = await TokenRequests.PasswordAsync(client, IdpFactory.UserLogin, IdpFactory.UserPassword);
-        return (await TokenRequests.ReadJsonAsync(response)).GetProperty("access_token").GetString()!;
+        return await CodeFlow.AccessTokenAsync(client, IdpFactory.UserLogin, IdpFactory.UserPassword);
     }
 
     private async Task<HttpResponseMessage> ExchangeAsync(string clientId, string subjectToken, string? audience = null, string? scope = null, string secret = "")
@@ -171,15 +170,5 @@ public class TokenExchangeTests(IdpFactory factory)
             CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task The_password_and_client_credentials_grants_are_unchanged_and_their_tokens_carry_no_actor_or_scope()
-    {
-        var token = new JsonWebToken(await UserTokenAsync());
-
-        Assert.Equal(["clippyjobs-api"], token.Audiences);
-        Assert.False(token.TryGetPayloadValue<JsonElement>("act", out _));
-        Assert.False(token.TryGetPayloadValue<string>("scope", out _));
     }
 }

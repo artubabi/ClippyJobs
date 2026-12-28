@@ -47,8 +47,7 @@ These work without an API key. Get tokens from the identity provider first (bash
 export $(grep -E '^(AGENT_CLIENT_ID|AGENT_CLIENT_SECRET)=' .env | xargs)
 B=https://localhost:8443
 docker compose cp app:/certs/ca.crt ca.crt && export CURL_CA_BUNDLE=$PWD/ca.crt   # curl trusts the local certificates
-RECRUITER_TOKEN=$(curl -s -X POST $B/idp/connect/token -d grant_type=password \
-  -d username=recruiter -d password=recruiter | tr -d '\n ' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
+RECRUITER_TOKEN=$(scripts/get-token.sh recruiter recruiter)
 AGENT_TOKEN=$(curl -s -X POST $B/idp/connect/token -d grant_type=client_credentials \
   -d "client_id=$AGENT_CLIENT_ID" -d "client_secret=$AGENT_CLIENT_SECRET" | tr -d '\n ' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
 ```

@@ -1,32 +1,25 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
-import { ApiError } from '../../core/http/api-error';
-import { BrandComponent } from '../../shared/brand/brand.component';
-import { LanguageSwitcherComponent } from '../../shared/language-switcher/language-switcher.component';
-import { SheetComponent } from '../../shared/sheet/sheet.component';
+import { loginErrorKey } from './login-error';
+import { SignInPageComponent } from './sign-in-page/sign-in-page.component';
 
-const RATE_LIMITED_STATUS = 429;
-const REJECTED_CREDENTIALS_STATUSES = [400, 401];
-
+/**
+ * The identity provider sends the browser here for the password, with the address to continue at. Opened in any
+ * other way, the page starts the sign-in itself: a user who is still signed in never sees the form.
+ */
 @Component({
   selector: 'app-login',
-  imports: [
-    ReactiveFormsModule,
-    TranslocoPipe,
-    BrandComponent,
-    LanguageSwitcherComponent,
-    SheetComponent,
-  ],
+  imports: [ReactiveFormsModule, TranslocoPipe, SignInPageComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
 export class LoginComponent {
   private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
 
+  protected readonly returnUrl = this.readReturnUrl();
   protected readonly form = inject(FormBuilder).nonNullable.group({
     login: '',
     password: '',
@@ -34,7 +27,13 @@ export class LoginComponent {
   protected readonly submitting = signal(false);
   protected readonly errorKey = signal<string | undefined>(undefined);
 
-  protected submit() {
+  constructor() {
+    if (!this.returnUrl) {
+      void this.start();
+    }
+  }
+
+  protected async submit() {
     const { login, password } = this.form.getRawValue();
     if (!login || !password) {
       this.errorKey.set('login.missingFields');
@@ -43,35 +42,23 @@ export class LoginComponent {
 
     this.submitting.set(true);
     this.errorKey.set(undefined);
-    this.auth.login(login, password).subscribe({
-      next: () => this.openHomePage(),
-      error: (error: unknown) => {
-        this.submitting.set(false);
-        this.errorKey.set(errorKeyFor(error));
-      },
-    });
-  }
-
-  private openHomePage() {
-    const homeUrl = this.auth.homeUrl();
-    if (homeUrl) {
-      void this.router.navigateByUrl(homeUrl);
-      return;
+    try {
+      // The browser leaves the page now, so the button stays disabled.
+      await this.auth.signIn(login, password, this.returnUrl!);
+    } catch (error) {
+      this.submitting.set(false);
+      this.errorKey.set(loginErrorKey(error, 'login.invalidCredentials'));
     }
+  }
 
-    // A valid account without a role of this app has no page to open, so its token is dropped.
-    this.auth.logout();
-    this.submitting.set(false);
-    this.errorKey.set('login.noAccess');
+  private async start() {
+    if (!(await this.auth.startSignIn())) {
+      this.errorKey.set('login.unsupported');
+    }
   }
-}
 
-function errorKeyFor(error: unknown) {
-  if (error instanceof ApiError && error.status === RATE_LIMITED_STATUS) {
-    return 'errors.rate_limit.exceeded';
+  private readReturnUrl() {
+    const url = inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl') ?? undefined;
+    return this.auth.isPendingRequest(url) ? url : undefined;
   }
-  if (error instanceof ApiError && REJECTED_CREDENTIALS_STATUSES.includes(error.status)) {
-    return 'login.invalidCredentials';
-  }
-  return 'errors.unexpected_error';
 }

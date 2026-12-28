@@ -70,7 +70,7 @@ describe('authInterceptor', () => {
 
   it('signs out when the API answers 401', () => {
     configure(true);
-    const logout = vi.spyOn(TestBed.inject(AuthService), 'logout');
+    const logout = vi.spyOn(TestBed.inject(AuthService), 'logout').mockResolvedValue();
 
     http.get('/api/me').subscribe({ error: () => undefined });
     controller
@@ -80,9 +80,23 @@ describe('authInterceptor', () => {
     expect(logout).toHaveBeenCalledOnce();
   });
 
+  it('keeps the session when a 401 answers a request with an older token', () => {
+    configure(true);
+    const auth = TestBed.inject(AuthService);
+    const logout = vi.spyOn(auth, 'logout').mockResolvedValue();
+
+    http.get('/api/me').subscribe({ error: () => undefined });
+    vi.spyOn(auth, 'accessToken').mockReturnValue('newer');
+    controller
+      .expectOne('/api/me')
+      .flush({ code: 'auth.unauthenticated' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(logout).not.toHaveBeenCalled();
+  });
+
   it('keeps the session when the API answers 403', () => {
     configure(true);
-    const logout = vi.spyOn(TestBed.inject(AuthService), 'logout');
+    const logout = vi.spyOn(TestBed.inject(AuthService), 'logout').mockResolvedValue();
 
     http.get('/api/me').subscribe({ error: () => undefined });
     controller
