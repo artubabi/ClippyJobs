@@ -8,13 +8,16 @@
 flowchart LR
     candidate["👤 Candidate<br/>[Person, anonymous]<br/>Browses postings, applies with a predefined CV"]
     recruiter["👤 Recruiter<br/>[Person, Recruiter role]<br/>Runs recruitment, makes decisions"]
+    auditor["👤 Auditor<br/>[Person, Auditor role]<br/>Checks the agent for bias"]
     system["ClippyJobs<br/>[System]<br/>Careers portal, job postings, pipeline,<br/>agent screening, fairness audit"]
     llm["Anthropic API<br/>[External system]<br/>Claude Sonnet language model"]
 
     candidate -- "posting + chosen CV name" --> system
     system -- "published postings, CV names, application number" --> candidate
     recruiter -- "manages postings, commissions screening,<br/>accepts shortlist, moves and rejects" --> system
-    system -- "recommendations, justifications, flags,<br/>fairness reports, assistant answers" --> recruiter
+    system -- "recommendations, justifications, flags,<br/>assistant answers" --> recruiter
+    auditor -- "starts and cancels fairness audits" --> system
+    system -- "audit progress, fairness reports" --> auditor
     system -- "prompts with sanitised CVs" --> llm
     llm -- "model responses, tool calls" --> system
 ```
@@ -22,7 +25,8 @@ flowchart LR
 | Partner | Input to the system | Output from the system |
 |---------|---------------------|------------------------|
 | Candidate (anonymous, no account) | Choice of a published posting and of a predefined CV by name | Published postings, names of the available CVs, application number |
-| Recruiter (`Recruiter` role) | Job postings, screening requests (posting + number of CVs), fairness audit requests (posting, size, attributes, budget), decisions (shortlist acceptance, pipeline moves, rejection), questions to the AI assistant | Pipeline, original CV, agent assessments and justifications, CV flags, fairness audit reports, assistant answers with links and sources |
+| Recruiter (`Recruiter` role) | Job postings, screening requests (posting + number of CVs), decisions (shortlist acceptance, pipeline moves, rejection), questions to the AI assistant | Pipeline, original CV, agent assessments and justifications, CV flags, assistant answers with links and sources |
+| Auditor (`Auditor` role) | Fairness audit requests (posting, size, attributes, budget), cancelling an audit | Titles and statuses of the postings, audit progress, fairness audit reports |
 | Anthropic API | Model responses (text, tool calls), token usage | System prompt, posting requirements, **sanitised** CVs inside a data block; for the assistant the conversation and the results of the read-only MCP tools (no CV text) |
 
 Out of scope:
@@ -38,9 +42,9 @@ Out of scope:
 ```mermaid
 flowchart LR
     cbrowser["Browser<br/>[Candidate]"]
-    rbrowser["Browser<br/>[Recruiter]"]
+    rbrowser["Browser<br/>[Recruiter, auditor]"]
     subgraph cj["ClippyJobs"]
-        app["ClippyJobsApp<br/>[Angular SPA + nginx]<br/>public routes + recruiter panel"]
+        app["ClippyJobsApp<br/>[Angular SPA + nginx]<br/>public routes, recruiter panel, auditor area"]
         idp["ClippyJobs.IdentityProvider<br/>[ASP.NET Core, OpenIddict]"]
         api["ClippyJobs.Api"]
         agent["clippyjobs-agent<br/>[Python, Claude Agent SDK]<br/>isolated environment"]
@@ -70,8 +74,9 @@ flowchart LR
 |---------|----------|-------------|
 | Browser → ClippyJobsApp | HTTP(S) | Static SPA. nginx proxies `/api/` to the API and `/idp/` to the IdP, so the browser talks to a single origin. |
 | SPA (candidate) → API | HTTP, JSON | `/api/public/*` endpoints without authentication: published postings, CV names, application submission (`{ cvName }`). Rate limited per IP. |
-| SPA (recruiter) → IdP | HTTP, form | `POST /connect/token` (`password` grant) returns a JWT with the user's roles. |
+| SPA (recruiter, auditor) → IdP | HTTP, form | `POST /connect/token` (`password` grant) returns a JWT with the user's roles. |
 | SPA (recruiter) → API | HTTP, JSON, `Authorization: Bearer` | Recruiter endpoints protected by the `Recruiter` policy. |
+| SPA (auditor) → API | HTTP, JSON, `Authorization: Bearer` | Fairness audit endpoints protected by the `Auditor` policy. |
 | API → IdP, clippyjobs-mcp → IdP | HTTP, form | OpenID discovery and public keys (JWKS) to verify token signatures, and token exchange with the own client credentials ([5.4](05-building-block-view.md#token-exchange)). |
 | API → clippyjobs-agent | HTTP, JSON | Starts a run (`POST /runs`), authenticated with a shared service key, and reads the agent status from the anonymous `GET /health` for the dashboard and the screening panel ([5.2.3](05-building-block-view.md#523-infrastructure)). Internal network only. |
 | API → clippyjobs-agent (assistant) | HTTP, JSON | One recruiter question (`POST /assistant`) with the service key and the exchanged MCP token in `X-Recruiter-Token`; the answer comes back in the same response ([5.2.12](05-building-block-view.md#5212-assistant-api), [5.3](05-building-block-view.md#assistant-mode)). |

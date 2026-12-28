@@ -2,7 +2,7 @@
 
 [← Back to architecture decisions](../09-architecture-decisions.md)
 
-**Status:** Accepted
+**Status:** Accepted. Superseded for the user by [ADR-021](ADR-021-separate-auditor-role.md): the auditor, not the recruiter, starts, follows and cancels an audit, in the auditor area.
 
 ## Context
 The fairness audit ([ADR-008](ADR-008-fairness-audit-counterfactual-templates-stat-tests.md)) was a console host started with `docker compose --profile audit run`. A recruiter needs a shell for it, and it is the only feature of the recruiter panel that cannot be used from the browser. A standard audit makes about 1000 single-assessment runs and costs about 50 USD ([8.4.4](../08-crosscutting-concepts.md#844-budget-loop-and-rate-limits)), so starting it from a button needs safety rails. `ClippyJobs.SyntheticData` references `Core.Application`, so `Core.Application` cannot reference the counterfactual generator and the CV renderer directly.

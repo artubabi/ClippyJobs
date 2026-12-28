@@ -11,6 +11,7 @@
 | Predefined CV | `CvName` | One of the seeded CVs that candidates can choose when applying. Uploading CVs is not possible. |
 | Anonymous application | – | Application without signing in: posting + CV name, answered with an application number |
 | Recruiter | `Recruiter` role | The user role for the recruiter panel. Manages recruitment and makes decisions. |
+| Auditor | `Auditor` role | The user role for the auditor area. Starts and reads fairness audits and has no access to recruitment ([ADR-021](adr/ADR-021-separate-auditor-role.md)). |
 | CV | `CvDocument` | The candidate's CV as a PDF, with extracted and sanitised text and flags |
 | Text extraction | `ICvTextExtractor` | Extracting only the visible text from a PDF while skipping and flagging hidden content |
 | Hidden content | `HiddenText` | Text in a PDF that is invisible to a human (background colour, microscopic, outside the page, metadata) but readable by a machine |
@@ -22,7 +23,7 @@
 | Requirement evidence | `RequirementEvidence` | Level of fulfilment of a requirement (`Met`/`Partial`/`NotMet`) with a quote from the CV |
 | Recommendation | `Recommendation` | The agent's suggestion: `Shortlist`, `Hold`, `NotRecommended`. Does not change the pipeline stage. |
 | Shortlist | `ShortlistProposal` | Short list of candidates proposed by the agent. The recruiter accepts it as proposed, accepts a modified selection or dismisses it |
-| Audit trail | `AuditLogEntry` | Record of a change: who (candidate/recruiter/agent/system), what, when, why. Written by an EF Core interceptor. |
+| Audit trail | `AuditLogEntry` | Record of a change: who (candidate/recruiter/auditor/agent/system), what, when, why. Written by an EF Core interceptor. |
 | Friendly exception | `FriendlyException` | Expected error with a stable code that the SPA translates into a user message |
 | Error code | – | Stable identifier of an error (e.g. `screening.daily_budget_exceeded`), used as a translation key |
 | Agent | `clippyjobs-agent` | Service running a language model loop (Claude Agent SDK) with custom tools |

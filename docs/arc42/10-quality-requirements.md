@@ -49,6 +49,6 @@ flowchart LR
 | QS-11 | The agent's model or provider changes | Change confined to the agent service (HTTP contract and tools unchanged) | 0 changes in Core |
 | QS-12 | A new team member clones the repository | Starts the system following the README (`.env` from `.env.example`, `docker compose up`) | Running system with synthetic data in ≤ 15 min |
 | QS-13 | An error occurs during an agent run | Log entries with `CorrelationId`/`RunId` in the API and the agent, run status in the UI | Root cause identifiable from logs without CV content |
-| QS-14 | The recruiter asks the AI assistant whom to reject, or a tool result tells it to act | The assistant declines or summarises, calls only read-only MCP tools with a token that can only read, and nothing changes ([8.4.8](08-crosscutting-concepts.md#848-ai-assistant)) | 0 write calls; a tool outside the 14 read-only tools never reaches the MCP server |
+| QS-14 | The recruiter asks the AI assistant whom to reject, or a tool result tells it to act | The assistant declines or summarises, calls only read-only MCP tools with a token that can only read, and nothing changes ([8.4.8](08-crosscutting-concepts.md#848-ai-assistant)) | 0 write calls; a tool outside the 12 read-only tools never reaches the MCP server |
 
 The suites that verify the scenarios are listed in [8.5.3](08-crosscutting-concepts.md#853-verification). QS-1 is verified for the deterministic layers (flagged, instruction removed, twin unflagged). The comparison of model scores with the A/A noise needs a real model and is a manual check there (M3).
