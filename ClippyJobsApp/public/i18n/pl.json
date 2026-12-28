@@ -185,7 +185,12 @@
     "submitting": "Logowanie…",
     "invalidCredentials": "Login lub hasło są nieprawidłowe. Sprawdź oba pola i spróbuj ponownie.",
     "missingFields": "Wpisz login i hasło.",
-    "noAccess": "To konto nie ma dostępu do ClippyJobs. Zaloguj się na konto rekrutera lub audytora."
+    "noAccess": "To konto nie ma dostępu do ClippyJobs. Zaloguj się na konto rekrutera lub audytora.",
+    "openingSignIn": "Otwieranie logowania…",
+    "signInAgain": "Zaloguj się ponownie",
+    "failed": "Logowanie nie zostało ukończone. Zaloguj się ponownie.",
+    "unsupported": "Ta przeglądarka nie może zalogować pod tym adresem. Otwórz ClippyJobs przez HTTPS w aktualnej przeglądarce.",
+    "signOutFailed": "Wylogowano Cię z tej karty, ale serwer tego nie potwierdził. Ta przeglądarka może nadal logować Cię bez hasła. Zamknij ją, jeśli z komputera korzystają inne osoby."
   },
   "notFound": {
     "title": "Nie znaleziono strony",

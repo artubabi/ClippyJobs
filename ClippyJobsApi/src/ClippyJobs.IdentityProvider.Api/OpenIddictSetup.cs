@@ -1,34 +1,55 @@
 using System.Security.Cryptography;
-using ClippyJobs.IdentityProvider.Application.Tokens;
 using ClippyJobs.IdentityProvider.Infrastructure.Provisioning;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Server;
+using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace ClippyJobs.IdentityProvider.Api;
 
 public static class OpenIddictSetup
 {
+    public const string AuthorizationEndpointPath = "/connect/authorize";
     public const string TokenEndpointPath = "/connect/token";
+
+    /// <summary>The application redeems a code at once.</summary>
+    private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(1);
 
     public static IServiceCollection AddIdpOpenIddict(this IServiceCollection services)
     {
         services.AddOpenIddict()
             .AddServer(server =>
             {
-                server.SetTokenEndpointUris(TokenEndpointPath);
-                server.AllowPasswordFlow().AllowClientCredentialsFlow().AllowTokenExchangeFlow();
-                server.AcceptAnonymousClients();
+                server.SetAuthorizationEndpointUris(AuthorizationEndpointPath).SetTokenEndpointUris(TokenEndpointPath);
+                server.AllowAuthorizationCodeFlow().AllowClientCredentialsFlow().AllowTokenExchangeFlow();
+                server.RequireProofKeyForCodeExchange();
+                // "plain" sends the verifier itself, so it protects nothing
+                server.Configure(options => options.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain));
+                server.SetAuthorizationCodeLifetime(CodeLifetime);
                 server.DisableAccessTokenEncryption();
                 server.AddEphemeralEncryptionKey();
                 server.DisableAuthorizationStorage();
-                server.DisableTokenStorage();
+
+                // A code is single-use only with a stored entry, so token storage must stay on. Access tokens need no row.
+                server.AddEventHandler<OpenIddictServerEvents.GenerateTokenContext>(handler => handler
+                    .UseInlineHandler(context =>
+                    {
+                        if (context.TokenType is TokenTypeIdentifiers.AccessToken)
+                        {
+                            context.CreateTokenEntry = false;
+                        }
+
+                        return ValueTask.CompletedTask;
+                    })
+                    .SetOrder(int.MinValue));
+
                 server.UseAspNetCore()
+                    .EnableAuthorizationEndpointPassthrough()
                     .EnableTokenEndpointPassthrough();
             });
 
         services.AddOptions<OpenIddictServerOptions>()
-            .Configure<IOptions<IdpOptions>, IOptions<IdpTokenOptions>>((server, idp, token) =>
+            .Configure<IOptions<IdpOptions>>((server, idp) =>
             {
                 server.Issuer = new Uri(idp.Value.Issuer);
                 server.SigningCredentials.Add(LoadSigningCredentials(idp.Value.SigningKeyPem));
@@ -37,13 +58,7 @@ public static class OpenIddictSetup
                     server.Audiences.Add(audience);
                 }
 
-                // OpenIddict refuses a resource that is not registered (invalid_target)
-                foreach (var resource in token.Value.Resources)
-                {
-                    server.Resources.Add(new Uri(resource.Uri));
-                }
-
-                foreach (var scope in idp.Value.ExchangeScopes.Concat(token.Value.ResourceScopes).Distinct(StringComparer.Ordinal))
+                foreach (var scope in idp.Value.ExchangeScopes)
                 {
                     server.Scopes.Add(scope);
                 }

@@ -1,11 +1,6 @@
-<header class="bar">
-  <app-brand link="/careers" />
-  <app-language-switcher />
-</header>
-<main>
-  <app-sheet>
-    <h1>{{ 'login.title' | transloco }}</h1>
-    <p class="description">{{ 'login.description' | transloco }}</p>
+<app-sign-in-page>
+  <p class="description">{{ 'login.description' | transloco }}</p>
+  @if (returnUrl) {
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <div class="field">
         <label for="login">{{ 'login.loginLabel' | transloco }}</label>
@@ -27,5 +22,9 @@
         {{ (submitting() ? 'login.submitting' : 'login.submit') | transloco }}
       </button>
     </form>
-  </app-sheet>
-</main>
+  } @else if (errorKey(); as key) {
+    <p class="error" role="alert">{{ key | transloco }}</p>
+  } @else {
+    <p role="status">{{ 'login.openingSignIn' | transloco }}</p>
+  }
+</app-sign-in-page>

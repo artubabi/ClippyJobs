@@ -1,5 +1,6 @@
 using ClippyJobs.IdentityProvider.Application.Clients;
 using ClippyJobs.IdentityProvider.Application.Provisioning;
+using ClippyJobs.IdentityProvider.Application.Sessions;
 using ClippyJobs.IdentityProvider.Application.Tokens;
 using ClippyJobs.IdentityProvider.Application.Tools;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,7 @@ public static class DependencyInjection
         services.AddSingleton<TokenGrantFactory>();
         services.AddScoped<TokenExchangeService>();
         services.AddScoped<TokenService>();
+        services.AddScoped<UserSessionService>();
         services.AddScoped<IdentityProvisioningService>();
         services.AddSingleton<SigningKeyService>();
         return services;

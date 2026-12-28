@@ -24,12 +24,18 @@ public static class TokenEndpoints
         var request = context.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException("The OpenID Connect request cannot be retrieved.");
 
-        // OpenIddict has already validated the subject token of an exchange (signature, issuer, lifetime) before this endpoint runs
-        var subject = request.IsTokenExchangeGrantType()
+        // OpenIddict has already validated the code (client, redirect address, verifier, first use) or the subject token of an exchange
+        // (signature, issuer, lifetime) before this endpoint runs, and gives its principal here
+        var presented = request.IsAuthorizationCodeGrantType() || request.IsTokenExchangeGrantType()
             ? (await context.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme)).Principal
             : null;
 
-        return ToResult(await tokens.IssueAsync(TokenRequestMapper.Map(request, subject), context.RequestAborted));
+        if (request.IsAuthorizationCodeGrantType())
+        {
+            return ToResult(new TokenResult.Granted(presented ?? throw new InvalidOperationException("The principal of the code is missing.")));
+        }
+
+        return ToResult(await tokens.IssueAsync(TokenRequestMapper.Map(request, presented), context.RequestAborted));
     }
 
     public static IResult ToResult(TokenResult result) => result switch

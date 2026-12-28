@@ -17,6 +17,7 @@ builder.Services.AddTokenRateLimits(builder.Configuration);
 builder.Services.AddIdentityProviderApplication();
 builder.Services.AddIdentityProviderInfrastructure(builder.Configuration);
 builder.Services.AddIdpOpenIddict();
+builder.Services.AddIdpSession(builder.Configuration);
 
 var app = builder.Build();
 
@@ -25,6 +26,8 @@ app.UseTokenGrantDetection();
 app.UseRateLimiter();
 app.UseAuthentication();
 
+app.MapAuthorizationEndpoints();
+app.MapAccountEndpoints();
 app.MapTokenEndpoints();
 
 app.Run();

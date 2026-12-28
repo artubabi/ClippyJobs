@@ -23,7 +23,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   return next(authorized).pipe(
     catchError((error: unknown) => {
       if (error instanceof ApiError && error.status === 401) {
-        auth.logout();
+        void auth.logout();
       }
       return throwError(() => error);
     }),

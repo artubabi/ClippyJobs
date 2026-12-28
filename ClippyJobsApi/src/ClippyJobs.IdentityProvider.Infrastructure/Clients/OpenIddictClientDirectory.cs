@@ -40,6 +40,38 @@ public class OpenIddictClientDirectory(IOpenIddictApplicationManager application
 
     public async Task UpsertAsync(Client client, CancellationToken cancellationToken)
     {
+        var descriptor = client.IsPublic ? DescribePublic(client) : DescribeConfidential(client);
+        var existing = await applicationManager.FindByClientIdAsync(client.ClientId, cancellationToken);
+        if (existing is null)
+        {
+            await applicationManager.CreateAsync(descriptor, cancellationToken);
+        }
+        else
+        {
+            await applicationManager.UpdateAsync(existing, descriptor, cancellationToken);
+        }
+    }
+
+    private static OpenIddictApplicationDescriptor DescribePublic(Client client)
+    {
+        var descriptor = new OpenIddictApplicationDescriptor
+        {
+            ClientId = client.ClientId,
+            ClientType = ClientTypes.Public,
+            Permissions =
+            {
+                Permissions.Endpoints.Authorization,
+                Permissions.Endpoints.Token,
+                Permissions.GrantTypes.AuthorizationCode,
+                Permissions.ResponseTypes.Code,
+            },
+        };
+        descriptor.RedirectUris.UnionWith(client.RedirectUris);
+        return descriptor;
+    }
+
+    private static OpenIddictApplicationDescriptor DescribeConfidential(Client client)
+    {
         var descriptor = new OpenIddictApplicationDescriptor
         {
             ClientId = client.ClientId,
@@ -64,15 +96,7 @@ public class OpenIddictClientDirectory(IOpenIddictApplicationManager application
                 client.Exchange.Select(rule => new StoredRule(rule.SubjectAudience, rule.Audience, [.. rule.Scopes], (int)rule.Lifetime.TotalSeconds, rule.SubjectActor)).ToList());
         }
 
-        var existing = await applicationManager.FindByClientIdAsync(client.ClientId, cancellationToken);
-        if (existing is null)
-        {
-            await applicationManager.CreateAsync(descriptor, cancellationToken);
-        }
-        else
-        {
-            await applicationManager.UpdateAsync(existing, descriptor, cancellationToken);
-        }
+        return descriptor;
     }
 
     private sealed record StoredRule(string SubjectAudience, string Audience, List<string> Scopes, int LifetimeSeconds, string? SubjectActor);

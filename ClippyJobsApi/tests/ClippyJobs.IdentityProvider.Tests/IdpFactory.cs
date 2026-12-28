@@ -14,11 +14,11 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
     public const string Issuer = "http://idp.test/";
     public const string UserLogin = "alice";
     public const string ClientId = "svc-client";
+    public const string PublicClient = "browser-app";
+    public const string RedirectUri = "https://app.test/auth/callback";
 
     // The names of the real clients, which are also the audiences their tokens are for: the first takes direct tokens (audience "clippyjobs-api")
     // and makes tokens for the second, the second takes those and makes tokens for the first
-    public const string ResourceUri = "http://resource.test/api";
-    public const string ResourceAudience = SecondAudience;
     public const string FirstExchangeClient = "clippyjobs-api";
     public const string SecondExchangeClient = "clippyjobs-mcp";
     public const string FirstAudience = FirstExchangeClient;
@@ -31,8 +31,14 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
 
     public static string ClientSecret { get; } = $"secret-{Guid.NewGuid():N}";
 
-    // The IdP refuses plain HTTP
-    public IdpFactory() => ClientOptions.BaseAddress = new Uri("https://localhost");
+    public IdpFactory()
+    {
+        // The IdP refuses plain HTTP
+        ClientOptions.BaseAddress = new Uri("https://localhost");
+        // The tests look at the redirects and send the cookie themselves: its path is the one behind the reverse proxy
+        ClientOptions.AllowAutoRedirect = false;
+        ClientOptions.HandleCookies = false;
+    }
 
     public SqlServerFixture Database { get; } = new();
 
@@ -69,10 +75,8 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
         builder.UseSetting("ConnectionStrings:Idp", IdpConnection(Database.ConnectionString));
         builder.UseSetting("Idp:Issuer", Issuer);
         builder.UseSetting("Idp:SigningKeyPem", SigningKeyPem);
-        builder.UseSetting("Idp:Token:Resources:0:Uri", ResourceUri);
-        builder.UseSetting("Idp:Token:Resources:0:Audience", ResourceAudience);
-        builder.UseSetting("Idp:Token:Resources:0:Scopes:0", "read-resource");
-        builder.UseSetting("Idp:Token:Resources:0:LifetimeMinutes", "7");
+        builder.UseSetting("Idp:SignIn:PageUrl", "/login");
+        builder.UseSetting("Idp:SignIn:PublicPrefix", "/idp");
         builder.UseSetting("Idp:Clients:0:ClientId", ClientId);
         builder.UseSetting("Idp:Clients:0:ClientSecret", ClientSecret);
         builder.UseSetting("Idp:Clients:0:Roles:0", "Writer");
@@ -90,10 +94,11 @@ public sealed class IdpFactory : WebApplicationFactory<AssemblyMarker>, IAsyncLi
         builder.UseSetting("Idp:Clients:2:Exchange:0:Audience", FirstAudience);
         builder.UseSetting("Idp:Clients:2:Exchange:0:Scopes:0", "read-first");
         builder.UseSetting("Idp:Clients:2:Exchange:0:LifetimeMinutes", "2");
-        builder.UseSetting("Idp:Clients:2:Exchange:1:SubjectAudience", SecondAudience);
-        builder.UseSetting("Idp:Clients:2:Exchange:1:Audience", FirstAudience);
-        builder.UseSetting("Idp:Clients:2:Exchange:1:Scopes:0", "read-first");
-        builder.UseSetting("Idp:Clients:2:Exchange:1:LifetimeMinutes", "2");
+        builder.UseSetting("Idp:Clients:3:ClientId", PublicClient);
+        builder.UseSetting("Idp:Clients:3:Public", "true");
+        builder.UseSetting("Idp:Clients:3:RedirectUris:0", RedirectUri);
+        builder.UseSetting("Idp:Clients:3:RedirectUris:1", "http://localhost:4200/auth/callback");
+        builder.UseSetting("RateLimiting:SignIn:TokenLimit", "1000");
         builder.UseSetting("RateLimiting:Token:TokenLimit", "1000");
         builder.UseSetting("RateLimiting:TokenExchange:TokenLimit", "1000");
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(Path.GetTempPath(), "clippyjobs-tests", "idp-.log"));

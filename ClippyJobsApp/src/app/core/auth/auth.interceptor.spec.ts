@@ -70,7 +70,7 @@ describe('authInterceptor', () => {
 
   it('signs out when the API answers 401', () => {
     configure(true);
-    const logout = vi.spyOn(TestBed.inject(AuthService), 'logout');
+    const logout = vi.spyOn(TestBed.inject(AuthService), 'logout').mockResolvedValue();
 
     http.get('/api/me').subscribe({ error: () => undefined });
     controller
@@ -82,7 +82,7 @@ describe('authInterceptor', () => {
 
   it('keeps the session when the API answers 403', () => {
     configure(true);
-    const logout = vi.spyOn(TestBed.inject(AuthService), 'logout');
+    const logout = vi.spyOn(TestBed.inject(AuthService), 'logout').mockResolvedValue();
 
     http.get('/api/me').subscribe({ error: () => undefined });
     controller

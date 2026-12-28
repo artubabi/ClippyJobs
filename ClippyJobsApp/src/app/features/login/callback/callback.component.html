@@ -1,0 +1,10 @@
+<app-sign-in-page>
+  @if (errorKey(); as key) {
+    <p class="error" role="alert">{{ key | transloco }}</p>
+    <p>
+      <a routerLink="/login">{{ 'login.signInAgain' | transloco }}</a>
+    </p>
+  } @else {
+    <p role="status">{{ 'login.submitting' | transloco }}</p>
+  }
+</app-sign-in-page>

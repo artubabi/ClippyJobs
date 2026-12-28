@@ -11,21 +11,33 @@ sequenceDiagram
     participant IdP as IdentityProvider
     participant Api as ClippyJobs.Api
 
-    R->>App: login + password
-    App->>IdP: POST /connect/token (grant_type=password)
-    IdP->>IdP: verify user's password hash (constant time), load user's roles
-    alt valid
-        IdP-->>App: 200 access_token (RS256 JWT, role claims of the user)
-    else invalid
-        IdP-->>App: 400 invalid_grant (generic message)
+    R->>App: opens the recruiter area
+    App->>App: create state and code_verifier
+    App->>IdP: browser goes to GET /connect/authorize (code_challenge, state, redirect_uri)
+    opt no session cookie
+        IdP-->>App: 302 /login?returnUrl=(this request)
+        R->>App: login + password
+        App->>IdP: POST /account/login (JSON)
+        IdP->>IdP: verify user's password hash (constant time), load user's roles
+        alt valid
+            IdP-->>App: 204, session cookie (60 min)
+            App->>IdP: browser goes to returnUrl
+        else invalid
+            IdP-->>App: 401 (generic message, the form stays open)
+        end
     end
+    IdP-->>App: 302 /auth/callback?code&state
+    App->>App: compare state
+    App->>IdP: POST /connect/token (code, code_verifier)
+    IdP->>IdP: first use of the code? verifier matches?
+    IdP-->>App: 200 access_token (RS256 JWT, role claims, valid for the rest of the session)
     App->>Api: GET /api/job-postings (Authorization: Bearer)
     Api->>IdP: discovery + JWKS (cached)
     Api->>Api: verify signature, iss, aud, exp + Recruiter policy (role claim)
     Api-->>App: 200 list of postings
 ```
 
-An auditor signs in the same way: the role in the token opens the auditor area, and the API applies the `Auditor` policy ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)). The agent obtains its token the same way, with `grant_type=client_credentials` and its client credentials. The token carries the roles configured for that client. Token lifetimes are listed in [8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation).
+An auditor signs in the same way: the role in the token opens the auditor area, and the API applies the `Auditor` policy ([8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation)). The agent has no browser and no session: it gets its token directly with `grant_type=client_credentials`, and the token carries the roles configured for that client. Token lifetimes are listed in [8.3](08-crosscutting-concepts.md#83-authentication-and-authorisation).
 
 ## 6.2 CV Seeding and Candidate Application (including a CV with a hidden instruction)
 

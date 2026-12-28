@@ -20,10 +20,7 @@ public static class DependencyInjection
     public static IServiceCollection AddIdentityProviderInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<IdpOptions>(configuration.GetSection("Idp"));
-        services.AddOptions<IdpTokenOptions>()
-            .Bind(configuration.GetSection("Idp:Token"))
-            .Validate(IdpTokenOptions.IsValid, "Every Idp:Token:Resources entry needs an absolute http(s) URI without fragment or user information (once), an audience, scope names without spaces and a positive lifetime.")
-            .ValidateOnStart();
+        services.Configure<IdpTokenOptions>(configuration.GetSection("Idp:Token"));
 
         services.AddIdentityProviderUsers(configuration.GetConnectionString("Idp"));
         services.AddOpenIddict().AddCore(core => core.UseEntityFrameworkCore().UseDbContext<IdpDbContext>());
@@ -37,7 +34,7 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>The user and role managers with their database, for this host and for the migrator. Not <c>AddIdentity</c>: it would also register cookie sign-in as the default scheme.</summary>
+    /// <summary>The user and role managers with their database, for this host and for the migrator. Not <c>AddIdentity</c>: it would also register its own cookies, which the migrator does not need and this host replaces by one.</summary>
     public static IServiceCollection AddIdentityProviderUsers(this IServiceCollection services, string? connectionString)
     {
         services.AddDbContext<IdpDbContext>(options => options.UseSqlServer(connectionString).UseOpenIddict());

@@ -91,14 +91,17 @@ services:
       Idp__Clients__2__Exchange__0__Audience: clippyjobs-api
       Idp__Clients__2__Exchange__0__Scopes__0: api:read
       Idp__Clients__2__Exchange__0__LifetimeMinutes: ${MCP_API_TOKEN_LIFETIME_MINUTES:-2}
-      Idp__Clients__2__Exchange__1__SubjectAudience: clippyjobs-mcp
-      Idp__Clients__2__Exchange__1__Audience: clippyjobs-api
-      Idp__Clients__2__Exchange__1__Scopes__0: api:read
-      Idp__Clients__2__Exchange__1__LifetimeMinutes: ${MCP_API_TOKEN_LIFETIME_MINUTES:-2}
-      Idp__Token__Resources__0__Uri: https://mcp:8443/mcp
-      Idp__Token__Resources__0__Audience: clippyjobs-mcp
-      Idp__Token__Resources__0__Scopes__0: mcp:read
-      Idp__Token__Resources__0__LifetimeMinutes: ${MCP_DIRECT_TOKEN_LIFETIME_MINUTES:-60}
+      # The app in the browser: a public client. The addresses are compared as exact text; the second one is "ng serve".
+      Idp__Clients__3__ClientId: clippyjobs-app
+      Idp__Clients__3__Public: "true"
+      Idp__Clients__3__RedirectUris__0: https://localhost:8443/auth/callback
+      Idp__Clients__3__RedirectUris__1: http://localhost:4200/auth/callback
+      # The login page of the app, and the path under which nginx serves the IdP to the browser
+      Idp__SignIn__PageUrl: /login
+      Idp__SignIn__PublicPrefix: /idp
+      RateLimiting__SignIn__TokenLimit: ${RATE_LIMIT_SIGN_IN_BURST:-10}
+      RateLimiting__SignIn__TokensPerPeriod: ${RATE_LIMIT_SIGN_IN_REFILL:-1}
+      RateLimiting__SignIn__ReplenishmentPeriodSeconds: ${RATE_LIMIT_SIGN_IN_PERIOD_SECONDS:-30}
       RateLimiting__Token__TokenLimit: ${RATE_LIMIT_TOKEN_BURST:-10}
       RateLimiting__Token__TokensPerPeriod: ${RATE_LIMIT_TOKEN_REFILL:-1}
       RateLimiting__Token__ReplenishmentPeriodSeconds: ${RATE_LIMIT_TOKEN_PERIOD_SECONDS:-30}

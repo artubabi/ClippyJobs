@@ -17,6 +17,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/login/login.component').then((m) => m.LoginComponent),
   },
   {
+    path: 'auth/callback',
+    loadComponent: () =>
+      import('./features/login/callback/callback.component').then((m) => m.CallbackComponent),
+  },
+  {
     path: 'auditor',
     loadChildren: () => import('./features/auditor/auditor.routes').then((m) => m.AUDITOR_ROUTES),
   },

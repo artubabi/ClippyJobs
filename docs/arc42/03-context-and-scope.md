@@ -74,7 +74,7 @@ flowchart LR
 |---------|----------|-------------|
 | Browser → ClippyJobsApp | HTTPS | Static SPA. nginx proxies `/api/` to the API and `/idp/` to the IdP, so the browser talks to a single origin. |
 | SPA (candidate) → API | HTTPS, JSON | `/api/public/*` endpoints without authentication: published postings, CV names, application submission (`{ cvName }`). Rate limited per IP. |
-| SPA (recruiter, auditor) → IdP | HTTPS, form | `POST /connect/token` (`password` grant) returns a JWT with the user's roles. |
+| SPA (recruiter, auditor) → IdP | HTTPS, JSON, form and browser redirects | Authorization code flow with PKCE ([6.1](06-runtime-view.md#61-user-sign-in)). It ends with a JWT with the user's roles. |
 | SPA (recruiter) → API | HTTPS, JSON, `Authorization: Bearer` | Recruiter endpoints protected by the `Recruiter` policy. |
 | SPA (auditor) → API | HTTPS, JSON, `Authorization: Bearer` | Fairness audit endpoints protected by the `Auditor` policy. |
 | API → IdP, clippyjobs-mcp → IdP | HTTPS, form | OpenID discovery and public keys (JWKS) to verify token signatures, and token exchange with the own client credentials ([5.4](05-building-block-view.md#token-exchange)). |

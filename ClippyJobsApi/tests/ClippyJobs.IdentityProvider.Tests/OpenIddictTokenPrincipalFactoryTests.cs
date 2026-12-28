@@ -1,5 +1,4 @@
 using ClippyJobs.IdentityProvider.Application.Tokens;
-using ClippyJobs.IdentityProvider.Domain.Users;
 using ClippyJobs.IdentityProvider.Infrastructure.Tokens;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
@@ -15,11 +14,9 @@ public class OpenIddictTokenPrincipalFactoryTests
     [Fact]
     public void User_principal_has_subject_roles_audience_lifetime_and_access_token_destinations()
     {
-        var user = new AuthenticatedUser(Guid.NewGuid(), ["Operator", "Reviewer"]);
+        var principal = Principals.Create(Factory.ForUser("user-1", ["Operator", "Reviewer"], TimeSpan.FromMinutes(60)));
 
-        var principal = Principals.Create(Factory.ForUser(user));
-
-        Assert.Equal(user.Id.ToString(), principal.GetClaim(Claims.Subject));
+        Assert.Equal("user-1", principal.GetClaim(Claims.Subject));
         Assert.Equal(["Operator", "Reviewer"], principal.GetClaims(Claims.Role).Order());
         Assert.Equal(["clippyjobs-api"], principal.GetAudiences().ToArray());
         Assert.Equal(TimeSpan.FromMinutes(60), principal.GetAccessTokenLifetime());
@@ -45,12 +42,11 @@ public class OpenIddictTokenPrincipalFactoryTests
     }
 
     [Fact]
-    public void Lifetimes_and_audience_come_from_configuration()
+    public void The_client_lifetime_and_the_audience_come_from_configuration()
     {
-        var factory = new TokenGrantFactory(Options.Create(new IdpTokenOptions { Audience = "other", UserTokenLifetimeMinutes = 5, ClientTokenLifetimeMinutes = 2 }));
+        var factory = new TokenGrantFactory(Options.Create(new IdpTokenOptions { Audience = "other", ClientTokenLifetimeMinutes = 2 }));
 
-        Assert.Equal(["other"], Principals.Create(factory.ForUser(new AuthenticatedUser(Guid.NewGuid(), []))).GetAudiences().ToArray());
-        Assert.Equal(TimeSpan.FromMinutes(5), Principals.Create(factory.ForUser(new AuthenticatedUser(Guid.NewGuid(), []))).GetAccessTokenLifetime());
+        Assert.Equal(["other"], Principals.Create(factory.ForUser("user-1", [], TimeSpan.FromMinutes(60))).GetAudiences().ToArray());
         Assert.Equal(TimeSpan.FromMinutes(2), Principals.Create(factory.ForClient("c", [])).GetAccessTokenLifetime());
     }
 }

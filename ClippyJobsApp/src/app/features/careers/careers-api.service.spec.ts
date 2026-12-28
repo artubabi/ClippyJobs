@@ -2,6 +2,7 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { fakeToken, secondsFromNow } from '../../../testing/fake-token';
+import { translocoTesting } from '../../../testing/transloco-testing';
 import { TOKEN_STORAGE_KEY } from '../../core/auth/auth.service';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { NOTIFY_ON_ERROR } from '../../core/http/notify-on-error';
@@ -17,6 +18,7 @@ describe('CareersApiService', () => {
       fakeToken({ exp: secondsFromNow(3600), role: 'Recruiter' }),
     );
     TestBed.configureTestingModule({
+      imports: [translocoTesting()],
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
