@@ -4,7 +4,7 @@
 
 HTTP shapes of the endpoints that the agent's tools call (task 13 builds its API client against this document, task 12 implements it). Which tool uses which endpoint and with what permission is defined in [arc42 5.3](../../arc42/05-building-block-view.md#agent-tools-and-permissions). Behaviour, validation rules and error codes are defined in [arc42 5.2.7](../../arc42/05-building-block-view.md#527-agent-api) and are not repeated here.
 
-Conventions: paths are as the API sees them (the agent calls `http://api:8080/agent/...` directly, without the `/api` prefix of nginx). Every call carries `Authorization: Bearer <agent token>` and may carry `X-Correlation-Id`. JSON properties are camelCase and enums are strings. Errors are ProblemDetails with `code`, `correlationId` and, for `422`, `errors` (field → error codes).
+Conventions: paths are as the API sees them (the agent calls `https://api:8443/agent/...` directly, without the `/api` prefix of nginx). Every call carries `Authorization: Bearer <agent token>` and may carry `X-Correlation-Id`. JSON properties are camelCase and enums are strings. Errors are ProblemDetails with `code`, `correlationId` and, for `422`, `errors` (field → error codes).
 
 | Method and path | Request | Success response |
 |-----------------|---------|------------------|

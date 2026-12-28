@@ -97,6 +97,18 @@ public class TokenEndpointTests(IdpFactory factory)
     }
 
     [Fact]
+    public async Task Plain_http_is_refused()
+    {
+        using var client = factory.CreateClient();
+        client.BaseAddress = new Uri("http://localhost");
+
+        using var response = await TokenRequests.ClientCredentialsAsync(client, IdpFactory.ClientId, IdpFactory.ClientSecret);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.DoesNotContain("access_token", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Unknown_grant_type_is_rejected()
     {
         using var client = factory.CreateClient();

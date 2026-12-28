@@ -15,13 +15,15 @@ class Settings(BaseSettings):
     agent_max_turns: int = 40
     agent_max_budget_usd: float = 1.0
     agent_run_timeout_seconds: int = Field(default=600, gt=0)
-    clippyjobs_api_url: str = Field(default="http://api:8080", min_length=1)
+    clippyjobs_api_url: str = Field(default="https://api:8443", min_length=1)
     idp_url: str = Field(min_length=1)
+    # Certificate authority of the other ClippyJobs services. None: the public authorities apply.
+    clippyjobs_ca_file: str | None = None
     agent_client_id: str = Field(min_length=1)
     agent_client_secret: SecretStr = Field(min_length=1)
     # The assistant (arc42 5.3): its only tool source is the MCP server of arc42 5.7.
     mcp_service_api_key: SecretStr | None = None
-    clippyjobs_mcp_url: str = Field(default="http://mcp:8080/mcp", min_length=1)
+    clippyjobs_mcp_url: str = Field(default="https://mcp:8443/mcp", min_length=1)
     assistant_max_turns: int = Field(default=8, gt=0)
     assistant_max_budget_usd: float = Field(default=0.25, gt=0)
     assistant_timeout_seconds: int = Field(default=60, gt=0)

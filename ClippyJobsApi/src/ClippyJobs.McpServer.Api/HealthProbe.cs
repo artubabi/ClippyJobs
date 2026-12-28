@@ -7,11 +7,11 @@ public static class HealthProbe
 
     public static async Task<int> RunAsync()
     {
-        var port = Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS")?.Split(';', ',')[0] is { Length: > 0 } value ? value : "8080";
+        var port = Environment.GetEnvironmentVariable("ASPNETCORE_HTTPS_PORTS")?.Split(';', ',')[0] is { Length: > 0 } value ? value : "8443";
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
         try
         {
-            using var response = await client.GetAsync(new Uri($"http://127.0.0.1:{port}/health"));
+            using var response = await client.GetAsync(new Uri($"https://localhost:{port}/health"));
             return response.IsSuccessStatusCode ? 0 : 1;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)

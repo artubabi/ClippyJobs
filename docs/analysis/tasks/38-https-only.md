@@ -99,16 +99,16 @@ Not checked: the import in a real browser, and a complete assistant answer or sc
 9. arc42 3.2, 5.3, 5.5, 5.7 (addresses), 7.1 (diagram, table, new job), 7.2 (variables), 7.3 (start-up order), 8.3 ("plain HTTP" of the IdP), 8.4.6, 8.5 (threat: listening between containers), 8.5.3 (M2), 11.2 (D9), 9; `ClippyJobsApp/README.md`; `docs/analysis/README.md` (baseline, layout, status) and `docs/analysis/contracts/agent-tools.md`. At the end search for `http://`, `:8080` and `RequireHttps`; earlier task files keep their history.
 
 ## Acceptance Criteria
-- [ ] `docker compose up --build` on a fresh clone with a new `.env` is enough to open `https://localhost:8443/careers`, `https://localhost:5001/health` and the discovery document on `https://localhost:5002`.
-- [ ] After the import the browser of the host shows no warning on the three addresses, and careers, sign-in, recruiter panel, auditor area and the CV preview work.
-- [ ] No container accepts an unencrypted web request. The only answer to one is the redirect of nginx on port 8443. Port 8080 of the host is closed.
-- [ ] Every caller in the table above refuses a server whose certificate is not signed by the CA.
-- [ ] A service can read only its own key. No private key is in the repository or in an image, and the key of the CA exists nowhere after the start.
-- [ ] Restarting and rebuilding the containers keeps the certificates.
-- [ ] The dashboard shows the state of the agent as before, and the health check of `mcp` is healthy.
-- [ ] The security headers of 8.4.6 are unchanged, and there is no `Strict-Transport-Security`.
-- [ ] `ng serve` works against the running stack, and the commands of `docs/demo.md` work as written.
-- [ ] An existing installation is upgraded with `docker compose up -d --build`, without a change in `.env` and without losing data.
+- [ ] `docker compose up --build` on a fresh clone with a new `.env` is enough to open `https://localhost:8443/careers`, `https://localhost:5001/health` and the discovery document on `https://localhost:5002`. *Checked in parts: the certificates from empty volumes and the start of the existing installation; not a complete start with an empty database.*
+- [ ] After the import the browser of the host shows no warning on the three addresses, and careers, sign-in, recruiter panel, auditor area and the CV preview work. *Checked with Chromium on Linux with an imported CA; not with a browser on Windows.*
+- [x] No container accepts an unencrypted web request. The only answer to one is the redirect of nginx on port 8443. Port 8080 of the host is closed.
+- [x] Every caller in the table above refuses a server whose certificate is not signed by the CA.
+- [x] A service can read only its own key. No private key is in the repository or in an image, and the key of the CA exists nowhere after the start.
+- [x] Restarting and rebuilding the containers keeps the certificates.
+- [x] The dashboard shows the state of the agent as before, and the health check of `mcp` is healthy.
+- [x] The security headers of 8.4.6 are unchanged, and there is no `Strict-Transport-Security`.
+- [x] `ng serve` works against the running stack, and the commands of `docs/demo.md` work as written.
+- [x] An existing installation is upgraded with `docker compose up -d --build`, without a change in `.env` and without losing data.
 
 ## Tests
 - `NginxSecurityHeadersTests`: only TLS is listened on, every proxy location checks the certificate, the redirect for plain HTTP, no `Strict-Transport-Security`.

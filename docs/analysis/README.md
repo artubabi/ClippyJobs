@@ -11,9 +11,9 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | Area | State |
 |------|-------|
 | API | `ClippyJobsApi/src/ClippyJobs.Api/` (`GET /`, `GET /health`, `GET /me`) with JWT authentication and the `Recruiter`/`Agent` policies (task 06), plus `Core.Domain` (ports, `AuditLogEntry`, `Jobs`), `Core.Application` (`JobPostingService`), `Core.Infrastructure` (DbContext, repositories, audit interceptor), the shared `ClippyJobs.Common` library (Serilog, correlation id, error handling, task 03) and four test projects in `ClippyJobsApi/tests/` (tasks 01 and 04), solution `ClippyJobsApi/ClippyJobsApi.slnx`, Dockerfile, SDK pinned in `global.json` (10.0.404) |
-| App | `ClippyJobsApp/`: Angular 22 app (standalone, SCSS, Vitest via `ng test`, Prettier) with the public, recruiter and auditor shells, English/Polish translations (Transloco), HTTP error interceptor and notifications (task 05, see [arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)). nginx config proxies `/api/` → `api:8080` with the prefix stripped |
+| App | `ClippyJobsApp/`: Angular 22 app (standalone, SCSS, Vitest via `ng test`, Prettier) with the public, recruiter and auditor shells, English/Polish translations (Transloco), HTTP error interceptor and notifications (task 05, see [arc42 5.5](../arc42/05-building-block-view.md#55-level-2--clippyjobsapp)). nginx config proxies `/api/` → `api:8443` with the prefix stripped |
 | CI | `.github/workflows/ci.yml`: .NET build and test, Angular lint, format, typecheck, test and build, agent lint, type check and test (task 13), gitleaks (task 02) |
-| Infrastructure | `docker-compose.yml` with `mssql` (host port 14330, `127.0.0.1` only), `migrator` (DbUp, `Dockerfile.migrator`), `api` (host port 5001, own database login, task 36), `agent` (no host port, task 13), `mcp` (no host port, task 29) and `app` (host port 8080). Variables in `.env.example` (task 04) |
+| Infrastructure | `docker-compose.yml` with `certs` (creates the local certificates, task 38), `mssql` (host port 14330, `127.0.0.1` only), `migrator` (DbUp, `Dockerfile.migrator`), `api` (host port 5001, own database login, task 36), `agent` (no host port, task 13), `mcp` (no host port, task 29) and `app` (host port 8443), all over HTTPS (task 38). Variables in `.env.example` (task 04) |
 | Database | `ClippyJobs.DbMigrator` with the audit table and the `idp` schema, `ClippyJobsDbContext`, `EfRepository<T>`, audit interceptor, `/health` (task 04). Integration tests run against Testcontainers SQL Server |
 | Identity | `ClippyJobs.IdentityProvider.Api`, `.Application`, `.Domain` and `.Infrastructure` (OpenIddict, `idp` schema, password and client credentials grants, provisioning) and the `idp` compose service. Sign-in, guard and logout in the app (task 06), layering in task 26, the Api reduced to endpoint mapping and command dispatch over `TokenService` and `SigningKeyService`, with the principal factory and the key generator in Infrastructure (task 31, [arc42 5.4](../arc42/05-building-block-view.md#54-level-2--clippyjobsidentityprovider)), the token exchange grant with per-client exchange rules, scopes and audiences and the provisioned clients `clippyjobs-api` and `clippyjobs-mcp` ([arc42 5.4](../arc42/05-building-block-view.md#token-exchange), [ADR-019](../arc42/adr/ADR-019-mcp-validated-audience-bound-tokens.md)) (task 33 stage 2a), the `password` grant with a `resource` for the MCP audience (stage 2c) and a separate rate limit for token exchange (stage 2d), users and roles in Microsoft Identity with the demo users created by the migrator ([ADR-020](../arc42/adr/ADR-020-demo-users-in-microsoft-identity.md)) (task 35) |
 | Job postings | `JobPosting` aggregate with requirements, recruiter endpoints under `/job-postings` ([arc42 5.2.4](../arc42/05-building-block-view.md#524-recruiter-api)), list and editor pages in the app (task 07) |
@@ -82,7 +82,7 @@ Tasks describe **how** to implement something. The architectural rules they foll
 | 35 | [Demo users in Microsoft Identity](tasks/35-microsoft-identity-demo-users.md) | `feature/identity-demo-users` | 31, 33 | IdP, Infra | Done |
 | 36 | [Own database login for the API](tasks/36-api-database-login.md) | `feature/api-db-login` | 04, 28 | API, Infra | Done |
 | 37 | [Authorization code flow with PKCE](tasks/37-authorization-code-flow.md) | `feature/authorization-code-flow` | 33, 34, 35, 38 | IdP, App, Infra | To do |
-| 38 | [HTTPS only](tasks/38-https-only.md) | `feature/https-only` | 33, 34 | App, API, IdP, MCP, Agent, Infra | To do (before 37) |
+| 38 | [HTTPS only](tasks/38-https-only.md) | `feature/https-only` | 33, 34 | App, API, IdP, MCP, Agent, Infra | Done ([ADR-022](../arc42/adr/ADR-022-https-only-with-local-ca.md)) |
 
 ## Dependency Graph
 
@@ -223,7 +223,8 @@ ClippyJobsApi/
     ...
 ClippyJobsAgent/          # Python service clippyjobs-agent
 ClippyJobsApp/            # Angular app
-docker-compose.yml        # app on host port 8080, api 5001, idp 5002, mssql 14330
+docker-compose.yml        # HTTPS: app on host port 8443, api 5001, idp 5002; mssql 14330
+certificates/             # job that creates the local certificates
 .env.example
 scripts/init-env.sh       # and init-env.ps1: fill the secrets of .env
 README.md
@@ -232,7 +233,7 @@ docs/demo.md
 
 ### Route Prefixes
 
-nginx strips the `/api` prefix (`/api/x` → `http://api:8080/x`). arc42 shows paths as the browser sees them (`/api/public/...`). In the API code, endpoint groups are therefore mapped **without** `/api`:
+nginx strips the `/api` prefix (`/api/x` → `https://api:8443/x`). arc42 shows paths as the browser sees them (`/api/public/...`). In the API code, endpoint groups are therefore mapped **without** `/api`:
 
 | As seen by the browser (arc42) | Mapped in `ClippyJobs.Api` | Policy |
 |--------------------------------|-----------------------------|--------|
@@ -241,7 +242,7 @@ nginx strips the `/api` prefix (`/api/x` → `http://api:8080/x`). arc42 shows p
 | `/api/agent/*` | `/agent/*` | `Agent` |
 | `/api/fairness-audits/*`, `/api/job-postings/{id}/fairness-audits` | without `/api` | `Auditor` |
 
-The agent service calls the API directly on the internal network (`http://api:8080/agent/...`), not through nginx.
+The agent service calls the API directly on the internal network (`https://api:8443/agent/...`), not through nginx.
 
 ### Definition of Done (all tasks)
 

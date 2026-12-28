@@ -24,8 +24,7 @@ public static class OpenIddictSetup
                 server.DisableAuthorizationStorage();
                 server.DisableTokenStorage();
                 server.UseAspNetCore()
-                    .EnableTokenEndpointPassthrough()
-                    .DisableTransportSecurityRequirement();
+                    .EnableTokenEndpointPassthrough();
             });
 
         services.AddOptions<OpenIddictServerOptions>()

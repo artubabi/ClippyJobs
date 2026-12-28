@@ -8,7 +8,7 @@ public sealed class ApiClientSettings
     public const string SectionName = "Mcp";
 
     [Required]
-    public Uri ApiBaseUrl { get; set; } = new("http://api:8080/");
+    public Uri ApiBaseUrl { get; set; } = new("https://api:8443/");
 
     [Range(1024, 16 * 1024 * 1024)]
     public int MaxApiResponseBytes { get; set; } = 1024 * 1024;

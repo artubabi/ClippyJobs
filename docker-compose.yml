@@ -1,4 +1,19 @@
 services:
+  # Creates the local certificate authority and the certificates of the services, only when they are missing or expire soon
+  certs:
+    build:
+      context: ./certificates
+    image: clippyjobs-certs
+    container_name: clippyjobs-certs
+    network_mode: none
+    volumes:
+      - certs-app:/certs/app
+      - certs-api:/certs/api
+      - certs-idp:/certs/idp
+      - certs-agent:/certs/agent
+      - certs-mcp:/certs/mcp
+    restart: "no"
+
   mssql:
     image: mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04
     container_name: clippyjobs-mssql
@@ -51,9 +66,13 @@ services:
     container_name: clippyjobs-idp
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      ASPNETCORE_HTTP_PORTS: "8080"
+      # HTTPS only: the empty value turns off the port 8080 of the base image
+      ASPNETCORE_HTTP_PORTS: ""
+      ASPNETCORE_HTTPS_PORTS: "8443"
+      Kestrel__Certificates__Default__Path: /certs/tls.crt
+      Kestrel__Certificates__Default__KeyPath: /certs/tls.key
       ConnectionStrings__Idp: Server=mssql;Database=ClippyJobs;User Id=clippyjobs_idp;Password=${IDP_DB_PASSWORD};TrustServerCertificate=True
-      Idp__Issuer: http://idp:8080/
+      Idp__Issuer: https://idp:8443/
       ForwardedHeaders__KnownProxies__0: 172.29.250.10
       Idp__SigningKeyPem: ${IDP_SIGNING_KEY_PEM:?Set IDP_SIGNING_KEY_PEM in .env}
       Idp__Clients__0__ClientId: ${AGENT_CLIENT_ID:?Set AGENT_CLIENT_ID in .env}
@@ -76,7 +95,7 @@ services:
       Idp__Clients__2__Exchange__1__Audience: clippyjobs-api
       Idp__Clients__2__Exchange__1__Scopes__0: api:read
       Idp__Clients__2__Exchange__1__LifetimeMinutes: ${MCP_API_TOKEN_LIFETIME_MINUTES:-2}
-      Idp__Token__Resources__0__Uri: http://mcp:8080/mcp
+      Idp__Token__Resources__0__Uri: https://mcp:8443/mcp
       Idp__Token__Resources__0__Audience: clippyjobs-mcp
       Idp__Token__Resources__0__Scopes__0: mcp:read
       Idp__Token__Resources__0__LifetimeMinutes: ${MCP_DIRECT_TOKEN_LIFETIME_MINUTES:-60}
@@ -90,10 +109,13 @@ services:
       - default
       - backend
     ports:
-      - "5002:8080"
+      - "5002:8443"
     volumes:
       - logs:/app/logs
+      - certs-idp:/certs:ro
     depends_on:
+      certs:
+        condition: service_completed_successfully
       migrator:
         condition: service_completed_successfully
     restart: unless-stopped
@@ -106,14 +128,19 @@ services:
     container_name: clippyjobs-api
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      ASPNETCORE_HTTP_PORTS: "8080"
+      # HTTPS only: the empty value turns off the port 8080 of the base image
+      ASPNETCORE_HTTP_PORTS: ""
+      ASPNETCORE_HTTPS_PORTS: "8443"
+      Kestrel__Certificates__Default__Path: /certs/tls.crt
+      Kestrel__Certificates__Default__KeyPath: /certs/tls.key
+      # The authority that the certificates of the other services must come from
+      SSL_CERT_FILE: /certs/ca.crt
       ConnectionStrings__ClippyJobs: Server=mssql;Database=ClippyJobs;User Id=clippyjobs_api;Password=${API_DB_PASSWORD};TrustServerCertificate=True
-      Jwt__Authority: http://idp:8080
+      Jwt__Authority: https://idp:8443
       Jwt__Audience: clippyjobs-api
-      Jwt__RequireHttpsMetadata: "false"
       TokenExchange__ClientSecret: ${API_IDP_CLIENT_SECRET:?Set API_IDP_CLIENT_SECRET in .env (scripts/init-env.sh)}
       ForwardedHeaders__KnownProxies__0: 172.29.250.10
-      AgentService__BaseUrl: http://agent:8080
+      AgentService__BaseUrl: https://agent:8443
       AgentService__ApiKey: ${AGENT_SERVICE_API_KEY:-}
       Screening__DailyBudgetUsd: ${SCREENING_DAILY_BUDGET_USD:-10.00}
       Screening__MaxApplicationsPerRun: ${SCREENING_MAX_APPLICATIONS_PER_RUN:-50}
@@ -144,10 +171,13 @@ services:
       - default
       - backend
     ports:
-      - "5001:8080"
+      - "5001:8443"
     volumes:
       - logs:/app/logs
+      - certs-api:/certs:ro
     depends_on:
+      certs:
+        condition: service_completed_successfully
       migrator:
         condition: service_completed_successfully
       idp:
@@ -166,12 +196,14 @@ services:
       AGENT_MAX_TURNS: ${AGENT_MAX_TURNS:-}
       AGENT_MAX_BUDGET_USD: ${AGENT_MAX_BUDGET_USD:-}
       AGENT_RUN_TIMEOUT_SECONDS: ${AGENT_RUN_TIMEOUT_SECONDS:-}
-      CLIPPYJOBS_API_URL: http://api:8080
-      IDP_URL: http://idp:8080
+      CLIPPYJOBS_API_URL: https://api:8443
+      IDP_URL: https://idp:8443
+      # Not SSL_CERT_FILE: that would replace the public authorities, which the Anthropic API needs
+      CLIPPYJOBS_CA_FILE: /certs/ca.crt
       AGENT_CLIENT_ID: ${AGENT_CLIENT_ID:?Set AGENT_CLIENT_ID in .env}
       AGENT_CLIENT_SECRET: ${AGENT_CLIENT_SECRET:?Set AGENT_CLIENT_SECRET in .env}
       AGENT_SERVICE_API_KEY: ${AGENT_SERVICE_API_KEY:-}
-      CLIPPYJOBS_MCP_URL: http://mcp:8080/mcp
+      CLIPPYJOBS_MCP_URL: https://mcp:8443/mcp
       MCP_SERVICE_API_KEY: ${MCP_SERVICE_API_KEY:-}
       ASSISTANT_MAX_TURNS: ${ASSISTANT_MAX_TURNS:-}
       ASSISTANT_MAX_BUDGET_USD: ${ASSISTANT_MAX_BUDGET_USD:-}
@@ -179,10 +211,17 @@ services:
     networks:
       - backend
       - egress
+    volumes:
+      - certs-agent:/certs:ro
     depends_on:
-      - api
-      - idp
-      - mcp
+      certs:
+        condition: service_completed_successfully
+      api:
+        condition: service_started
+      idp:
+        condition: service_started
+      mcp:
+        condition: service_started
     restart: unless-stopped
 
   mcp:
@@ -193,11 +232,16 @@ services:
     container_name: clippyjobs-mcp
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      ASPNETCORE_HTTP_PORTS: "8080"
-      Mcp__ApiBaseUrl: http://api:8080/
-      Mcp__Authority: http://idp:8080
+      # HTTPS only: the empty value turns off the port 8080 of the base image
+      ASPNETCORE_HTTP_PORTS: ""
+      ASPNETCORE_HTTPS_PORTS: "8443"
+      Kestrel__Certificates__Default__Path: /certs/tls.crt
+      Kestrel__Certificates__Default__KeyPath: /certs/tls.key
+      # The authority that the certificates of the other services must come from
+      SSL_CERT_FILE: /certs/ca.crt
+      Mcp__ApiBaseUrl: https://api:8443/
+      Mcp__Authority: https://idp:8443
       Mcp__Audience: clippyjobs-mcp
-      Mcp__RequireHttpsMetadata: "false"
       TokenExchange__ClientSecret: ${MCP_IDP_CLIENT_SECRET:?Set MCP_IDP_CLIENT_SECRET in .env (scripts/init-env.sh)}
       Mcp__ServiceApiKey: ${MCP_SERVICE_API_KEY:-}
       Mcp__MaxResultCharacters: ${MCP_MAX_RESULT_CHARACTERS:-32000}
@@ -212,9 +256,14 @@ services:
       - backend
     volumes:
       - logs:/app/logs
+      - certs-mcp:/certs:ro
     depends_on:
-      - api
-      - idp
+      certs:
+        condition: service_completed_successfully
+      api:
+        condition: service_started
+      idp:
+        condition: service_started
     healthcheck:
       test: ["CMD", "dotnet", "ClippyJobs.McpServer.Api.dll", "healthcheck"]
       interval: 30s
@@ -229,17 +278,29 @@ services:
       dockerfile: Dockerfile
     image: clippyjobs-app
     container_name: clippyjobs-app
+    volumes:
+      - certs-app:/certs:ro
     depends_on:
-      - api
-      - idp
+      certs:
+        condition: service_completed_successfully
+      api:
+        condition: service_started
+      idp:
+        condition: service_started
     networks:
       default:
         ipv4_address: 172.29.250.10
     ports:
-      - "8080:80"
+      - "8443:443"
     restart: unless-stopped
 
 volumes:
+  # One per service, so that no service can read the key of another one
+  certs-app:
+  certs-api:
+  certs-idp:
+  certs-agent:
+  certs-mcp:
   logs:
   mssql-data:
 
