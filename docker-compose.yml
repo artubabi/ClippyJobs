@@ -111,8 +111,6 @@ services:
     networks:
       - default
       - backend
-    ports:
-      - "5002:8443"
     volumes:
       - logs:/app/logs
       - certs-idp:/certs:ro
@@ -173,8 +171,6 @@ services:
     networks:
       - default
       - backend
-    ports:
-      - "5001:8443"
     volumes:
       - logs:/app/logs
       - certs-api:/certs:ro
@@ -295,6 +291,9 @@ services:
         ipv4_address: 172.29.250.10
     ports:
       - "8443:443"
+      # The API and the IdP under their own addresses
+      - "5001:5001"
+      - "5002:5002"
     restart: unless-stopped
 
 volumes:

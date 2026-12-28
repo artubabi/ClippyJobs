@@ -14,8 +14,11 @@ public partial class NginxSecurityHeadersTests
 
     private static string Read(string name) => File.ReadAllText(Path.Combine(AppDirectory, name));
 
+    /// <summary>The locations of all servers in the file, named "port location".</summary>
     private static Dictionary<string, string> Locations() =>
-        LocationBlock().Matches(Read("nginx.conf")).ToDictionary(match => match.Groups["head"].Value.Trim(), match => match.Groups["body"].Value);
+        Read("nginx.conf").Split("server {").Skip(1)
+            .SelectMany(server => LocationBlock().Matches(server).Select(match => (Name: $"{ListenPort().Match(server).Groups["port"].Value} {match.Groups["head"].Value.Trim()}", Body: match.Groups["body"].Value)))
+            .ToDictionary(location => location.Name, location => location.Body);
 
     private static Dictionary<string, string[]> ContentSecurityPolicy()
     {
@@ -68,7 +71,7 @@ public partial class NginxSecurityHeadersTests
         var locations = Locations();
 
         var serving = locations.Where(location => location.Value.Contains("proxy_pass", StringComparison.Ordinal) || location.Value.Contains("try_files", StringComparison.Ordinal) || location.Value.Contains("return 301", StringComparison.Ordinal)).ToList();
-        Assert.Equal(7, serving.Count);
+        Assert.Equal(9, serving.Count);
         Assert.All(serving, location => Assert.Contains("include /etc/nginx/security-headers.conf;", location.Value, StringComparison.Ordinal));
         var spa = serving.Where(location => location.Value.Contains("try_files", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, spa.Count);
@@ -78,15 +81,18 @@ public partial class NginxSecurityHeadersTests
     }
 
     [Fact]
-    public void Only_the_assistant_chat_waits_longer_and_it_gets_no_content_security_policy()
+    public void Only_the_assistant_chat_and_the_own_address_of_the_api_wait_longer_and_the_chat_gets_no_content_security_policy()
     {
         var locations = Locations();
 
-        var chat = locations["= /api/assistant/chat"];
+        var chat = locations["443 = /api/assistant/chat"];
         Assert.Contains($"proxy_read_timeout {ClippyJobs.Core.Application.Assistant.AssistantOptions.NginxReadTimeoutSeconds}s;", chat, StringComparison.Ordinal);
         Assert.Contains("rewrite ^/api/(.*)$ /$1 break;", chat, StringComparison.Ordinal);
         Assert.DoesNotContain("content-security-policy.conf", chat, StringComparison.Ordinal);
-        Assert.Single(locations, location => location.Value.Contains("proxy_read_timeout", StringComparison.Ordinal));
+        // "ng serve" sends the questions to the own address of the API
+        Assert.Equal(
+            ["443 = /api/assistant/chat", "5001 /"],
+            locations.Where(location => location.Value.Contains("proxy_read_timeout", StringComparison.Ordinal)).Select(location => location.Key).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -105,6 +111,9 @@ public partial class NginxSecurityHeadersTests
 
         Assert.False(production.GetProperty("optimization").GetProperty("styles").GetProperty("inlineCritical").GetBoolean());
     }
+
+    [GeneratedRegex(@"listen (?<port>\d+) ssl;")]
+    private static partial Regex ListenPort();
 
     [GeneratedRegex("location\\s+(?<head>(?:\"[^\"]*\"|[^{\"])+)\\{(?<body>[^}]*)\\}")]
     private static partial Regex LocationBlock();
