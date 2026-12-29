@@ -6,6 +6,18 @@ ClippyJobs is a demonstration recruiting system. Candidates apply to published j
 
 The agent only advises. It reads sanitised CV text through a small set of run-scoped tools and cannot reject or move anybody: a human recruiter makes every decision, and every change is audited. In the panel, an AI assistant answers the recruiter's questions about the system and its live data, read-only and with links to the pages and the documentation. A separate fairness audit measures whether protected attributes change the agent's scores. All data is fictional. Goals, context and design are in the [architecture documentation](docs/arc42/README.md) (start with [introduction and goals](docs/arc42/01-introduction-and-goals.md)).
 
+## Screenshots
+
+All people and CVs shown are fictional.
+
+| Careers portal | Recruiter dashboard |
+|---|---|
+| ![List of open positions in the careers portal](docs/images/careers.png) | ![Recruiter dashboard with the applications that wait for screening](docs/images/dashboard.png) |
+
+| Pipeline | Candidate with a flagged CV |
+|---|---|
+| ![Pipeline board with application cards, some with a hidden text warning](docs/images/pipeline.png) | ![Candidate details with the hidden text warning](docs/images/candidate.png) |
+
 ## Prerequisites
 
 | Needed for | Tool |
