@@ -18,6 +18,10 @@ All people and CVs shown are fictional.
 |---|---|
 | ![Pipeline board with application cards, some with a hidden text warning](docs/images/pipeline.png) | ![Candidate details with the hidden text warning](docs/images/candidate.png) |
 
+| Fairness audit started by the auditor |
+|---|
+| ![New fairness audit with the attributes to test, the budget and the estimated cost](docs/images/fairness-audit.png) |
+
 ## Prerequisites
 
 | Needed for | Tool |
