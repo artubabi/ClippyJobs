@@ -251,7 +251,7 @@ The agent service calls the API directly on the internal network (`https://api:8
 - [ ] CI green (lint, type checking, tests) once task 02 is merged.
 - [ ] No secrets committed. New settings added to `.env.example` and to [arc42 7.2](../arc42/07-deployment-view.md#72-configuration-and-secrets).
 - [ ] New error codes and UI texts translated in `en.json` and `pl.json`.
-- [ ] Only free-licence packages added.
+- [ ] Only free-licence packages added, and the third-party notices updated where needed ([arc42 2.1](../arc42/02-architecture-constraints.md#21-technical-constraints)).
 - [ ] `docker compose up --build` still starts the system.
 - [ ] arc42 updated if the architecture changed.
 - [ ] Pull request into `test` with a summary and a test plan.
