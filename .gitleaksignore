@@ -1,8 +1,8 @@
 # Synthetic alg:none test tokens with made-up subjects in an earlier commit of PR #36 (MCP server tests), not secrets. The current tests build them at run time.
-f196d50ef233fda2d49b0f1402593630f62fca1e:ClippyJobsApi/tests/ClippyJobs.McpServer.Tests/HygieneTests.cs:jwt:41
-f196d50ef233fda2d49b0f1402593630f62fca1e:ClippyJobsApi/tests/ClippyJobs.McpServer.Tests/HygieneTests.cs:jwt:102
-f196d50ef233fda2d49b0f1402593630f62fca1e:ClippyJobsApi/tests/ClippyJobs.McpServer.Tests/RateLimitTests.cs:jwt:8
+c98c0f425371165d06ff271fa608877e49dd7cde:ClippyJobsApi/tests/ClippyJobs.McpServer.Tests/HygieneTests.cs:jwt:41
+c98c0f425371165d06ff271fa608877e49dd7cde:ClippyJobsApi/tests/ClippyJobs.McpServer.Tests/HygieneTests.cs:jwt:102
+c98c0f425371165d06ff271fa608877e49dd7cde:ClippyJobsApi/tests/ClippyJobs.McpServer.Tests/RateLimitTests.cs:jwt:8
 # A test marker named secret_question (not a secret) in an earlier commit of the AI assistant pull request (agent endpoint tests). The current test calls it question_marker.
-226f68ea19cb0ba98f542f17284725c53173d209:ClippyJobsAgent/tests/test_assistant_app.py:generic-api-key:99
+e878a2f3fe40b5bcda37222a7b982a2d3fcd241d:ClippyJobsAgent/tests/test_assistant_app.py:generic-api-key:99
 # A fixed test key of the service-key verifier test in an earlier commit of PR #41. The current test builds it at run time.
-bb4d39bdf3665d97c7c64cb996df00888fd772ed:ClippyJobsApi/tests/ClippyJobs.McpServer.Infrastructure.Tests/ServiceKeyVerifierTests.cs:generic-api-key:13
+d95f003fa06358c415a4092ec77507f088a208f8:ClippyJobsApi/tests/ClippyJobs.McpServer.Infrastructure.Tests/ServiceKeyVerifierTests.cs:generic-api-key:13
