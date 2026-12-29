@@ -289,11 +289,12 @@ services:
     networks:
       default:
         ipv4_address: 172.29.250.10
+    # On this machine only: the passwords of the demo users are public
     ports:
-      - "8443:443"
+      - "127.0.0.1:8443:443"
       # The API and the IdP under their own addresses
-      - "5001:5001"
-      - "5002:5002"
+      - "127.0.0.1:5001:5001"
+      - "127.0.0.1:5002:5002"
     restart: unless-stopped
 
 volumes:
