@@ -43,7 +43,8 @@ public partial class HttpsOnlyTests
         Assert.DoesNotContain(":8080", Compose, StringComparison.Ordinal);
         Assert.DoesNotContain("RequireHttpsMetadata", Compose, StringComparison.Ordinal);
         Assert.Equal(3, Regex.Count(Compose, "ASPNETCORE_HTTP_PORTS: \"\""));
-        Assert.Equal(["5001:5001", "5002:5002", "8443:443"], PublishedPort().Matches(Compose).Select(match => match.Groups["port"].Value).Order(StringComparer.Ordinal));
+        // On this machine only, because the passwords of the demo users are public
+        Assert.Equal(["127.0.0.1:5001:5001", "127.0.0.1:5002:5002", "127.0.0.1:8443:443"], PublishedPort().Matches(Compose).Select(match => match.Groups["port"].Value).Order(StringComparer.Ordinal));
     }
 
     [GeneratedRegex(@"^\s*listen [^;]+;", RegexOptions.Multiline)]
@@ -52,6 +53,6 @@ public partial class HttpsOnlyTests
     [GeneratedRegex(@"set \$\w+_upstream (?<url>\S+);")]
     private static partial Regex Upstream();
 
-    [GeneratedRegex("- \"(?<port>\\d+:\\d+)\"")]
+    [GeneratedRegex("- \"(?<port>(?:[\\d.]+:)?\\d+:\\d+)\"")]
     private static partial Regex PublishedPort();
 }

@@ -129,3 +129,7 @@ The tests never call the real model; what only a real model can show is a manual
 - Implementation tasks, target layout and Definition of Done: [`docs/analysis`](docs/analysis/README.md)
 - Demo walkthrough: [`docs/demo.md`](docs/demo.md)
 - Conventions for contributors and agents: [`CLAUDE.md`](CLAUDE.md)
+
+## Licence
+
+[MIT](LICENSE). Third-party parts keep their own licences: [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md). To report a security problem, see [`SECURITY.md`](SECURITY.md).
